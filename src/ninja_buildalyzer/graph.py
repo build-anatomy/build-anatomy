@@ -29,7 +29,7 @@ def generate_dot(
         Graphviz Digraph object
     """
     dot = graphviz.Digraph(comment="Ninja Build Dependencies")
-    dot.attr(rankdir="BT")  # Bottom to top (dependencies point up to dependents)
+    dot.attr(rankdir="LR")
     dot.attr("node", shape="box", style="rounded")
 
     if target:
