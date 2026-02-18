@@ -8,7 +8,7 @@ version = "0.1.0"
 [tasks]
 build = "pip install -e . --no-build-isolation"
 test = { cmd = "pytest tests/", depends-on = ["build"] }
-lint = "ruff check src/ tests/"
+lint = "ruff check --fix src/ tests/"
 format = "ruff format src/ tests/"
 ipython = "ipython"
 

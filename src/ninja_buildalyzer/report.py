@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 
 class ReportSection(Protocol):
@@ -165,8 +165,8 @@ class SummarySection:
         lines.extend([
             "## Key Metrics",
             "",
-            f"| Metric | Value |",
-            f"|--------|-------|",
+            "| Metric | Value |",
+            "|--------|-------|",
             f"| Total build time | {report.total_build_time:.2f}s |",
             f"| Total targets built | {report.total_targets} |",
             f"| Total build rules | {report.total_build_rules} |",

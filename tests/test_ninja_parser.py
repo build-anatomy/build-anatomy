@@ -5,8 +5,6 @@ from pathlib import Path
 import pytest
 
 from ninja_buildalyzer.ninja_parser import (
-    BuildStatement,
-    NinjaBuildFile,
     parse_ninja_file,
     _parse_build_line,
     _split_ninja_list,

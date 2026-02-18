@@ -1,6 +1,5 @@
 """Tests for the report module."""
 
-from datetime import datetime
 from pathlib import Path
 
 import pytest
