@@ -12,6 +12,11 @@ lint = "ruff check src/ tests/"
 format = "ruff format src/ tests/"
 ipython = "ipython"
 
+# Tasks that invoke `ninja-buildalyzer`. Assume `build` was run before
+analyze = "ninja-buildalyzer analyze"
+graph = "ninja-buildalyzer graph"
+report = "ninja-buildalyzer report"
+
 [dependencies]
 python = ">=3.11"
 click = ">=8.1"
