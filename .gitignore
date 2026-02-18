@@ -1,3 +1,7 @@
+# Project-specific files
+build_deps.svg
+build_report/*
+
 # pixi environments
 .pixi/*
 !.pixi/config.toml
