@@ -312,6 +312,7 @@ def report(
         build=True,
         ninja_build=ninja_build,
         build_times=build_times,
+        ninja_log_path=ninja_log_path if ninja_log_path.exists() else None,
     )
 
     console.print(f"\n[green]Report generated:[/green] {site_path}")

@@ -50,9 +50,14 @@ class BuildReport:
 
     # Meson build configuration
     meson_buildtype: str | None = None
+    project_name: str | None = None
+    project_version: str | None = None
+    build_machine_os: str | None = None
+    build_machine_cpu: str | None = None
 
     # Generated assets
     graph_svg_path: Path | None = None
+    trace_json_path: Path | None = None
 
     @classmethod
     def from_analysis(
@@ -97,9 +102,12 @@ class BuildReport:
                             ninja_build, log_df, build_dir
                         )
 
-        # Read Meson buildtype if available
+        # Read Meson build info if available
         if build_dir:
-            buildoptions_path = build_dir / "meson-info" / "intro-buildoptions.json"
+            meson_info_dir = build_dir / "meson-info"
+
+            # Read buildtype from buildoptions
+            buildoptions_path = meson_info_dir / "intro-buildoptions.json"
             if buildoptions_path.exists():
                 try:
                     with open(buildoptions_path) as f:
@@ -108,6 +116,29 @@ class BuildReport:
                         if opt.get("name") == "buildtype":
                             report.meson_buildtype = opt.get("value")
                             break
+                except (json.JSONDecodeError, KeyError):
+                    pass
+
+            # Read project name and version from projectinfo
+            projectinfo_path = meson_info_dir / "intro-projectinfo.json"
+            if projectinfo_path.exists():
+                try:
+                    with open(projectinfo_path) as f:
+                        projectinfo = json.load(f)
+                    report.project_name = projectinfo.get("descriptive_name")
+                    report.project_version = projectinfo.get("version")
+                except (json.JSONDecodeError, KeyError):
+                    pass
+
+            # Read build machine info from machines
+            machines_path = meson_info_dir / "intro-machines.json"
+            if machines_path.exists():
+                try:
+                    with open(machines_path) as f:
+                        machines = json.load(f)
+                    build_machine = machines.get("build", {})
+                    report.build_machine_os = build_machine.get("system")
+                    report.build_machine_cpu = build_machine.get("cpu_family")
                 except (json.JSONDecodeError, KeyError):
                     pass
 
@@ -153,15 +184,56 @@ class SummarySection:
         return "index"
 
     def generate_markdown(self, report: BuildReport) -> str:
+        # Build title with project info if available
+        if report.project_name:
+            title = report.project_name
+            if report.project_version:
+                # Truncate version at '+' (e.g., "2.5.0.dev0+git20260119" -> "2.5.0.dev0")
+                version = report.project_version.split("+")[0]
+                title += f" {version}"
+            title += " - Build Report"
+        else:
+            title = report.title
+
         lines = [
-            f"# {report.title}",
+            f"# {title}",
             "",
             f"*Generated: {report.generated_at.strftime('%Y-%m-%d %H:%M:%S')}*",
             "",
         ]
 
+        # Project and build info table
+        info_rows = []
+        if report.project_name:
+            info_rows.append(f"| Project | {report.project_name} |")
+        if report.project_version:
+            info_rows.append(f"| Version | {report.project_version} |")
+        if report.build_machine_os or report.build_machine_cpu:
+            machine_info = ""
+            if report.build_machine_os:
+                machine_info = report.build_machine_os
+            if report.build_machine_cpu:
+                if machine_info:
+                    machine_info += f" ({report.build_machine_cpu})"
+                else:
+                    machine_info = report.build_machine_cpu
+            info_rows.append(f"| Build machine | {machine_info} |")
+        if report.meson_buildtype:
+            info_rows.append(f"| Build type | {report.meson_buildtype} |")
         if report.build_dir:
-            lines.extend([f"**Build directory:** `{report.build_dir}`", ""])
+            info_rows.append(f"| Build directory | `{report.build_dir}` |")
+
+        if info_rows:
+            lines.extend(
+                [
+                    "## Build Information",
+                    "",
+                    "| Property | Value |",
+                    "|----------|-------|",
+                ]
+            )
+            lines.extend(info_rows)
+            lines.append("")
 
         lines.extend(
             [
@@ -175,6 +247,11 @@ class SummarySection:
                 "",
             ]
         )
+
+        # Add Perfetto trace viewer button if trace exists
+        if report.trace_json_path and report.trace_json_path.exists():
+            trace_data = report.trace_json_path.read_text()
+            lines.extend(self._generate_perfetto_section(trace_data))
 
         if report.slowest_targets:
             lines.extend(
@@ -198,6 +275,68 @@ class SummarySection:
         )
 
         return "\n".join(lines)
+
+    def _generate_perfetto_section(self, trace_data: str) -> list[str]:
+        """Generate the Perfetto trace viewer section with embedded trace data.
+
+        Args:
+            trace_data: JSON string of the trace data to embed
+        """
+        # JavaScript for opening trace in Perfetto via postMessage
+        # Trace data is embedded directly to work with file:// protocol
+        perfetto_js = f"""
+<script>
+const TRACE_DATA = {trace_data};
+
+function openInPerfetto() {{
+    const PERFETTO_ORIGIN = 'https://ui.perfetto.dev';
+    const win = window.open(PERFETTO_ORIGIN);
+    if (!win) {{
+        alert('Failed to open Perfetto UI. Please allow popups for this site.');
+        return;
+    }}
+
+    // Convert trace data to ArrayBuffer
+    const jsonStr = JSON.stringify(TRACE_DATA);
+    const encoder = new TextEncoder();
+    const buffer = encoder.encode(jsonStr).buffer;
+
+    // Ping until Perfetto is ready
+    const pingTimer = setInterval(() => {{
+        win.postMessage('PING', PERFETTO_ORIGIN);
+    }}, 50);
+
+    const onMessage = (evt) => {{
+        if (evt.data !== 'PONG') return;
+        clearInterval(pingTimer);
+        window.removeEventListener('message', onMessage);
+
+        // Send the trace
+        win.postMessage({{
+            perfetto: {{
+                buffer: buffer,
+                title: 'Build Trace',
+                fileName: 'trace.json'
+            }}
+        }}, PERFETTO_ORIGIN);
+    }};
+    window.addEventListener('message', onMessage);
+}}
+</script>
+"""
+        return [
+            "## Build Timeline",
+            "",
+            "View the build timeline in Perfetto UI for interactive analysis:",
+            "",
+            '<button onclick="openInPerfetto()" style="padding: 10px 20px; '
+            'font-size: 16px; cursor: pointer; background-color: #4285f4; '
+            'color: white; border: none; border-radius: 4px;">'
+            '🔍 Open in Perfetto</button>',
+            "",
+            perfetto_js,
+            "",
+        ]
 
 
 @register_section

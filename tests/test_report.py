@@ -150,6 +150,104 @@ class TestSummarySection:
         assert "# Build Report" in markdown
         assert "0.00s" in markdown
 
+    def test_title_with_project_name_and_version(self) -> None:
+        """Test title includes project name and version."""
+        report = BuildReport(
+            project_name="NumPy",
+            project_version="2.5.0",
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "# NumPy 2.5.0 - Build Report" in markdown
+
+    def test_title_truncates_version_at_plus(self) -> None:
+        """Test that version string is truncated at '+' character."""
+        report = BuildReport(
+            project_name="NumPy",
+            project_version="2.5.0.dev0+git20260119.4dae4e5",
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        # Should truncate at '+'
+        assert "# NumPy 2.5.0.dev0 - Build Report" in markdown
+        # Should NOT contain the git hash part
+        assert "git20260119" not in markdown.split("\n")[0]
+
+    def test_title_with_project_name_only(self) -> None:
+        """Test title with project name but no version."""
+        report = BuildReport(
+            project_name="SciPy",
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "# SciPy - Build Report" in markdown
+
+    def test_build_information_table(self) -> None:
+        """Test Build Information table contains all expected fields."""
+        report = BuildReport(
+            project_name="NumPy",
+            project_version="2.5.0",
+            build_machine_os="linux",
+            build_machine_cpu="x86_64",
+            meson_buildtype="debugoptimized",
+            build_dir=Path("/path/to/build"),
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "## Build Information" in markdown
+        assert "| Project | NumPy |" in markdown
+        assert "| Version | 2.5.0 |" in markdown
+        assert "| Build machine | linux (x86_64) |" in markdown
+        assert "| Build type | debugoptimized |" in markdown
+        assert "| Build directory | `/path/to/build` |" in markdown
+
+    def test_build_information_table_partial_data(self) -> None:
+        """Test Build Information table with only some fields set."""
+        report = BuildReport(
+            project_name="NumPy",
+            meson_buildtype="release",
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "## Build Information" in markdown
+        assert "| Project | NumPy |" in markdown
+        assert "| Build type | release |" in markdown
+        # Version and machine info should not appear
+        assert "| Version |" not in markdown
+        assert "| Build machine |" not in markdown
+
+    def test_build_information_table_os_only(self) -> None:
+        """Test Build Information shows OS without CPU if only OS is set."""
+        report = BuildReport(
+            build_machine_os="darwin",
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "| Build machine | darwin |" in markdown
+
+    def test_build_information_table_cpu_only(self) -> None:
+        """Test Build Information shows CPU if only CPU is set."""
+        report = BuildReport(
+            build_machine_cpu="aarch64",
+        )
+        section = SummarySection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "| Build machine | aarch64 |" in markdown
+
 
 class TestTimingSection:
     """Tests for TimingSection."""

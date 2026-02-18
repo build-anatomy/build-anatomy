@@ -27,21 +27,13 @@ def generate_mkdocs_config(
     Returns:
         Path to generated mkdocs.yml
     """
-    from .report import get_registered_sections, sanitize_filename
+    from .report import get_registered_sections
 
     # Build navigation from registered sections
     nav = []
     for section_class in get_registered_sections():
         section = section_class()
-        if section.filename == "extension_modules" and report.extension_modules:
-            # Create nested navigation for extension modules
-            ext_nav: list[dict[str, str]] = [{"Overview": "extension_modules.md"}]
-            for ext in report.extension_modules:
-                safe_name = sanitize_filename(ext["name"])
-                ext_nav.append({ext["name"]: f"extensions/{safe_name}.md"})
-            nav.append({section.name: ext_nav})
-        else:
-            nav.append({section.name: f"{section.filename}.md"})
+        nav.append({section.name: f"{section.filename}.md"})
 
     config = {
         "site_name": report.title,
@@ -98,6 +90,7 @@ def generate_docs_directory(
     output_dir: Path,
     ninja_build: "NinjaBuildFile | None" = None,
     build_times: dict[str, float] | None = None,
+    ninja_log_path: Path | None = None,
 ) -> Path:
     """Generate the docs/ directory with markdown files.
 
@@ -106,6 +99,7 @@ def generate_docs_directory(
         output_dir: Base output directory
         ninja_build: Parsed NinjaBuildFile for generating per-extension graphs
         build_times: Optional dict mapping target names to build times
+        ninja_log_path: Path to .ninja_log for trace generation
 
     Returns:
         Path to docs/ directory
@@ -114,6 +108,13 @@ def generate_docs_directory(
 
     docs_dir = output_dir / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
+
+    # Generate trace.json from ninja log if available
+    if ninja_log_path and ninja_log_path.exists():
+        from .tracing import generate_trace_json
+
+        trace_path = generate_trace_json(ninja_log_path, docs_dir)
+        report.trace_json_path = trace_path
 
     # Generate all section markdown files
     sections = generate_all_sections(report)
@@ -183,6 +184,7 @@ def generate_site(
     build: bool = True,
     ninja_build: "NinjaBuildFile | None" = None,
     build_times: dict[str, float] | None = None,
+    ninja_log_path: Path | None = None,
 ) -> Path:
     """Generate complete MkDocs site.
 
@@ -192,6 +194,7 @@ def generate_site(
         build: If True, run mkdocs build to generate static site
         ninja_build: Parsed NinjaBuildFile for generating per-extension graphs
         build_times: Optional dict mapping target names to build times
+        ninja_log_path: Path to .ninja_log for trace generation
 
     Returns:
         Path to site directory (output_dir/site if built, output_dir otherwise)
@@ -203,7 +206,9 @@ def generate_site(
     generate_mkdocs_config(report, output_dir)
 
     # Generate docs/
-    generate_docs_directory(report, output_dir, ninja_build, build_times)
+    generate_docs_directory(
+        report, output_dir, ninja_build, build_times, ninja_log_path
+    )
 
     if build:
         # Run mkdocs build
