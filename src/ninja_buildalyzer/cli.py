@@ -8,7 +8,9 @@ from rich.console import Console
 from . import __version__
 from .analyzer import analyze_build_log
 from .graph import generate_dot, get_build_times_from_log, render_graph
+from .mkdocs_generator import generate_site, serve_site
 from .ninja_parser import parse_ninja_file
+from .report import BuildReport
 
 console = Console()
 
@@ -207,6 +209,111 @@ def graph(
     # Render
     output_file = render_graph(dot, output, format=format)
     console.print(f"[green]Graph saved to:[/green] {output_file}")
+
+
+@main.command()
+@click.argument("build_dir", type=click.Path(exists=True, file_okay=False))
+@click.option(
+    "--output-dir",
+    "-o",
+    type=click.Path(),
+    default="./build_report",
+    help="Output directory for the report.",
+)
+@click.option(
+    "--title",
+    "-t",
+    default="Build Report",
+    help="Title for the report.",
+)
+@click.option(
+    "--serve/--no-serve",
+    default=False,
+    help="Start a local development server after generation.",
+)
+@click.option(
+    "--port",
+    "-p",
+    type=int,
+    default=8000,
+    help="Port for development server.",
+)
+@click.option(
+    "--include-graph/--no-graph",
+    default=True,
+    help="Include dependency graph in report.",
+)
+def report(
+    build_dir: str,
+    output_dir: str,
+    title: str,
+    serve: bool,
+    port: int,
+    include_graph: bool,
+) -> None:
+    """Generate an MkDocs website with build analysis.
+
+    BUILD_DIR is the path to the build directory containing .ninja_log
+    and/or build.ninja files.
+    """
+    build_path = Path(build_dir)
+    output_path = Path(output_dir)
+
+    # Find ninja files
+    ninja_log_path = build_path / ".ninja_log"
+    build_ninja_path = build_path / "build.ninja"
+
+    if not ninja_log_path.exists() and not build_ninja_path.exists():
+        raise click.UsageError(
+            f"No ninja files found in {build_dir}. "
+            "Expected .ninja_log and/or build.ninja."
+        )
+
+    # Analyze log if available
+    log_analysis = None
+    if ninja_log_path.exists():
+        console.print(f"[dim]Analyzing:[/dim] {ninja_log_path}")
+        log_analysis = analyze_build_log(ninja_log_path)
+
+    # Parse build.ninja if available
+    ninja_build = None
+    if build_ninja_path.exists():
+        console.print(f"[dim]Parsing:[/dim] {build_ninja_path}")
+        ninja_build = parse_ninja_file(build_ninja_path)
+
+    # Create report
+    build_report = BuildReport.from_analysis(
+        log_analysis=log_analysis,
+        ninja_build=ninja_build,
+        build_dir=build_path,
+        title=title,
+    )
+
+    # Generate dependency graph if requested and build.ninja exists
+    if include_graph and ninja_build:
+        console.print("[dim]Generating dependency graph...[/dim]")
+        build_times = None
+        if log_analysis:
+            build_times = get_build_times_from_log(log_analysis)
+
+        dot = generate_dot(ninja_build, build_times=build_times)
+        graph_path = output_path / "docs" / "deps"
+        output_path.mkdir(parents=True, exist_ok=True)
+        (output_path / "docs").mkdir(exist_ok=True)
+        rendered = render_graph(dot, graph_path, format="svg")
+        build_report.graph_svg_path = rendered
+
+    # Generate site
+    console.print(f"[dim]Generating report in:[/dim] {output_path}")
+    site_path = generate_site(build_report, output_path, build=True)
+
+    console.print(f"\n[green]Report generated:[/green] {site_path}")
+    console.print(f"[dim]Open {site_path}/index.html in a browser to view.[/dim]")
+
+    if serve:
+        console.print(f"\n[bold]Starting server at http://localhost:{port}[/bold]")
+        console.print("[dim]Press Ctrl+C to stop.[/dim]")
+        serve_site(output_path, port=port)
 
 
 if __name__ == "__main__":

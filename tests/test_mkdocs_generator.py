@@ -1,0 +1,320 @@
+"""Tests for the MkDocs generator module."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+from click.testing import CliRunner
+
+from ninja_buildalyzer.cli import main
+from ninja_buildalyzer.mkdocs_generator import (
+    generate_mkdocs_config,
+    generate_docs_directory,
+    generate_site,
+)
+from ninja_buildalyzer.report import BuildReport
+
+
+@pytest.fixture
+def sample_report() -> BuildReport:
+    """Create a sample BuildReport for testing."""
+    return BuildReport(
+        title="Test Build Report",
+        build_dir=Path("/test/build"),
+        total_build_time=45.5,
+        total_targets=100,
+        slowest_targets=[
+            {"name": "slow.o", "duration": 15.0},
+            {"name": "medium.o", "duration": 5.0},
+            {"name": "fast.o", "duration": 1.0},
+        ],
+        dependency_graph={
+            "app": {"foo.o", "bar.o"},
+            "foo.o": {"foo.c"},
+        },
+        total_build_rules=10,
+    )
+
+
+@pytest.fixture
+def sample_build_dir(tmp_path: Path) -> Path:
+    """Create a sample build directory with ninja files."""
+    # Create .ninja_log
+    log_content = """# ninja log v5
+0	1000	1234567890	obj/test.o	abc123
+1000	2000	1234567890	app	def456
+"""
+    (tmp_path / ".ninja_log").write_text(log_content)
+
+    # Create build.ninja
+    ninja_content = """
+rule cc
+  command = gcc -c $in -o $out
+
+build obj/test.o: cc src/test.c
+build app: link obj/test.o
+"""
+    (tmp_path / "build.ninja").write_text(ninja_content)
+
+    return tmp_path
+
+
+class TestGenerateMkdocsConfig:
+    """Tests for generate_mkdocs_config function."""
+
+    def test_creates_mkdocs_yml(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that mkdocs.yml is created."""
+        config_path = generate_mkdocs_config(sample_report, tmp_path)
+
+        assert config_path.exists()
+        assert config_path.name == "mkdocs.yml"
+
+    def test_config_has_site_name(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that config includes site name from report title."""
+        config_path = generate_mkdocs_config(sample_report, tmp_path)
+
+        with open(config_path) as f:
+            config = yaml.safe_load(f)
+
+        assert config["site_name"] == "Test Build Report"
+
+    def test_config_has_navigation(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that config includes navigation."""
+        config_path = generate_mkdocs_config(sample_report, tmp_path)
+
+        with open(config_path) as f:
+            config = yaml.safe_load(f)
+
+        assert "nav" in config
+        assert len(config["nav"]) >= 3  # At least 3 default sections
+
+    def test_config_has_theme(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that config includes a theme."""
+        config_path = generate_mkdocs_config(sample_report, tmp_path)
+
+        with open(config_path) as f:
+            config = yaml.safe_load(f)
+
+        assert "theme" in config
+
+
+class TestGenerateDocsDirectory:
+    """Tests for generate_docs_directory function."""
+
+    def test_creates_docs_directory(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that docs/ directory is created."""
+        docs_dir = generate_docs_directory(sample_report, tmp_path)
+
+        assert docs_dir.exists()
+        assert docs_dir.name == "docs"
+
+    def test_creates_index_md(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that index.md is created."""
+        docs_dir = generate_docs_directory(sample_report, tmp_path)
+
+        index_file = docs_dir / "index.md"
+        assert index_file.exists()
+
+        content = index_file.read_text()
+        assert "Test Build Report" in content
+
+    def test_creates_timing_md(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that timing.md is created."""
+        docs_dir = generate_docs_directory(sample_report, tmp_path)
+
+        timing_file = docs_dir / "timing.md"
+        assert timing_file.exists()
+
+        content = timing_file.read_text()
+        assert "Timing Analysis" in content
+
+    def test_creates_dependencies_md(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that dependencies.md is created."""
+        docs_dir = generate_docs_directory(sample_report, tmp_path)
+
+        deps_file = docs_dir / "dependencies.md"
+        assert deps_file.exists()
+
+        content = deps_file.read_text()
+        assert "Dependency Analysis" in content
+
+    def test_copies_graph_svg(self, tmp_path: Path) -> None:
+        """Test that graph SVG is copied if available."""
+        # Create a fake SVG file
+        graph_svg = tmp_path / "deps.svg"
+        graph_svg.write_text("<svg></svg>")
+
+        report = BuildReport(
+            title="Test",
+            graph_svg_path=graph_svg,
+        )
+
+        output_dir = tmp_path / "output"
+        output_dir.mkdir()
+
+        docs_dir = generate_docs_directory(report, output_dir)
+
+        copied_svg = docs_dir / "deps.svg"
+        assert copied_svg.exists()
+
+
+class TestGenerateSite:
+    """Tests for generate_site function."""
+
+    def test_creates_output_directory(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that output directory is created."""
+        output_dir = tmp_path / "report"
+
+        generate_site(sample_report, output_dir, build=False)
+
+        assert output_dir.exists()
+
+    def test_generates_mkdocs_yml(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that mkdocs.yml is generated."""
+        output_dir = tmp_path / "report"
+
+        generate_site(sample_report, output_dir, build=False)
+
+        assert (output_dir / "mkdocs.yml").exists()
+
+    def test_generates_docs_directory(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that docs/ is generated."""
+        output_dir = tmp_path / "report"
+
+        generate_site(sample_report, output_dir, build=False)
+
+        assert (output_dir / "docs").exists()
+        assert (output_dir / "docs" / "index.md").exists()
+
+    def test_build_creates_site_directory(
+        self, sample_report: BuildReport, tmp_path: Path
+    ) -> None:
+        """Test that mkdocs build creates site/."""
+        output_dir = tmp_path / "report"
+
+        site_path = generate_site(sample_report, output_dir, build=True)
+
+        assert site_path.exists()
+        assert (site_path / "index.html").exists()
+
+
+class TestReportCommand:
+    """Tests for the report CLI command."""
+
+    def test_report_command_basic(
+        self, sample_build_dir: Path, tmp_path: Path
+    ) -> None:
+        """Test basic report command execution."""
+        runner = CliRunner()
+        output_dir = tmp_path / "report"
+
+        result = runner.invoke(
+            main,
+            [
+                "report",
+                str(sample_build_dir),
+                "-o",
+                str(output_dir),
+            ],
+        )
+
+        assert result.exit_code == 0
+        assert "Report generated:" in result.output
+        assert (output_dir / "site" / "index.html").exists()
+
+    def test_report_command_with_title(
+        self, sample_build_dir: Path, tmp_path: Path
+    ) -> None:
+        """Test report command with custom title."""
+        runner = CliRunner()
+        output_dir = tmp_path / "report"
+
+        result = runner.invoke(
+            main,
+            [
+                "report",
+                str(sample_build_dir),
+                "-o",
+                str(output_dir),
+                "-t",
+                "My Custom Title",
+            ],
+        )
+
+        assert result.exit_code == 0
+
+        # Check that title is in generated content
+        index_content = (output_dir / "docs" / "index.md").read_text()
+        assert "My Custom Title" in index_content
+
+    def test_report_command_no_graph(
+        self, sample_build_dir: Path, tmp_path: Path
+    ) -> None:
+        """Test report command with --no-graph option."""
+        runner = CliRunner()
+        output_dir = tmp_path / "report"
+
+        result = runner.invoke(
+            main,
+            [
+                "report",
+                str(sample_build_dir),
+                "-o",
+                str(output_dir),
+                "--no-graph",
+            ],
+        )
+
+        assert result.exit_code == 0
+        # Should not have generated a graph
+        assert not (output_dir / "docs" / "deps.svg").exists()
+
+    def test_report_command_empty_dir_fails(self, tmp_path: Path) -> None:
+        """Test that report fails with empty directory."""
+        runner = CliRunner()
+        empty_dir = tmp_path / "empty"
+        empty_dir.mkdir()
+
+        result = runner.invoke(
+            main,
+            [
+                "report",
+                str(empty_dir),
+            ],
+        )
+
+        assert result.exit_code != 0
+        assert "No ninja files found" in result.output
+
+    def test_report_help(self) -> None:
+        """Test report command help."""
+        runner = CliRunner()
+        result = runner.invoke(main, ["report", "--help"])
+
+        assert result.exit_code == 0
+        assert "Generate an MkDocs website" in result.output
+        assert "--output-dir" in result.output
+        assert "--title" in result.output
+        assert "--serve" in result.output
