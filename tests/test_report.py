@@ -307,7 +307,7 @@ class TestExtensionModulesSection:
         assert "2.50 MB" in markdown
 
     def test_long_module_names_truncated(self) -> None:
-        """Test that long module names are truncated."""
+        """Test that long module names are truncated in display text."""
         long_name = "a." * 30 + "module"
         report = BuildReport(
             extension_modules=[
@@ -318,8 +318,12 @@ class TestExtensionModulesSection:
 
         markdown = section.generate_markdown(report)
 
+        # Display text should be truncated with ellipsis
         assert "..." in markdown
-        assert long_name not in markdown
+        # The full name appears in the link URL (extensions/<name>.html) but
+        # the display text (inside backticks) should be truncated
+        # Check that the truncated display pattern appears
+        assert f"[`...{long_name[-47:]}`]" in markdown
 
 
 class TestSectionRegistry:

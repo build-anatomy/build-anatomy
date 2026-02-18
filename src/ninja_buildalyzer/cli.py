@@ -289,13 +289,14 @@ def report(
         title=title,
     )
 
+    # Get build times for graph annotations
+    build_times: dict[str, float] | None = None
+    if log_analysis:
+        build_times = get_build_times_from_log(log_analysis)
+
     # Generate dependency graph if requested and build.ninja exists
     if include_graph and ninja_build:
         console.print("[dim]Generating dependency graph...[/dim]")
-        build_times = None
-        if log_analysis:
-            build_times = get_build_times_from_log(log_analysis)
-
         dot = generate_dot(ninja_build, build_times=build_times)
         graph_path = output_path / "docs" / "deps"
         output_path.mkdir(parents=True, exist_ok=True)
@@ -305,7 +306,13 @@ def report(
 
     # Generate site
     console.print(f"[dim]Generating report in:[/dim] {output_path}")
-    site_path = generate_site(build_report, output_path, build=True)
+    site_path = generate_site(
+        build_report,
+        output_path,
+        build=True,
+        ninja_build=ninja_build,
+        build_times=build_times,
+    )
 
     console.print(f"\n[green]Report generated:[/green] {site_path}")
     console.print(f"[dim]Open {site_path}/index.html in a browser to view.[/dim]")

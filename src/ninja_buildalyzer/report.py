@@ -394,11 +394,15 @@ class ExtensionModulesSection:
 
         for i, ext in enumerate(report.extension_modules, 1):
             name = ext["name"]
+            display_name = name
             # Truncate long names from the left
-            if len(name) > 50:
-                name = "..." + name[-47:]
+            if len(display_name) > 50:
+                display_name = "..." + display_name[-47:]
             cumulative_time = ext["cumulative_time"]
-            lines.append(f"| {i} | `{name}` | {cumulative_time:.2f}s |")
+            # Link to individual extension module page
+            safe_name = sanitize_filename(name)
+            link = f"[`{display_name}`](extensions/{safe_name}.html)"
+            lines.append(f"| {i} | {link} | {cumulative_time:.2f}s |")
 
         lines.append("")
 
@@ -433,14 +437,76 @@ class ExtensionModulesSection:
 
             for i, ext in enumerate(sorted_by_size, 1):
                 name = ext["name"]
-                if len(name) > 50:
-                    name = "..." + name[-47:]
+                display_name = name
+                if len(display_name) > 50:
+                    display_name = "..." + display_name[-47:]
                 file_size_mb = ext["file_size_mb"]
-                lines.append(f"| {i} | `{name}` | {file_size_mb:.2f} MB |")
+                # Link to individual extension module page
+                safe_name = sanitize_filename(name)
+                link = f"[`{display_name}`](extensions/{safe_name}.html)"
+                lines.append(f"| {i} | {link} | {file_size_mb:.2f} MB |")
 
             lines.append("")
 
         return "\n".join(lines)
+
+
+def sanitize_filename(name: str) -> str:
+    """Sanitize a module name for use as a filename.
+
+    Args:
+        name: Module name like 'scipy.special.cython_special'
+
+    Returns:
+        Safe filename like 'scipy.special.cython_special'
+    """
+    # Replace characters that are problematic in filenames
+    return name.replace("/", "_").replace("\\", "_").replace(":", "_")
+
+
+def generate_extension_module_page(
+    ext_module: dict[str, Any],
+    graph_filename: str | None = None,
+) -> str:
+    """Generate markdown content for an individual extension module page.
+
+    Args:
+        ext_module: Extension module dict with name, path, cumulative_time, file_size_mb
+        graph_filename: Filename of the dependency graph SVG (if available)
+
+    Returns:
+        Markdown content for the page
+    """
+    name = ext_module["name"]
+    path = ext_module["path"]
+    cumulative_time = ext_module["cumulative_time"]
+    file_size_mb = ext_module.get("file_size_mb")
+
+    lines = [
+        f"# {name}",
+        "",
+        "## Build Information",
+        "",
+        "| Property | Value |",
+        "|----------|-------|",
+        f"| Filename | `{path}` |",
+        f"| Build time | {cumulative_time:.2f}s |",
+    ]
+
+    if file_size_mb is not None:
+        lines.append(f"| File size | {file_size_mb:.2f} MB |")
+
+    lines.append("")
+
+    if graph_filename:
+        lines.extend([
+            "## Dependency Graph",
+            "",
+            f"![Dependency graph for {name}]({graph_filename})",
+            "",
+        ])
+
+    return "\n".join(lines)
 
 
 def generate_all_sections(report: BuildReport) -> dict[str, str]:

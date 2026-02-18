@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 if TYPE_CHECKING:
+    from .ninja_parser import NinjaBuildFile
     from .report import BuildReport
 
 
@@ -26,13 +27,21 @@ def generate_mkdocs_config(
     Returns:
         Path to generated mkdocs.yml
     """
-    from .report import get_registered_sections
+    from .report import get_registered_sections, sanitize_filename
 
     # Build navigation from registered sections
     nav = []
     for section_class in get_registered_sections():
         section = section_class()
-        nav.append({section.name: f"{section.filename}.md"})
+        if section.filename == "extension_modules" and report.extension_modules:
+            # Create nested navigation for extension modules
+            ext_nav: list[dict[str, str]] = [{"Overview": "extension_modules.md"}]
+            for ext in report.extension_modules:
+                safe_name = sanitize_filename(ext["name"])
+                ext_nav.append({ext["name"]: f"extensions/{safe_name}.md"})
+            nav.append({section.name: ext_nav})
+        else:
+            nav.append({section.name: f"{section.filename}.md"})
 
     config = {
         "site_name": report.title,
@@ -86,12 +95,16 @@ def generate_mkdocs_config(
 def generate_docs_directory(
     report: "BuildReport",
     output_dir: Path,
+    ninja_build: "NinjaBuildFile | None" = None,
+    build_times: dict[str, float] | None = None,
 ) -> Path:
     """Generate the docs/ directory with markdown files.
 
     Args:
         report: BuildReport with analysis data
         output_dir: Base output directory
+        ninja_build: Parsed NinjaBuildFile for generating per-extension graphs
+        build_times: Optional dict mapping target names to build times
 
     Returns:
         Path to docs/ directory
@@ -107,6 +120,12 @@ def generate_docs_directory(
         md_file = docs_dir / f"{filename}.md"
         md_file.write_text(content)
 
+    # Generate individual extension module pages
+    if report.extension_modules:
+        _generate_extension_pages(
+            report, docs_dir, ninja_build, build_times
+        )
+
     # Copy graph SVG if available (skip if already in docs_dir)
     if report.graph_svg_path and report.graph_svg_path.exists():
         dest = docs_dir / report.graph_svg_path.name
@@ -116,10 +135,55 @@ def generate_docs_directory(
     return docs_dir
 
 
+def _generate_extension_pages(
+    report: "BuildReport",
+    docs_dir: Path,
+    ninja_build: "NinjaBuildFile | None",
+    build_times: dict[str, float] | None,
+) -> None:
+    """Generate individual extension module pages with dependency graphs.
+
+    Args:
+        report: BuildReport with extension module data
+        docs_dir: Path to docs/ directory
+        ninja_build: Parsed NinjaBuildFile for graph generation
+        build_times: Optional dict mapping target names to build times
+    """
+    from .graph import generate_dot, render_graph
+    from .report import generate_extension_module_page, sanitize_filename
+
+    extensions_dir = docs_dir / "extensions"
+    extensions_dir.mkdir(exist_ok=True)
+
+    for ext in report.extension_modules:
+        name = ext["name"]
+        path = ext["path"]
+        safe_name = sanitize_filename(name)
+
+        # Generate dependency graph if ninja_build is available
+        graph_filename: str | None = None
+        if ninja_build:
+            dot = generate_dot(
+                ninja_build,
+                target=path,
+                build_times=build_times,
+            )
+            graph_path = extensions_dir / f"{safe_name}"
+            rendered = render_graph(dot, graph_path, format="svg")
+            graph_filename = rendered.name
+
+        # Generate markdown page
+        content = generate_extension_module_page(ext, graph_filename)
+        md_file = extensions_dir / f"{safe_name}.md"
+        md_file.write_text(content)
+
+
 def generate_site(
     report: "BuildReport",
     output_dir: Path,
     build: bool = True,
+    ninja_build: "NinjaBuildFile | None" = None,
+    build_times: dict[str, float] | None = None,
 ) -> Path:
     """Generate complete MkDocs site.
 
@@ -127,6 +191,8 @@ def generate_site(
         report: BuildReport with analysis data
         output_dir: Directory to output the site
         build: If True, run mkdocs build to generate static site
+        ninja_build: Parsed NinjaBuildFile for generating per-extension graphs
+        build_times: Optional dict mapping target names to build times
 
     Returns:
         Path to site directory (output_dir/site if built, output_dir otherwise)
@@ -138,7 +204,7 @@ def generate_site(
     generate_mkdocs_config(report, output_dir)
 
     # Generate docs/
-    generate_docs_directory(report, output_dir)
+    generate_docs_directory(report, output_dir, ninja_build, build_times)
 
     if build:
         # Run mkdocs build
