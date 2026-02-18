@@ -7,6 +7,8 @@ from rich.console import Console
 
 from . import __version__
 from .analyzer import analyze_build_log
+from .graph import generate_dot, get_build_times_from_log, render_graph
+from .ninja_parser import parse_ninja_file
 
 console = Console()
 
@@ -98,6 +100,113 @@ def analyze(log_file: str | None, build_dir: str | None, top: int) -> None:
     console.print(f"\n[bold]Top {top} slowest targets:[/bold]")
     for i, target in enumerate(results["slowest_targets"][:top], 1):
         console.print(f"  {i}. {target['name']} ({target['duration']:.2f}s)")
+
+
+@main.command()
+@click.argument("ninja_file", type=click.Path(exists=True), required=False)
+@click.option(
+    "--build-dir",
+    "-d",
+    type=click.Path(exists=True, file_okay=False),
+    help="Build directory containing build.ninja.",
+)
+@click.option(
+    "--target",
+    "-t",
+    help="Generate graph for specific target only.",
+)
+@click.option(
+    "--output",
+    "-o",
+    type=click.Path(),
+    help="Output file path (without extension).",
+)
+@click.option(
+    "--format",
+    "-f",
+    type=click.Choice(["svg", "png", "pdf", "dot"]),
+    default="svg",
+    help="Output format.",
+)
+@click.option(
+    "--max-depth",
+    type=int,
+    help="Maximum dependency depth to show.",
+)
+@click.option(
+    "--with-times/--no-times",
+    default=False,
+    help="Annotate nodes with build times from .ninja_log.",
+)
+def graph(
+    ninja_file: str | None,
+    build_dir: str | None,
+    target: str | None,
+    output: str | None,
+    format: str,
+    max_depth: int | None,
+    with_times: bool,
+) -> None:
+    """Generate a dependency graph from build.ninja.
+
+    Provide either a direct path to a build.ninja file, or use --build-dir
+    to specify a build directory.
+    """
+    # Resolve build.ninja path
+    build_ninja_path: Path | None = None
+    ninja_log_path: Path | None = None
+
+    if ninja_file:
+        build_ninja_path = Path(ninja_file)
+    
+    if build_dir:
+        build_path = Path(build_dir)
+        candidate = build_path / "build.ninja"
+        if candidate.exists():
+            build_ninja_path = candidate
+        log_candidate = build_path / ".ninja_log"
+        if log_candidate.exists():
+            ninja_log_path = log_candidate
+
+    if build_ninja_path is None:
+        raise click.UsageError(
+            "No build.ninja file found. Provide --build-dir or a file path."
+        )
+
+    # Parse the ninja file
+    ninja_build = parse_ninja_file(build_ninja_path)
+
+    # Get build times if requested
+    build_times: dict[str, float] | None = None
+    if with_times:
+        if ninja_log_path is None:
+            console.print(
+                "[yellow]Warning:[/yellow] --with-times requires .ninja_log, "
+                "use --build-dir to auto-detect or times will be omitted."
+            )
+        else:
+            log_results = analyze_build_log(ninja_log_path)
+            build_times = get_build_times_from_log(log_results)
+
+    # Generate the graph
+    dot = generate_dot(
+        ninja_build,
+        target=target,
+        max_depth=max_depth,
+        build_times=build_times,
+    )
+
+    # Determine output path
+    if output is None:
+        output = "build_deps"
+        if target:
+            # Sanitize target name for filename
+            safe_target = target.replace("/", "_").replace(".", "_")
+            output = f"deps_{safe_target}"
+
+    # Render
+    output_file = render_graph(dot, output, format=format)
+    console.print(f"[green]Graph saved to:[/green] {output_file}")
 
 
 if __name__ == "__main__":
