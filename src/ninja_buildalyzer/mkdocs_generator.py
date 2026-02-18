@@ -82,6 +82,7 @@ def generate_mkdocs_config(
     # Try material theme first, fall back to readthedocs
     try:
         import material  # noqa: F401
+
         config_to_use = config
     except ImportError:
         config_to_use = config_simple
@@ -122,9 +123,7 @@ def generate_docs_directory(
 
     # Generate individual extension module pages
     if report.extension_modules:
-        _generate_extension_pages(
-            report, docs_dir, ninja_build, build_times
-        )
+        _generate_extension_pages(report, docs_dir, ninja_build, build_times)
 
     # Copy graph SVG if available (skip if already in docs_dir)
     if report.graph_svg_path and report.graph_svg_path.exists():

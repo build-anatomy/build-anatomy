@@ -94,9 +94,7 @@ class TestGenerateMkdocsConfig:
         assert "nav" in config
         assert len(config["nav"]) >= 3  # At least 3 default sections
 
-    def test_config_has_theme(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
+    def test_config_has_theme(self, sample_report: BuildReport, tmp_path: Path) -> None:
         """Test that config includes a theme."""
         config_path = generate_mkdocs_config(sample_report, tmp_path)
 
@@ -118,9 +116,7 @@ class TestGenerateDocsDirectory:
         assert docs_dir.exists()
         assert docs_dir.name == "docs"
 
-    def test_creates_index_md(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
+    def test_creates_index_md(self, sample_report: BuildReport, tmp_path: Path) -> None:
         """Test that index.md is created."""
         docs_dir = generate_docs_directory(sample_report, tmp_path)
 
@@ -223,9 +219,7 @@ class TestGenerateSite:
 class TestReportCommand:
     """Tests for the report CLI command."""
 
-    def test_report_command_basic(
-        self, sample_build_dir: Path, tmp_path: Path
-    ) -> None:
+    def test_report_command_basic(self, sample_build_dir: Path, tmp_path: Path) -> None:
         """Test basic report command execution."""
         runner = CliRunner()
         output_dir = tmp_path / "report"

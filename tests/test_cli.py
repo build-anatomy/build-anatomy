@@ -124,9 +124,7 @@ class TestAnalyzeCommand:
     def test_analyze_with_build_dir_long_option(self, sample_build_dir: Path) -> None:
         """Test analyze command with --build-dir long option."""
         runner = CliRunner()
-        result = runner.invoke(
-            main, ["analyze", "--build-dir", str(sample_build_dir)]
-        )
+        result = runner.invoke(main, ["analyze", "--build-dir", str(sample_build_dir)])
 
         assert result.exit_code == 0
         assert "Build Analysis for:" in result.output

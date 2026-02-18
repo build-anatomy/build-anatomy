@@ -102,9 +102,7 @@ class TestParseBuildLine:
 
     def test_all_dependency_types(self) -> None:
         """Test parsing build with all dependency types."""
-        stmt = _parse_build_line(
-            "build output.o: cc input.c | header.h || generated.h"
-        )
+        stmt = _parse_build_line("build output.o: cc input.c | header.h || generated.h")
 
         assert stmt is not None
         assert stmt.inputs == ["input.c"]

@@ -160,7 +160,7 @@ def graph(
 
     if ninja_file:
         build_ninja_path = Path(ninja_file)
-    
+
     if build_dir:
         build_path = Path(build_dir)
         candidate = build_path / "build.ninja"

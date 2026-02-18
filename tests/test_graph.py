@@ -267,9 +267,7 @@ class TestGraphCommand:
         assert result.exit_code == 0
         assert "Graph saved to:" in result.output
 
-    def test_graph_with_build_dir(
-        self, sample_build_dir: Path, tmp_path: Path
-    ) -> None:
+    def test_graph_with_build_dir(self, sample_build_dir: Path, tmp_path: Path) -> None:
         """Test graph command with --build-dir."""
         runner = CliRunner()
         output_path = tmp_path / "test_output"
@@ -290,9 +288,7 @@ class TestGraphCommand:
         assert result.exit_code == 0
         assert "Graph saved to:" in result.output
 
-    def test_graph_with_target(
-        self, sample_ninja_file: Path, tmp_path: Path
-    ) -> None:
+    def test_graph_with_target(self, sample_ninja_file: Path, tmp_path: Path) -> None:
         """Test graph command with --target option."""
         runner = CliRunner()
         output_path = tmp_path / "test_output"

@@ -152,9 +152,7 @@ def _shorten_path(path: str, max_parts: int = 3) -> str:
     return ".../" + "/".join(parts[-max_parts:])
 
 
-def _get_node_attrs(
-    node: str, build_times: dict[str, float] | None
-) -> dict[str, str]:
+def _get_node_attrs(node: str, build_times: dict[str, float] | None) -> dict[str, str]:
     """Get Graphviz attributes for a node based on build time.
 
     Args:

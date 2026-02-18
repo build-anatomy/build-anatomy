@@ -87,6 +87,7 @@ class BuildReport:
             # Analyze extension modules if we have both ninja_build and log data
             if log_analysis and log_analysis.get("slowest_targets"):
                 from .analyzer import analyze_extension_modules, parse_ninja_log
+
                 # We need the raw DataFrame, so re-parse if we have build_dir
                 if build_dir:
                     log_path = build_dir / ".ninja_log"
@@ -162,35 +163,39 @@ class SummarySection:
         if report.build_dir:
             lines.extend([f"**Build directory:** `{report.build_dir}`", ""])
 
-        lines.extend([
-            "## Key Metrics",
-            "",
-            "| Metric | Value |",
-            "|--------|-------|",
-            f"| Total build time | {report.total_build_time:.2f}s |",
-            f"| Total targets built | {report.total_targets} |",
-            f"| Total build rules | {report.total_build_rules} |",
-            "",
-        ])
+        lines.extend(
+            [
+                "## Key Metrics",
+                "",
+                "| Metric | Value |",
+                "|--------|-------|",
+                f"| Total build time | {report.total_build_time:.2f}s |",
+                f"| Total targets built | {report.total_targets} |",
+                f"| Total build rules | {report.total_build_rules} |",
+                "",
+            ]
+        )
 
         if report.slowest_targets:
-            lines.extend([
-                "## Top 15 Slowest Targets",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Top 15 Slowest Targets",
+                    "",
+                ]
+            )
             for i, target in enumerate(report.slowest_targets[:15], 1):
-                lines.append(
-                    f"{i}. `{target['name']}` ({target['duration']:.2f}s)"
-                )
+                lines.append(f"{i}. `{target['name']}` ({target['duration']:.2f}s)")
             lines.append("")
 
-        lines.extend([
-            "## Report Sections",
-            "",
-            "- [Timing Analysis](timing.html)",
-            "- [Dependency Analysis](dependencies.html)",
-            "- [Extension Modules](extension_modules.html)",
-        ])
+        lines.extend(
+            [
+                "## Report Sections",
+                "",
+                "- [Timing Analysis](timing.html)",
+                "- [Dependency Analysis](dependencies.html)",
+                "- [Extension Modules](extension_modules.html)",
+            ]
+        )
 
         return "\n".join(lines)
 
@@ -218,12 +223,14 @@ class TimingSection:
         ]
 
         if report.slowest_targets:
-            lines.extend([
-                "## Slowest Targets",
-                "",
-                "| Rank | Target | Duration |",
-                "|------|--------|----------|",
-            ])
+            lines.extend(
+                [
+                    "## Slowest Targets",
+                    "",
+                    "| Rank | Target | Duration |",
+                    "|------|--------|----------|",
+                ]
+            )
 
             for i, target in enumerate(report.slowest_targets[:50], 1):
                 name = target["name"]
@@ -271,10 +278,12 @@ class TimingSection:
             else:
                 buckets["< 1s"] += 1
 
-        lines.extend([
-            "| Time Range | Count |",
-            "|------------|-------|",
-        ])
+        lines.extend(
+            [
+                "| Time Range | Count |",
+                "|------------|-------|",
+            ]
+        )
 
         for bucket, count in buckets.items():
             lines.append(f"| {bucket} | {count} |")
@@ -303,35 +312,40 @@ class DependencySection:
         ]
 
         if not report.dependency_graph:
-            lines.extend([
-                "*No dependency information available.*",
-                "",
-                "To include dependency analysis, ensure `build.ninja` is present ",
-                "in the build directory.",
-            ])
+            lines.extend(
+                [
+                    "*No dependency information available.*",
+                    "",
+                    "To include dependency analysis, ensure `build.ninja` is present ",
+                    "in the build directory.",
+                ]
+            )
             return "\n".join(lines)
 
-        lines.extend([
-            f"Total build rules: **{report.total_build_rules}**",
-            "",
-            f"Total nodes in graph: **{len(report.dependency_graph)}**",
-            "",
-        ])
+        lines.extend(
+            [
+                f"Total build rules: **{report.total_build_rules}**",
+                "",
+                f"Total nodes in graph: **{len(report.dependency_graph)}**",
+                "",
+            ]
+        )
 
         # Find targets with most dependencies
         dep_counts = [
-            (target, len(deps))
-            for target, deps in report.dependency_graph.items()
+            (target, len(deps)) for target, deps in report.dependency_graph.items()
         ]
         dep_counts.sort(key=lambda x: x[1], reverse=True)
 
         if dep_counts:
-            lines.extend([
-                "## Targets with Most Dependencies",
-                "",
-                "| Target | Dependencies |",
-                "|--------|--------------|",
-            ])
+            lines.extend(
+                [
+                    "## Targets with Most Dependencies",
+                    "",
+                    "| Target | Dependencies |",
+                    "|--------|--------------|",
+                ]
+            )
 
             for target, count in dep_counts[:20]:
                 name = target
@@ -343,12 +357,14 @@ class DependencySection:
 
         # Include graph if available
         if report.graph_svg_path:
-            lines.extend([
-                "## Dependency Graph",
-                "",
-                f"![Dependency Graph]({report.graph_svg_path.name})",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Dependency Graph",
+                    "",
+                    f"![Dependency Graph]({report.graph_svg_path.name})",
+                    "",
+                ]
+            )
 
         return "\n".join(lines)
 
@@ -375,22 +391,26 @@ class ExtensionModulesSection:
         ]
 
         if not report.extension_modules:
-            lines.extend([
-                "*No extension module data available.*",
-                "",
-                "To include extension module analysis, ensure both `.ninja_log` and ",
-                "`build.ninja` are present in the build directory.",
-            ])
+            lines.extend(
+                [
+                    "*No extension module data available.*",
+                    "",
+                    "To include extension module analysis, ensure both `.ninja_log` and ",
+                    "`build.ninja` are present in the build directory.",
+                ]
+            )
             return "\n".join(lines)
 
-        lines.extend([
-            f"Total extension modules: **{len(report.extension_modules)}**",
-            "",
-            "## Extension Modules by Cumulative Build Time",
-            "",
-            "| Rank | Module | Cumulative Time |",
-            "|------|--------|----------------|",
-        ])
+        lines.extend(
+            [
+                f"Total extension modules: **{len(report.extension_modules)}**",
+                "",
+                "## Extension Modules by Cumulative Build Time",
+                "",
+                "| Rank | Module | Cumulative Time |",
+                "|------|--------|----------------|",
+            ]
+        )
 
         for i, ext in enumerate(report.extension_modules, 1):
             name = ext["name"]
@@ -408,25 +428,32 @@ class ExtensionModulesSection:
 
         # Add file size table if file sizes are available
         modules_with_size = [
-            ext for ext in report.extension_modules
+            ext
+            for ext in report.extension_modules
             if ext.get("file_size_mb") is not None
         ]
         if modules_with_size:
-            lines.extend([
-                "## Extension Modules by File Size",
-                "",
-            ])
+            lines.extend(
+                [
+                    "## Extension Modules by File Size",
+                    "",
+                ]
+            )
 
             if report.meson_buildtype:
-                lines.extend([
-                    f"Meson buildtype: **{report.meson_buildtype}**",
-                    "",
-                ])
+                lines.extend(
+                    [
+                        f"Meson buildtype: **{report.meson_buildtype}**",
+                        "",
+                    ]
+                )
 
-            lines.extend([
-                "| Rank | Module | File Size |",
-                "|------|--------|----------|",
-            ])
+            lines.extend(
+                [
+                    "| Rank | Module | File Size |",
+                    "|------|--------|----------|",
+                ]
+            )
 
             # Sort by file size descending
             sorted_by_size = sorted(
@@ -499,12 +526,14 @@ def generate_extension_module_page(
     lines.append("")
 
     if graph_filename:
-        lines.extend([
-            "## Dependency Graph",
-            "",
-            f"![Dependency graph for {name}]({graph_filename})",
-            "",
-        ])
+        lines.extend(
+            [
+                "## Dependency Graph",
+                "",
+                f"![Dependency graph for {name}]({graph_filename})",
+                "",
+            ]
+        )
 
     return "\n".join(lines)
 

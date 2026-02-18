@@ -106,11 +106,17 @@ def test_analyze_extension_modules() -> None:
 
     # Create mock log DataFrame
     import pandas as pd
-    log_df = pd.DataFrame([
-        {"target": "pkg/ext.cpython-311-x86_64-linux-gnu.so", "duration_ms": 100},
-        {"target": "pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o", "duration_ms": 500},
-        {"target": "pkg/ext.c", "duration_ms": 50},
-    ])
+
+    log_df = pd.DataFrame(
+        [
+            {"target": "pkg/ext.cpython-311-x86_64-linux-gnu.so", "duration_ms": 100},
+            {
+                "target": "pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o",
+                "duration_ms": 500,
+            },
+            {"target": "pkg/ext.c", "duration_ms": 50},
+        ]
+    )
 
     results = analyze_extension_modules(ninja_build, log_df)
 
@@ -145,10 +151,16 @@ def test_analyze_extension_modules_windows() -> None:
     )
 
     import pandas as pd
-    log_df = pd.DataFrame([
-        {"target": "pkg/ext.cpython-311-win_amd64.pyd", "duration_ms": 100},
-        {"target": "pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj", "duration_ms": 500},
-    ])
+
+    log_df = pd.DataFrame(
+        [
+            {"target": "pkg/ext.cpython-311-win_amd64.pyd", "duration_ms": 100},
+            {
+                "target": "pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj",
+                "duration_ms": 500,
+            },
+        ]
+    )
 
     results = analyze_extension_modules(ninja_build, log_df)
 
@@ -171,6 +183,7 @@ def test_analyze_extension_modules_empty() -> None:
     )
 
     import pandas as pd
+
     log_df = pd.DataFrame(columns=["target", "duration_ms"])
 
     results = analyze_extension_modules(ninja_build, log_df)

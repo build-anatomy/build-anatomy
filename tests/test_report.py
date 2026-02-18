@@ -178,9 +178,9 @@ class TestTimingSection:
         report = BuildReport(
             slowest_targets=[
                 {"name": "a", "duration": 15.0},  # > 10s
-                {"name": "b", "duration": 7.0},   # 5-10s
-                {"name": "c", "duration": 3.0},   # 1-5s
-                {"name": "d", "duration": 0.5},   # < 1s
+                {"name": "b", "duration": 7.0},  # 5-10s
+                {"name": "c", "duration": 3.0},  # 1-5s
+                {"name": "d", "duration": 0.5},  # < 1s
             ]
         )
         section = TimingSection()
@@ -195,9 +195,7 @@ class TestTimingSection:
     def test_long_target_names_truncated(self) -> None:
         """Test that long target names are truncated."""
         long_name = "a" * 100
-        report = BuildReport(
-            slowest_targets=[{"name": long_name, "duration": 1.0}]
-        )
+        report = BuildReport(slowest_targets=[{"name": long_name, "duration": 1.0}])
         section = TimingSection()
 
         markdown = section.generate_markdown(report)
@@ -272,8 +270,18 @@ class TestExtensionModulesSection:
         """Test markdown with extension module data."""
         report = BuildReport(
             extension_modules=[
-                {"name": "scipy.special.cython_special", "path": "scipy/special/cython_special.cpython-314-x86_64-linux-gnu.so", "cumulative_time": 45.5, "file_size_mb": None},
-                {"name": "scipy.linalg._fblas", "path": "scipy/linalg/_fblas.cpython-314-x86_64-linux-gnu.so", "cumulative_time": 30.0, "file_size_mb": None},
+                {
+                    "name": "scipy.special.cython_special",
+                    "path": "scipy/special/cython_special.cpython-314-x86_64-linux-gnu.so",
+                    "cumulative_time": 45.5,
+                    "file_size_mb": None,
+                },
+                {
+                    "name": "scipy.linalg._fblas",
+                    "path": "scipy/linalg/_fblas.cpython-314-x86_64-linux-gnu.so",
+                    "cumulative_time": 30.0,
+                    "file_size_mb": None,
+                },
             ]
         )
         section = ExtensionModulesSection()
@@ -291,8 +299,18 @@ class TestExtensionModulesSection:
         """Test markdown includes file size table when sizes available."""
         report = BuildReport(
             extension_modules=[
-                {"name": "scipy.special.cython_special", "path": "path1.so", "cumulative_time": 45.5, "file_size_mb": 2.5},
-                {"name": "scipy.linalg._fblas", "path": "path2.so", "cumulative_time": 30.0, "file_size_mb": 5.0},
+                {
+                    "name": "scipy.special.cython_special",
+                    "path": "path1.so",
+                    "cumulative_time": 45.5,
+                    "file_size_mb": 2.5,
+                },
+                {
+                    "name": "scipy.linalg._fblas",
+                    "path": "path2.so",
+                    "cumulative_time": 30.0,
+                    "file_size_mb": 5.0,
+                },
             ],
             meson_buildtype="debugoptimized",
         )
@@ -310,7 +328,12 @@ class TestExtensionModulesSection:
         long_name = "a." * 30 + "module"
         report = BuildReport(
             extension_modules=[
-                {"name": long_name, "path": "path.so", "cumulative_time": 1.0, "file_size_mb": None}
+                {
+                    "name": long_name,
+                    "path": "path.so",
+                    "cumulative_time": 1.0,
+                    "file_size_mb": None,
+                }
             ]
         )
         section = ExtensionModulesSection()
@@ -345,9 +368,7 @@ class TestSectionRegistry:
 class TestGenerateAllSections:
     """Tests for generate_all_sections function."""
 
-    def test_generates_all_registered_sections(
-        self, sample_log_analysis: dict
-    ) -> None:
+    def test_generates_all_registered_sections(self, sample_log_analysis: dict) -> None:
         """Test that all sections are generated."""
         report = BuildReport.from_analysis(log_analysis=sample_log_analysis)
 
@@ -358,9 +379,7 @@ class TestGenerateAllSections:
         assert "dependencies" in sections
         assert "extension_modules" in sections
 
-    def test_section_content_is_markdown(
-        self, sample_log_analysis: dict
-    ) -> None:
+    def test_section_content_is_markdown(self, sample_log_analysis: dict) -> None:
         """Test that section content is valid markdown."""
         report = BuildReport.from_analysis(log_analysis=sample_log_analysis)
 

@@ -115,7 +115,8 @@ def analyze_extension_modules(
     for stmt in ninja_build.build_statements:
         if "all" in stmt.outputs:
             extension_paths = [
-                f for f in stmt.inputs
+                f
+                for f in stmt.inputs
                 if ".cpython" in f and (f.endswith(".so") or f.endswith(".pyd"))
             ]
             break
@@ -146,12 +147,14 @@ def analyze_extension_modules(
             if full_path.exists():
                 file_size_mb = full_path.stat().st_size / (1024 * 1024)
 
-        results.append({
-            "name": module_name,
-            "path": ext_path,
-            "cumulative_time": cumulative_ms / 1000.0,
-            "file_size_mb": file_size_mb,
-        })
+        results.append(
+            {
+                "name": module_name,
+                "path": ext_path,
+                "cumulative_time": cumulative_ms / 1000.0,
+                "file_size_mb": file_size_mb,
+            }
+        )
 
     # Sort by cumulative time descending
     results.sort(key=lambda x: x["cumulative_time"], reverse=True)
