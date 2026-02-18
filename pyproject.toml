@@ -1,0 +1,30 @@
+[build-system]
+requires = ["flit_core>=3.4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "ninja-buildalyzer"
+version = "0.1.0"
+description = "Build performance analysis tool for Meson/Ninja projects"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Ralf Gommers", email = "ralf.gommers@gmail.com"},
+]
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+    "pandas>=2.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+ninja-buildalyzer = "ninja_buildalyzer.cli:main"
+
+[tool.flit.module]
+name = "ninja_buildalyzer"
