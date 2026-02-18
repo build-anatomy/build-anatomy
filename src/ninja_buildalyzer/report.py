@@ -58,6 +58,7 @@ class BuildReport:
     # Generated assets
     graph_svg_path: Path | None = None
     trace_json_path: Path | None = None
+    timeline_png_path: Path | None = None
 
     @classmethod
     def from_analysis(
@@ -251,7 +252,7 @@ class SummarySection:
         # Add Perfetto trace viewer button if trace exists
         if report.trace_json_path and report.trace_json_path.exists():
             trace_data = report.trace_json_path.read_text()
-            lines.extend(self._generate_perfetto_section(trace_data))
+            lines.extend(self._generate_perfetto_section(trace_data, report.timeline_png_path))
 
         if report.slowest_targets:
             lines.extend(
@@ -276,11 +277,14 @@ class SummarySection:
 
         return "\n".join(lines)
 
-    def _generate_perfetto_section(self, trace_data: str) -> list[str]:
+    def _generate_perfetto_section(
+        self, trace_data: str, timeline_png_path: Path | None = None
+    ) -> list[str]:
         """Generate the Perfetto trace viewer section with embedded trace data.
 
         Args:
             trace_data: JSON string of the trace data to embed
+            timeline_png_path: Optional path to the timeline PNG image
         """
         # JavaScript for opening trace in Perfetto via postMessage
         # Trace data is embedded directly to work with file:// protocol
@@ -324,7 +328,7 @@ function openInPerfetto() {{
 }}
 </script>
 """
-        return [
+        lines = [
             "## Build Timeline",
             "",
             "View the build timeline in Perfetto UI for interactive analysis:",
@@ -337,6 +341,17 @@ function openInPerfetto() {{
             perfetto_js,
             "",
         ]
+
+        # Add timeline PNG if available
+        if timeline_png_path and timeline_png_path.exists():
+            lines.extend(
+                [
+                    f"![Build Timeline]({timeline_png_path.name})",
+                    "",
+                ]
+            )
+
+        return lines
 
 
 @register_section

@@ -112,9 +112,15 @@ def generate_docs_directory(
     # Generate trace.json from ninja log if available
     if ninja_log_path and ninja_log_path.exists():
         from .tracing import generate_trace_json
+        from .timeline import generate_timeline_image
 
         trace_path = generate_trace_json(ninja_log_path, docs_dir)
         report.trace_json_path = trace_path
+
+        # Generate timeline PNG from trace.json
+        timeline_path = docs_dir / "timeline.png"
+        generate_timeline_image(trace_path, timeline_path)
+        report.timeline_png_path = timeline_path
 
     # Generate all section markdown files
     sections = generate_all_sections(report)
