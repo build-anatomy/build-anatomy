@@ -36,6 +36,7 @@ def generate_mkdocs_config(
 
     config = {
         "site_name": report.title,
+        "use_directory_urls": False,
         "theme": {
             "name": "material",
             "palette": {
@@ -58,6 +59,7 @@ def generate_mkdocs_config(
     # Fall back to simpler theme if material not available
     config_simple = {
         "site_name": report.title,
+        "use_directory_urls": False,
         "theme": "readthedocs",
         "nav": nav,
         "markdown_extensions": [
@@ -70,7 +72,7 @@ def generate_mkdocs_config(
 
     # Try material theme first, fall back to readthedocs
     try:
-        import mkdocs_material  # noqa: F401
+        import material  # noqa: F401
         config_to_use = config
     except ImportError:
         config_to_use = config_simple

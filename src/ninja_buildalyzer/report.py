@@ -142,10 +142,10 @@ class SummarySection:
 
         if report.slowest_targets:
             lines.extend([
-                "## Top 5 Slowest Targets",
+                "## Top 15 Slowest Targets",
                 "",
             ])
-            for i, target in enumerate(report.slowest_targets[:5], 1):
+            for i, target in enumerate(report.slowest_targets[:15], 1):
                 lines.append(
                     f"{i}. `{target['name']}` ({target['duration']:.2f}s)"
                 )
@@ -154,8 +154,8 @@ class SummarySection:
         lines.extend([
             "## Report Sections",
             "",
-            "- [Timing Analysis](timing.md)",
-            "- [Dependency Analysis](dependencies.md)",
+            "- [Timing Analysis](timing.html)",
+            "- [Dependency Analysis](dependencies.html)",
         ])
 
         return "\n".join(lines)

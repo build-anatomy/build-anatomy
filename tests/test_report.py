@@ -124,7 +124,7 @@ class TestSummarySection:
         assert "Key Metrics" in markdown
         assert "45.50s" in markdown
         assert "100" in markdown
-        assert "Top 5 Slowest Targets" in markdown
+        assert "Top 15 Slowest Targets" in markdown
         assert "slow_target.o" in markdown
 
     def test_generate_markdown_with_build_dir(self) -> None:
