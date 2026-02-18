@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -44,6 +45,12 @@ class BuildReport:
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
     total_build_rules: int = 0
 
+    # Extension module analysis
+    extension_modules: list[dict[str, Any]] = field(default_factory=list)
+
+    # Meson build configuration
+    meson_buildtype: str | None = None
+
     # Generated assets
     graph_svg_path: Path | None = None
 
@@ -76,6 +83,32 @@ class BuildReport:
         if ninja_build:
             report.dependency_graph = ninja_build.build_dependency_graph()
             report.total_build_rules = len(ninja_build.build_statements)
+
+            # Analyze extension modules if we have both ninja_build and log data
+            if log_analysis and log_analysis.get("slowest_targets"):
+                from .analyzer import analyze_extension_modules, parse_ninja_log
+                # We need the raw DataFrame, so re-parse if we have build_dir
+                if build_dir:
+                    log_path = build_dir / ".ninja_log"
+                    if log_path.exists():
+                        log_df = parse_ninja_log(log_path)
+                        report.extension_modules = analyze_extension_modules(
+                            ninja_build, log_df, build_dir
+                        )
+
+        # Read Meson buildtype if available
+        if build_dir:
+            buildoptions_path = build_dir / "meson-info" / "intro-buildoptions.json"
+            if buildoptions_path.exists():
+                try:
+                    with open(buildoptions_path) as f:
+                        options = json.load(f)
+                    for opt in options:
+                        if opt.get("name") == "buildtype":
+                            report.meson_buildtype = opt.get("value")
+                            break
+                except (json.JSONDecodeError, KeyError):
+                    pass
 
         return report
 
@@ -156,6 +189,7 @@ class SummarySection:
             "",
             "- [Timing Analysis](timing.html)",
             "- [Dependency Analysis](dependencies.html)",
+            "- [Extension Modules](extension_modules.html)",
         ])
 
         return "\n".join(lines)
@@ -315,6 +349,96 @@ class DependencySection:
                 f"![Dependency Graph]({report.graph_svg_path.name})",
                 "",
             ])
+
+        return "\n".join(lines)
+
+
+@register_section
+class ExtensionModulesSection:
+    """Python extension modules build time analysis."""
+
+    @property
+    def name(self) -> str:
+        return "Extension modules"
+
+    @property
+    def filename(self) -> str:
+        return "extension_modules"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        lines = [
+            "# Extension Modules",
+            "",
+            "Cumulative build time for Python extension modules (`.cpython-*.so`).",
+            "This includes the time to build all transitive dependencies.",
+            "",
+        ]
+
+        if not report.extension_modules:
+            lines.extend([
+                "*No extension module data available.*",
+                "",
+                "To include extension module analysis, ensure both `.ninja_log` and ",
+                "`build.ninja` are present in the build directory.",
+            ])
+            return "\n".join(lines)
+
+        lines.extend([
+            f"Total extension modules: **{len(report.extension_modules)}**",
+            "",
+            "## Extension Modules by Cumulative Build Time",
+            "",
+            "| Rank | Module | Cumulative Time |",
+            "|------|--------|----------------|",
+        ])
+
+        for i, ext in enumerate(report.extension_modules, 1):
+            name = ext["name"]
+            # Truncate long names from the left
+            if len(name) > 50:
+                name = "..." + name[-47:]
+            cumulative_time = ext["cumulative_time"]
+            lines.append(f"| {i} | `{name}` | {cumulative_time:.2f}s |")
+
+        lines.append("")
+
+        # Add file size table if file sizes are available
+        modules_with_size = [
+            ext for ext in report.extension_modules
+            if ext.get("file_size_mb") is not None
+        ]
+        if modules_with_size:
+            lines.extend([
+                "## Extension Modules by File Size",
+                "",
+            ])
+
+            if report.meson_buildtype:
+                lines.extend([
+                    f"Meson buildtype: **{report.meson_buildtype}**",
+                    "",
+                ])
+
+            lines.extend([
+                "| Rank | Module | File Size |",
+                "|------|--------|----------|",
+            ])
+
+            # Sort by file size descending
+            sorted_by_size = sorted(
+                modules_with_size,
+                key=lambda x: x["file_size_mb"],
+                reverse=True,
+            )
+
+            for i, ext in enumerate(sorted_by_size, 1):
+                name = ext["name"]
+                if len(name) > 50:
+                    name = "..." + name[-47:]
+                file_size_mb = ext["file_size_mb"]
+                lines.append(f"| {i} | `{name}` | {file_size_mb:.2f} MB |")
+
+            lines.append("")
 
         return "\n".join(lines)
 

@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from ninja_buildalyzer.analyzer import analyze_build_log, parse_ninja_log
+from ninja_buildalyzer.analyzer import (
+    analyze_build_log,
+    analyze_extension_modules,
+    parse_ninja_log,
+    _extract_module_name,
+)
+from ninja_buildalyzer.ninja_parser import NinjaBuildFile, BuildStatement
 
 
 @pytest.fixture
@@ -52,3 +58,120 @@ def test_analyze_empty_log(tmp_path: Path) -> None:
     assert results["total_targets"] == 0
     assert results["total_time"] == 0.0
     assert results["slowest_targets"] == []
+
+
+def test_extract_module_name() -> None:
+    """Test extracting module name from extension path."""
+    # Linux .so extension
+    path = "scipy/special/cython_special.cpython-312-x86_64-linux-gnu.so"
+    assert _extract_module_name(path) == "scipy.special.cython_special"
+
+    path = "mypackage/_core.cpython-311-x86_64-linux-gnu.so"
+    assert _extract_module_name(path) == "mypackage._core"
+
+    # Windows .pyd extension
+    path = "scipy/special/cython_special.cpython-312-win_amd64.pyd"
+    assert _extract_module_name(path) == "scipy.special.cython_special"
+
+    # Windows path separators
+    path = "scipy\\special\\cython_special.cpython-312-win_amd64.pyd"
+    assert _extract_module_name(path) == "scipy.special.cython_special"
+
+
+def test_analyze_extension_modules() -> None:
+    """Test extension module analysis."""
+    # Create a mock NinjaBuildFile
+    ninja_build = NinjaBuildFile(
+        build_statements=[
+            # Extension module build
+            BuildStatement(
+                outputs=["pkg/ext.cpython-311-x86_64-linux-gnu.so"],
+                rule="c_LINKER",
+                inputs=["pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o"],
+            ),
+            # Object file build
+            BuildStatement(
+                outputs=["pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o"],
+                rule="c_COMPILER",
+                inputs=["pkg/ext.c"],
+            ),
+            # All target
+            BuildStatement(
+                outputs=["all"],
+                rule="phony",
+                inputs=["pkg/ext.cpython-311-x86_64-linux-gnu.so"],
+            ),
+        ]
+    )
+
+    # Create mock log DataFrame
+    import pandas as pd
+    log_df = pd.DataFrame([
+        {"target": "pkg/ext.cpython-311-x86_64-linux-gnu.so", "duration_ms": 100},
+        {"target": "pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o", "duration_ms": 500},
+        {"target": "pkg/ext.c", "duration_ms": 50},
+    ])
+
+    results = analyze_extension_modules(ninja_build, log_df)
+
+    assert len(results) == 1
+    assert results[0]["name"] == "pkg.ext"
+    assert results[0]["path"] == "pkg/ext.cpython-311-x86_64-linux-gnu.so"
+    # Cumulative = 100 (link) + 500 (compile) + 50 (source gen) = 650ms = 0.65s
+    assert results[0]["cumulative_time"] == 0.65
+    assert results[0]["file_size_mb"] is None  # No build_dir provided
+
+
+def test_analyze_extension_modules_windows() -> None:
+    """Test extension module analysis with Windows .pyd files."""
+    ninja_build = NinjaBuildFile(
+        build_statements=[
+            BuildStatement(
+                outputs=["pkg/ext.cpython-311-win_amd64.pyd"],
+                rule="c_LINKER",
+                inputs=["pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj"],
+            ),
+            BuildStatement(
+                outputs=["pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj"],
+                rule="c_COMPILER",
+                inputs=["pkg/ext.c"],
+            ),
+            BuildStatement(
+                outputs=["all"],
+                rule="phony",
+                inputs=["pkg/ext.cpython-311-win_amd64.pyd"],
+            ),
+        ]
+    )
+
+    import pandas as pd
+    log_df = pd.DataFrame([
+        {"target": "pkg/ext.cpython-311-win_amd64.pyd", "duration_ms": 100},
+        {"target": "pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj", "duration_ms": 500},
+    ])
+
+    results = analyze_extension_modules(ninja_build, log_df)
+
+    assert len(results) == 1
+    assert results[0]["name"] == "pkg.ext"
+    assert results[0]["path"] == "pkg/ext.cpython-311-win_amd64.pyd"
+    assert results[0]["file_size_mb"] is None  # No build_dir provided
+
+
+def test_analyze_extension_modules_empty() -> None:
+    """Test extension module analysis with no extensions."""
+    ninja_build = NinjaBuildFile(
+        build_statements=[
+            BuildStatement(
+                outputs=["all"],
+                rule="phony",
+                inputs=["some_lib.a"],
+            ),
+        ]
+    )
+
+    import pandas as pd
+    log_df = pd.DataFrame(columns=["target", "duration_ms"])
+
+    results = analyze_extension_modules(ninja_build, log_df)
+    assert results == []

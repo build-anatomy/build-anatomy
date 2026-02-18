@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    from .ninja_parser import NinjaBuildFile
 
 
 def parse_ninja_log(log_path: str | Path) -> pd.DataFrame:
@@ -83,3 +87,89 @@ def analyze_build_log(log_path: str | Path) -> dict[str, Any]:
         "total_targets": len(df),
         "slowest_targets": slowest_targets,
     }
+
+
+def analyze_extension_modules(
+    ninja_build: "NinjaBuildFile",
+    log_df: pd.DataFrame,
+    build_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Analyze cumulative build time for Python extension modules.
+
+    Finds all .cpython-*.so files that are install targets (in the 'all' target)
+    and computes cumulative build time by summing durations of all transitive
+    dependencies.
+
+    Args:
+        ninja_build: Parsed NinjaBuildFile object
+        log_df: DataFrame from parse_ninja_log()
+        build_dir: Path to build directory (for file size calculation)
+
+    Returns:
+        List of dicts with 'name', 'path', 'cumulative_time' (in seconds),
+        and 'file_size_mb' (in MB), sorted by cumulative_time descending
+    """
+    # Find extension modules from 'all' target
+    # Extension modules end with .so (Linux/macOS) or .pyd (Windows)
+    extension_paths: list[str] = []
+    for stmt in ninja_build.build_statements:
+        if "all" in stmt.outputs:
+            extension_paths = [
+                f for f in stmt.inputs
+                if ".cpython" in f and (f.endswith(".so") or f.endswith(".pyd"))
+            ]
+            break
+
+    if not extension_paths:
+        return []
+
+    # Build target -> duration lookup
+    target_times: dict[str, int] = dict(zip(log_df["target"], log_df["duration_ms"]))
+
+    results: list[dict[str, Any]] = []
+    for ext_path in extension_paths:
+        # Get all transitive dependencies
+        all_deps = ninja_build.get_all_dependencies(ext_path)
+
+        # Sum times: extension itself + all dependencies
+        cumulative_ms = target_times.get(ext_path, 0)
+        for dep in all_deps:
+            cumulative_ms += target_times.get(dep, 0)
+
+        # Extract module name from path
+        module_name = _extract_module_name(ext_path)
+
+        # Get file size if build_dir is provided
+        file_size_mb: float | None = None
+        if build_dir:
+            full_path = build_dir / ext_path
+            if full_path.exists():
+                file_size_mb = full_path.stat().st_size / (1024 * 1024)
+
+        results.append({
+            "name": module_name,
+            "path": ext_path,
+            "cumulative_time": cumulative_ms / 1000.0,
+            "file_size_mb": file_size_mb,
+        })
+
+    # Sort by cumulative time descending
+    results.sort(key=lambda x: x["cumulative_time"], reverse=True)
+    return results
+
+
+def _extract_module_name(path: str) -> str:
+    """Extract Python module name from extension path.
+
+    Args:
+        path: Path like 'scipy/special/cython_special.cpython-314-x86_64-linux-gnu.so'
+              or 'scipy/special/cython_special.cpython-314-win_amd64.pyd'
+
+    Returns:
+        Module name like 'scipy.special.cython_special'
+    """
+    # Remove .cpython-*.so or .cpython-*.pyd suffix
+    name = re.sub(r"\.cpython-[^.]+\.(so|pyd)$", "", path)
+    # Convert path separators to dots (handle both / and \)
+    name = name.replace("/", ".").replace("\\", ".")
+    return name

@@ -10,6 +10,7 @@ from ninja_buildalyzer.report import (
     SummarySection,
     TimingSection,
     DependencySection,
+    ExtensionModulesSection,
     generate_all_sections,
     get_registered_sections,
 )
@@ -249,6 +250,78 @@ class TestDependencySection:
         assert "deps.svg" in markdown
 
 
+class TestExtensionModulesSection:
+    """Tests for ExtensionModulesSection."""
+
+    def test_properties(self) -> None:
+        """Test section properties."""
+        section = ExtensionModulesSection()
+        assert section.name == "Extension modules"
+        assert section.filename == "extension_modules"
+
+    def test_generate_markdown_no_data(self) -> None:
+        """Test markdown when no extension module data."""
+        report = BuildReport()
+        section = ExtensionModulesSection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "# Extension Modules" in markdown
+        assert "No extension module data available" in markdown
+
+    def test_generate_markdown_with_data(self) -> None:
+        """Test markdown with extension module data."""
+        report = BuildReport(
+            extension_modules=[
+                {"name": "scipy.special.cython_special", "path": "scipy/special/cython_special.cpython-314-x86_64-linux-gnu.so", "cumulative_time": 45.5, "file_size_mb": None},
+                {"name": "scipy.linalg._fblas", "path": "scipy/linalg/_fblas.cpython-314-x86_64-linux-gnu.so", "cumulative_time": 30.0, "file_size_mb": None},
+            ]
+        )
+        section = ExtensionModulesSection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "# Extension Modules" in markdown
+        assert "Total extension modules: **2**" in markdown
+        assert "scipy.special.cython_special" in markdown
+        assert "45.50s" in markdown
+        assert "scipy.linalg._fblas" in markdown
+        assert "30.00s" in markdown
+
+    def test_generate_markdown_with_file_sizes(self) -> None:
+        """Test markdown includes file size table when sizes available."""
+        report = BuildReport(
+            extension_modules=[
+                {"name": "scipy.special.cython_special", "path": "path1.so", "cumulative_time": 45.5, "file_size_mb": 2.5},
+                {"name": "scipy.linalg._fblas", "path": "path2.so", "cumulative_time": 30.0, "file_size_mb": 5.0},
+            ],
+            meson_buildtype="debugoptimized",
+        )
+        section = ExtensionModulesSection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "## Extension Modules by File Size" in markdown
+        assert "Meson buildtype: **debugoptimized**" in markdown
+        assert "5.00 MB" in markdown
+        assert "2.50 MB" in markdown
+
+    def test_long_module_names_truncated(self) -> None:
+        """Test that long module names are truncated."""
+        long_name = "a." * 30 + "module"
+        report = BuildReport(
+            extension_modules=[
+                {"name": long_name, "path": "path.so", "cumulative_time": 1.0, "file_size_mb": None}
+            ]
+        )
+        section = ExtensionModulesSection()
+
+        markdown = section.generate_markdown(report)
+
+        assert "..." in markdown
+        assert long_name not in markdown
+
+
 class TestSectionRegistry:
     """Tests for section registry."""
 
@@ -256,13 +329,14 @@ class TestSectionRegistry:
         """Test that default sections are registered."""
         sections = get_registered_sections()
 
-        # Should have at least the 3 default sections
-        assert len(sections) >= 3
+        # Should have at least the 4 default sections
+        assert len(sections) >= 4
 
         section_names = [s().name for s in sections]
         assert "Summary" in section_names
         assert "Timing" in section_names
         assert "Dependencies" in section_names
+        assert "Extension modules" in section_names
 
 
 class TestGenerateAllSections:
@@ -279,6 +353,7 @@ class TestGenerateAllSections:
         assert "index" in sections
         assert "timing" in sections
         assert "dependencies" in sections
+        assert "extension_modules" in sections
 
     def test_section_content_is_markdown(
         self, sample_log_analysis: dict
