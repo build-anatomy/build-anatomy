@@ -55,6 +55,7 @@ def generate_mkdocs_config(
             "tables",
             "fenced_code",
         ],
+        "extra_javascript": ["js/image-zoom.js"],
     }
 
     # Fall back to simpler theme if material not available
@@ -67,6 +68,7 @@ def generate_mkdocs_config(
             "tables",
             "fenced_code",
         ],
+        "extra_javascript": ["js/image-zoom.js"],
     }
 
     config_path = output_dir / "mkdocs.yml"
@@ -127,6 +129,16 @@ def generate_docs_directory(
     for filename, content in sections.items():
         md_file = docs_dir / f"{filename}.md"
         md_file.write_text(content)
+
+    # Add custom JS for double-click-to-open on images
+    js_dir = docs_dir / "js"
+    js_dir.mkdir(exist_ok=True)
+    (js_dir / "image-zoom.js").write_text(
+        "document.addEventListener('dblclick', function(e) {\n"
+        "  var img = e.target.closest('img');\n"
+        "  if (img) { window.location.href = img.src; }\n"
+        "});\n"
+    )
 
     # Generate individual extension module pages
     if report.extension_modules:
