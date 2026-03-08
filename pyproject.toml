@@ -26,5 +26,10 @@ test = [
 [project.scripts]
 ninja-buildalyzer = "ninja_buildalyzer.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/rgommers/ninja-buildalyzer"
+Repository = "https://github.com/rgommers/ninja-buildalyzer"
+Issues = "https://github.com/rgommers/ninja-buildalyzer/issues"
+
 [tool.flit.module]
 name = "ninja_buildalyzer"

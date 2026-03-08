@@ -2,42 +2,62 @@
 
 Build performance analysis tool for Meson/Ninja projects.
 
-## Installation
+> **Note:** This tool is experimental. APIs and output formats may change.
 
-This project uses [Pixi](https://pixi.sh) for dependency management.
+## What it does
+
+ninja-buildalyzer parses `.ninja_log` and `build.ninja` files from a
+Meson/Ninja build directory to provide:
+
+- **Build timing analysis** — identify the slowest compilation targets
+- **Dependency graphs** — visualize build target dependencies (SVG/PNG)
+- **Build timeline** — see parallel build execution over time
+- **MkDocs reports** — generate a static website with all analysis results
+- **Chrome trace export** — open build timelines in [Perfetto](https://ui.perfetto.dev/)
+
+## Live demo
+
+See example reports at **https://rgommers.github.io/ninja-buildalyzer/**
+
+## Quick start
+
+Install with [pixi](https://pixi.sh):
 
 ```bash
+git clone https://github.com/rgommers/ninja-buildalyzer.git
+cd ninja-buildalyzer
 pixi install
 ```
 
-## Usage
-
-Analyze a ninja build log:
+Analyze a build directory (must contain `.ninja_log` and `build.ninja`):
 
 ```bash
-pixi run python -m ninja_buildalyzer.cli analyze /path/to/builddir/.ninja_log
+# Print build timing analysis
+pixi run analyze /path/to/builddir
+
+# Generate dependency graphs
+pixi run graph /path/to/builddir
+
+# Generate a full MkDocs report site
+pixi run report /path/to/builddir
 ```
+
+## Requirements
+
+- Python >= 3.11
+- A Meson/Ninja build directory containing `.ninja_log` and `build.ninja`
 
 ## Development
 
-Run tests:
-
 ```bash
-pixi run test
-```
-
-Lint code:
-
-```bash
-pixi run lint
-```
-
-Format code:
-
-```bash
-pixi run format
+pixi run test      # Run test suite
+pixi run lint      # Run ruff linter
+pixi run format    # Format code with ruff
 ```
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
+
+The vendored [ninjatracing](src/vendor/ninjatracing/) library is licensed under
+Apache 2.0.

@@ -1,6 +1,7 @@
 # Project-specific files
 build_deps.svg
 build_report/*
+*-report/
 
 # pixi environments
 .pixi/*
