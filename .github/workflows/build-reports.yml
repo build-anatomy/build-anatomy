@@ -26,32 +26,26 @@ jobs:
         include:
           - package: numpy
             pip_name: numpy
-            build_dir: builddir-numpy
             report_title: "NumPy Build Report"
             pixi_env: default
           - package: pywavelets
             pip_name: pywavelets
-            build_dir: builddir-pywavelets
             report_title: "PyWavelets Build Report"
             pixi_env: default
           - package: scipy
             pip_name: scipy
-            build_dir: builddir-scipy
             report_title: "SciPy Build Report"
             pixi_env: build-deps
           - package: matplotlib
             pip_name: matplotlib
-            build_dir: builddir-matplotlib
             report_title: "matplotlib Build Report"
             pixi_env: default
           - package: sklearn
             pip_name: scikit-learn
-            build_dir: builddir-sklearn
             report_title: "scikit-learn Build Report"
             pixi_env: build-deps
           - package: skimage
             pip_name: scikit-image
-            build_dir: builddir-skimage
             report_title: "scikit-image Build Report"
             pixi_env: default
 
@@ -71,10 +65,10 @@ jobs:
         run: pixi run -e ${{ matrix.pixi_env }} build
 
       - name: Build ${{ matrix.report_title }} from source
-        run: pixi run -e ${{ matrix.pixi_env }} pip install ${{ matrix.pip_name }} --no-binary ${{ matrix.pip_name }} -Cbuild-dir=$PWD/${{ matrix.build_dir }}
+        run: pixi run -e ${{ matrix.pixi_env }} pip install ${{ matrix.pip_name }} --no-binary ${{ matrix.pip_name }} -Cbuild-dir=$PWD/builddir
 
       - name: Generate report
-        run: pixi run -e ${{ matrix.pixi_env }} report ${{ matrix.build_dir }} -o ${{ matrix.package }}-report --title "${{ matrix.report_title }}"
+        run: pixi run -e ${{ matrix.pixi_env }} report builddir -o ${{ matrix.package }}-report --title "${{ matrix.report_title }}"
 
       - name: Upload report
         uses: actions/upload-artifact@v6
