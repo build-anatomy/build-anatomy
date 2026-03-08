@@ -30,7 +30,11 @@ src/ninja_buildalyzer/
 ├── ninja_parser.py     # build.ninja file parser
 ├── graph.py            # Graphviz dependency visualization
 ├── report.py           # Report data model and markdown sections
-└── mkdocs_generator.py # MkDocs site generation
+├── mkdocs_generator.py # MkDocs site generation
+├── timeline.py         # Static PNG timeline visualization (matplotlib)
+└── tracing.py          # Chrome trace format (trace.json) generation
+
+src/vendor/ninjatracing/  # Vendored ninjatracing library for log conversion
 ```
 
 ## Key Conventions
