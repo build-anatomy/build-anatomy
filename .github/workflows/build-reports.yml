@@ -65,7 +65,7 @@ jobs:
         run: pixi run -e ${{ matrix.pixi_env }} build
 
       - name: Build ${{ matrix.report_title }} from source
-        run: pixi run -e ${{ matrix.pixi_env }} pip install ${{ matrix.pip_name }} --no-binary ${{ matrix.pip_name }} -Cbuild-dir=$PWD/builddir
+        run: pixi run -e ${{ matrix.pixi_env }} pip install ${{ matrix.pip_name }} --no-binary ${{ matrix.pip_name }} -Cbuild-dir=$PWD/builddir -v
 
       - name: Generate report
         run: pixi run -e ${{ matrix.pixi_env }} report builddir -o ${{ matrix.package }}-report --title "${{ matrix.report_title }}"
