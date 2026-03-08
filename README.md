@@ -1,13 +1,15 @@
 # ninja-buildalyzer
 
-Build performance analysis tool for Meson/Ninja projects.
+Build performance analysis tool for Python projects that use
+[meson-python](https://meson-python.readthedocs.io/) and contain C/C++/Cython/Fortran
+extension modules.
 
 > **Note:** This tool is experimental. APIs and output formats may change.
 
 ## What it does
 
 ninja-buildalyzer parses `.ninja_log` and `build.ninja` files from a
-Meson/Ninja build directory to provide:
+Meson/meson-python build directory to provide:
 
 - **Build timing analysis** — identify the slowest compilation targets
 - **Dependency graphs** — visualize build target dependencies (SVG/PNG)
