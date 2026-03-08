@@ -44,13 +44,13 @@ jobs:
           environments: default build-deps
 
       - name: Install ninja-buildalyzer
-        run: pixi run -e build-deps build
+        run: pixi run build
 
       - name: Build ${{ matrix.package }} from source
         run: pixi run -e build-deps pip install ${{ matrix.package }} --no-binary ${{ matrix.package }} -Cbuild-dir=$PWD/builddir -v
 
       - name: Generate report
-        run: pixi run report builddir -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report"
+        run: pixi run report $PWD/builddir -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report"
 
       - name: Upload report
         uses: actions/upload-artifact@v6

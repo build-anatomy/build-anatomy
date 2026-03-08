@@ -36,6 +36,8 @@ pyyaml = ">=6.0"
 matplotlib = ">=3.7"
 
 [feature.build-deps.dependencies]
+python = "*"
+pip = "*"
 compilers = "*"
 ninja = "*"
 openblas = "*"
@@ -43,4 +45,4 @@ pkg-config = "*"
 llvm-openmp = "*"
 
 [environments]
-build-deps = ["build-deps"]
+build-deps = { features = ["build-deps"], no-default-feature = true }
