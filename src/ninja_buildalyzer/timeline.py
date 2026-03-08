@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
-from matplotlib.figure import Figure
 
 
 def load_trace(trace_path: Path) -> list[dict[str, Any]]:
@@ -39,6 +40,39 @@ def shorten_target_name(name: str) -> str:
     if filename.startswith("meson-generated_"):
         filename = filename[len("meson-generated_"):]
     return filename
+
+
+def detect_package_name(events: list[dict[str, Any]]) -> str | None:
+    """Auto-detect the Python package directory name from trace event paths.
+
+    Looks at extension module outputs (.cpython-*.so, .pyd, etc.) and finds
+    the most common top-level directory, skipping known non-package prefixes
+    like 'src/'.
+
+    Args:
+        events: List of trace event dictionaries with 'name' keys.
+
+    Returns:
+        Detected package name, or None if no extension modules found.
+    """
+    ext_pattern = re.compile(r"\.(cpython-[^.]+\.so|pyd|dll)$")
+    top_dirs: list[str] = []
+    for event in events:
+        path = event["name"].replace("\\", "/")
+        if not ext_pattern.search(path):
+            continue
+        parts = path.split("/")
+        if len(parts) < 2:
+            continue
+        top = parts[0]
+        # Skip known non-package prefixes
+        if top in ("src", "build"):
+            top = parts[1] if len(parts) > 2 else top
+        top_dirs.append(top)
+    if not top_dirs:
+        return None
+    most_common, _count = Counter(top_dirs).most_common(1)[0]
+    return most_common
 
 
 def get_submodule(name: str, project_name: str | None = None) -> str | None:
@@ -72,9 +106,6 @@ def get_submodule(name: str, project_name: str | None = None) -> str | None:
             return candidate
     except ValueError:
         pass
-    # Fallback: use first directory component
-    if len(parts) >= 2:
-        return parts[0]
     return None
 
 
@@ -105,6 +136,11 @@ def generate_timeline_image(
 
     if not events:
         raise ValueError("No events found in trace file")
+
+    # Auto-detect package name from extension module paths
+    detected_name = detect_package_name(events)
+    if detected_name is not None:
+        project_name = detected_name
 
     # Extract unique thread IDs and sort them
     tids = sorted(set(event["tid"] for event in events))
