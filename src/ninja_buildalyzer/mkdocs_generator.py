@@ -121,7 +121,7 @@ def generate_docs_directory(
 
         # Generate timeline PNG from trace.json
         timeline_path = docs_dir / "timeline.png"
-        generate_timeline_image(trace_path, timeline_path)
+        generate_timeline_image(trace_path, timeline_path, project_name=report.project_name)
         report.timeline_png_path = timeline_path
 
     # Generate all section markdown files

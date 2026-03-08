@@ -41,25 +41,31 @@ def shorten_target_name(name: str) -> str:
     return filename
 
 
-def get_submodule(name: str) -> str | None:
-    """Extract the scipy submodule from a target path.
+def get_submodule(name: str, project_name: str | None = None) -> str | None:
+    """Extract the submodule from a target path.
 
     Args:
-        name: Full target path (e.g., 'scipy/optimize/_core.cpython-314.so')
+        name: Full target path (e.g., 'numpy/random/_generator.cpython-314.so')
+        project_name: Package name (e.g., 'numpy'). If None, auto-detected
+            from the first path component.
 
     Returns:
-        Submodule name (e.g., 'optimize'), 'submodules' for subprojects,
-        or None for root-level files (e.g., scipy/__init__.py)
+        Submodule name (e.g., 'random'), 'submodules' for subprojects,
+        or None for root-level files (e.g., numpy/__init__.py)
     """
     parts = name.replace("\\", "/").split("/")
     # Check for submodules/subprojects directory
     if "subprojects" in parts or "submodules" in parts:
         return "submodules"
-    # Find scipy submodule (first component after 'scipy')
+    # Use project_name if provided, otherwise auto-detect from first component
+    pkg = project_name or (parts[0] if len(parts) >= 2 else None)
+    if pkg is None:
+        return None
     try:
-        scipy_idx = parts.index("scipy")
-        if scipy_idx + 1 < len(parts):
-            candidate = parts[scipy_idx + 1]
+        parts_lower = [p.lower() for p in parts]
+        pkg_idx = parts_lower.index(pkg.lower())
+        if pkg_idx + 1 < len(parts):
+            candidate = parts[pkg_idx + 1]
             # If it's a file (contains '.'), it's a root-level target
             if "." in candidate:
                 return None
@@ -76,6 +82,7 @@ def generate_timeline_image(
     trace_path: Path,
     output_path: Path,
     *,
+    project_name: str | None = None,
     figsize: tuple[float, float] | None = None,
     dpi: int = 150,
     colormap: str = "tab20",
@@ -85,6 +92,8 @@ def generate_timeline_image(
     Args:
         trace_path: Path to the trace.json file
         output_path: Path where the PNG should be saved
+        project_name: Package name (e.g., 'numpy') for submodule detection.
+            If None, auto-detected from target paths.
         figsize: Figure size (width, height) in inches. Auto-calculated if None.
         dpi: Resolution in dots per inch
         colormap: Matplotlib colormap name for coloring bars
@@ -109,7 +118,7 @@ def generate_timeline_image(
 
     # Collect unique submodules and assign colors
     # None represents root-level files (e.g., scipy/__init__.py)
-    submodules_with_none = set(get_submodule(event["name"]) for event in events)
+    submodules_with_none = set(get_submodule(event["name"], project_name) for event in events)
     submodules = sorted(s for s in submodules_with_none if s is not None)
     cmap = plt.get_cmap(colormap)
     submodule_colors: dict[str | None, str] = {}
@@ -138,7 +147,7 @@ def generate_timeline_image(
         start = event["ts"] / 1_000_000  # Convert to seconds
         duration = event["dur"] / 1_000_000
         name = shorten_target_name(event["name"])
-        submod = get_submodule(event["name"])
+        submod = get_submodule(event["name"], project_name)
 
         # Color by submodule
         color = submodule_colors[submod]
@@ -195,15 +204,16 @@ def generate_timeline_image(
         mpatches.Patch(color=submodule_colors[submod], label=submod)
         for submod in submodules
     ]
-    ax.legend(
-        handles=legend_patches,
-        loc="lower right",
-        bbox_to_anchor=(1, 1.02),
-        ncol=min(len(submodules), 8),
-        fontsize=13,
-        title="Submodule",
-        title_fontsize=15,
-    )
+    if legend_patches:
+        ax.legend(
+            handles=legend_patches,
+            loc="lower right",
+            bbox_to_anchor=(1, 1.02),
+            ncol=min(len(submodules), 8),
+            fontsize=13,
+            title="Submodule",
+            title_fontsize=15,
+        )
 
     # Tight layout
     plt.tight_layout()
