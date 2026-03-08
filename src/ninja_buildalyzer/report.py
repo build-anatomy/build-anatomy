@@ -635,14 +635,18 @@ class ExtensionModulesSection:
 def sanitize_filename(name: str) -> str:
     """Sanitize a module name for use as a filename.
 
+    Dots are replaced with underscores to avoid pathlib treating them as
+    file-extension separators (e.g. ``Path.with_suffix("")`` strips from the
+    last dot, causing collisions for names like ``numpy._core._multiarray_umath``).
+
     Args:
         name: Module name like 'scipy.special.cython_special'
 
     Returns:
-        Safe filename like 'scipy.special.cython_special'
+        Safe filename like 'scipy_special_cython_special'
     """
     # Replace characters that are problematic in filenames
-    return name.replace("/", "_").replace("\\", "_").replace(":", "_")
+    return name.replace(".", "_").replace("/", "_").replace("\\", "_").replace(":", "_")
 
 
 def generate_extension_module_page(
