@@ -34,3 +34,13 @@ mkdocs = ">=1.6"
 mkdocs-material = ">=9.0"
 pyyaml = ">=6.0"
 matplotlib = ">=3.7"
+
+[feature.build-deps.dependencies]
+compilers = "*"
+ninja = "*"
+openblas = "*"
+pkg-config = "*"
+llvm-openmp = "*"
+
+[environments]
+build-deps = ["build-deps"]

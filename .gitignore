@@ -5,7 +5,6 @@ build_report/*
 # pixi environments
 .pixi/*
 !.pixi/config.toml
-pixi.lock
 
 # Python
 __pycache__/
