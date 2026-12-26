@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build-report:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     continue-on-error: true
 
