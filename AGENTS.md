@@ -17,8 +17,8 @@ Use `pixi run` for all development tasks:
 
 After building, the CLI is available as `ninja-buildalyzer`:
 
-- `pixi run analyze <build_dir>` - Analyze build timing from .ninja_log
-- `pixi run graph <build_dir>` - Generate dependency graph
+- `pixi run analyze --build-dir <build_dir>` - Analyze build timing from .ninja_log
+- `pixi run graph --build-dir <build_dir>` - Generate dependency graph
 - `pixi run report <build_dir>` - Generate MkDocs website report
 
 ## Project Structure

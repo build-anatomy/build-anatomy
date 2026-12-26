@@ -66,7 +66,7 @@ def main() -> None:
 
 
 @main.command()
-@click.argument("log_file", type=click.Path(exists=True), required=False)
+@click.argument("log_file", type=click.Path(exists=True, dir_okay=False), required=False)
 @click.option(
     "--build-dir",
     "-d",
@@ -105,7 +105,7 @@ def analyze(log_file: str | None, build_dir: str | None, top: int) -> None:
 
 
 @main.command()
-@click.argument("ninja_file", type=click.Path(exists=True), required=False)
+@click.argument("ninja_file", type=click.Path(exists=True, dir_okay=False), required=False)
 @click.option(
     "--build-dir",
     "-d",

@@ -539,7 +539,7 @@ class ExtensionModulesSection:
         lines = [
             "# Extension Modules",
             "",
-            "Cumulative build time for Python extension modules (`.cpython-*.so`).",
+            "Cumulative build time for Python extension modules (`.so` or `.pyd`).",
             "This includes the time to build all transitive dependencies.",
             "Each command is counted once per module, even when it produces multiple files.",
             "Shared dependencies may appear in several modules; these times are not additive.",

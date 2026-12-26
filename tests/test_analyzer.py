@@ -219,3 +219,44 @@ def test_multioutput_command_counted_once(tmp_path: Path, execution_metadata: bo
     assert summary["total_targets"] == len(events) == 2
     assert sum(t["duration"] for t in summary["slowest_targets"]) == pytest.approx(0.15)
     assert get_build_times_from_log(summary) == {"gen.c": 0.1, "gen.h": 0.1, ext: 0.05}
+
+
+@pytest.mark.parametrize("filename", [
+    "ext.cp314-win_amd64.pyd", "ext.cp314t-win_arm64.pyd", "ext.abi3.so",
+    "ext.pypy311-pp73-x86_64-linux-gnu.so", "ext.so", "ext.pyd",
+])
+def test_extension_filename_fallback(filename: str) -> None:
+    import pandas as pd
+
+    path = f"pkg/{filename}"
+    build = NinjaBuildFile(build_statements=[
+        BuildStatement([path], "link", ["ext.o"]),
+        BuildStatement(["modules"], "phony", [path]),
+        BuildStatement(["all"], "phony", ["modules"]),
+    ])
+    df = pd.DataFrame([{"target": path, "duration_ms": 10}])
+    result = analyze_extension_modules(build, df)
+    assert len(result) == 1
+    assert result[0]["name"] == "pkg.ext"
+    assert result[0]["path"] == path
+
+
+def test_extension_metadata_excludes_native_libraries(tmp_path: Path) -> None:
+    import json
+    import pandas as pd
+
+    info = tmp_path / "meson-info"
+    info.mkdir()
+    targets = [
+        {"type": "shared module", "installed": True,
+         "filename": [str(tmp_path / "pkg/ext.so")]},
+        {"type": "shared library", "installed": True,
+         "filename": [str(tmp_path / "libnative.so")]},
+        {"type": "shared module", "installed": False,
+         "filename": [str(tmp_path / "test.so")]},
+    ]
+    (info / "intro-targets.json").write_text(json.dumps(targets))
+    result = analyze_extension_modules(
+        NinjaBuildFile(), pd.DataFrame(columns=["target", "duration_ms"]), tmp_path,
+    )
+    assert [ext["name"] for ext in result] == ["pkg.ext"]

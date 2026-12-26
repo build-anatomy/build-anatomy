@@ -2,7 +2,7 @@
 authors = ["Ralf Gommers <ralf.gommers@gmail.com>"]
 channels = ["conda-forge"]
 name = "ninja-buildalyzer"
-platforms = ["linux-64", "osx-arm64"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
 version = "0.1.0"
 
 [tasks]

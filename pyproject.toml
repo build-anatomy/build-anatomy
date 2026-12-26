@@ -39,3 +39,6 @@ Issues = "https://github.com/rgommers/ninja-buildalyzer/issues"
 
 [tool.flit.module]
 name = "ninja_buildalyzer"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

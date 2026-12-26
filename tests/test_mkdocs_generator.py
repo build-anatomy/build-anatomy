@@ -15,6 +15,17 @@ from ninja_buildalyzer.mkdocs_generator import (
 from ninja_buildalyzer.report import BuildReport
 
 
+@pytest.mark.parametrize("content", ["", "# ninja log v7\n"])
+def test_empty_log_report(tmp_path: Path, content: str) -> None:
+    (tmp_path / ".ninja_log").write_text(content)
+    output = tmp_path / "report"
+    result = CliRunner().invoke(main, ["report", str(tmp_path), "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    assert (output / "site/index.html").exists()
+    assert (output / "docs/trace.json").read_text() == "[]"
+    assert not (output / "docs/timeline.png").exists()
+
+
 @pytest.fixture
 def sample_report() -> BuildReport:
     """Create a sample BuildReport for testing."""

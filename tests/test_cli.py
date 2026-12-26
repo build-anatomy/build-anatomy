@@ -8,6 +8,13 @@ from click.testing import CliRunner
 from ninja_buildalyzer.cli import main, resolve_build_paths
 
 
+@pytest.mark.parametrize("command", ["analyze", "graph"])
+def test_directory_as_file_argument_is_usage_error(tmp_path: Path, command: str) -> None:
+    result = CliRunner().invoke(main, [command, str(tmp_path)])
+    assert result.exit_code == 2
+    assert "is a directory" in result.output
+
+
 @pytest.fixture
 def sample_build_dir(tmp_path: Path) -> Path:
     """Create a sample build directory with ninja files."""

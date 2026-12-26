@@ -46,6 +46,8 @@ def read_targets(log, show_all):
     This is a heuristic: compacted logs do not preserve invocation boundaries.
     """
     header = log.readline()
+    if not header:
+        return []
     m = re.search(r'^# ninja log v(\d+)\n$', header)
     assert m, "unrecognized ninja log version %r" % header
     version = int(m.group(1))

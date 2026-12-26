@@ -34,16 +34,17 @@ Install with [pixi](https://pixi.sh):
 git clone https://github.com/rgommers/ninja-buildalyzer.git
 cd ninja-buildalyzer
 pixi install
+pixi run build
 ```
 
 Analyze a build directory (must contain `.ninja_log` and `build.ninja`):
 
 ```bash
 # Print build timing analysis
-pixi run analyze /path/to/builddir
+pixi run analyze --build-dir /path/to/builddir
 
 # Generate dependency graphs
-pixi run graph /path/to/builddir
+pixi run graph --build-dir /path/to/builddir
 
 # Generate a full MkDocs report site
 pixi run report /path/to/builddir

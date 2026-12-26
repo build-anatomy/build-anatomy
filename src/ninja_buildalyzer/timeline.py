@@ -55,7 +55,7 @@ def detect_package_name(events: list[dict[str, Any]]) -> str | None:
     Returns:
         Detected package name, or None if no extension modules found.
     """
-    ext_pattern = re.compile(r"\.(cpython-[^.]+\.so|pyd|dll)$")
+    ext_pattern = re.compile(r"\.(so|pyd)$")
     top_dirs: list[str] = []
     for event in events:
         path = event["name"].replace("\\", "/")

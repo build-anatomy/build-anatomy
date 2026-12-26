@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -100,7 +101,8 @@ def analyze_extension_modules(
 ) -> list[dict[str, Any]]:
     """Analyze cumulative build time for Python extension modules.
 
-    Finds all .cpython-*.so files that are install targets (in the 'all' target)
+    Finds installed extension modules using Meson metadata when available,
+    otherwise using shared-module filenames reachable from the 'all' target,
     and computes cumulative build time by summing durations of all transitive
     dependencies.
 
@@ -113,17 +115,7 @@ def analyze_extension_modules(
         List of dicts with 'name', 'path', 'cumulative_time' (in seconds),
         and 'file_size_mb' (in MB), sorted by cumulative_time descending
     """
-    # Find extension modules from 'all' target
-    # Extension modules end with .so (Linux/macOS) or .pyd (Windows)
-    extension_paths: list[str] = []
-    for stmt in ninja_build.build_statements:
-        if "all" in stmt.outputs:
-            extension_paths = [
-                f
-                for f in stmt.inputs
-                if ".cpython" in f and (f.endswith(".so") or f.endswith(".pyd"))
-            ]
-            break
+    extension_paths = _extension_paths(ninja_build, build_dir)
 
     if not extension_paths:
         return []
@@ -172,6 +164,33 @@ def analyze_extension_modules(
     return results
 
 
+def _extension_paths(ninja_build: NinjaBuildFile, build_dir: Path | None) -> list[str]:
+    """Prefer Meson's target types over interpreter-specific suffix guesses."""
+    if build_dir:
+        metadata = build_dir / "meson-info" / "intro-targets.json"
+        if metadata.exists():
+            targets = json.loads(metadata.read_text())
+            paths = set()
+            for target in targets:
+                if target.get("type") != "shared module" or not target.get("installed"):
+                    continue
+                for filename in target["filename"]:
+                    path = Path(filename)
+                    if path.is_absolute():
+                        path = path.relative_to(build_dir.resolve())
+                    if path.suffix in (".so", ".pyd"):
+                        paths.add(path.as_posix())
+            return sorted(paths)
+
+    # A filename fallback cannot distinguish every untagged Python module from
+    # a native shared library, but works without Meson introspection files.
+    outputs = {output for stmt in ninja_build.build_statements for output in stmt.outputs}
+    return sorted(
+        path for path in ninja_build.get_all_dependencies("all") & outputs
+        if path.endswith((".so", ".pyd"))
+    )
+
+
 def _extract_module_name(path: str) -> str:
     """Extract Python module name from extension path.
 
@@ -182,8 +201,12 @@ def _extract_module_name(path: str) -> str:
     Returns:
         Module name like 'scipy.special.cython_special'
     """
-    # Remove .cpython-*.so or .cpython-*.pyd suffix
-    name = re.sub(r"\.cpython-[^.]+\.(so|pyd)$", "", path)
+    # Inspect the build's filename, not the analyzer interpreter's EXT_SUFFIX.
+    name = re.sub(
+        r"\.(?:cpython-[^.]+|cp\d+[a-z]*-[^.]+|abi3|pypy[^.]+|graalpy[^.]+)\.(so|pyd)$",
+        "", path,
+    )
+    name = re.sub(r"\.(so|pyd)$", "", name)
     # Convert path separators to dots (handle both / and \)
     name = name.replace("/", ".").replace("\\", ".")
     return name
