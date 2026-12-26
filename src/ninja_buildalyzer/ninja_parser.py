@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from collections import ChainMap
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+import posixpath
+import re
+import warnings
 from pathlib import Path
 from typing import Iterator
 
@@ -16,6 +21,8 @@ class BuildStatement:
     inputs: list[str] = field(default_factory=list)
     implicit_deps: list[str] = field(default_factory=list)
     order_only_deps: list[str] = field(default_factory=list)
+    implicit_outputs: list[str] = field(default_factory=list)
+    validations: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -94,157 +101,240 @@ class NinjaBuildFile:
         return graph
 
 
-def _parse_build_line(line: str) -> BuildStatement | None:
-    """Parse a build statement line.
+_DOLLAR = re.compile(r"\$(?:\$| |:|\{[a-zA-Z0-9_.-]+\}|[a-zA-Z0-9_-]+)")
 
-    Format: build OUTPUT1 OUTPUT2: RULE INPUT1 INPUT2 | IMPLICIT || ORDER_ONLY
 
-    Args:
-        line: A line starting with 'build '
+def _expand(value: str, variables: Mapping[str, str]) -> str:
+    """Expand once: variable values have already been evaluated at assignment."""
 
-    Returns:
-        BuildStatement or None if parsing fails
+    def replace(match: re.Match[str]) -> str:
+        token = match.group()[1:]
+        if token in ("$", " ", ":"):
+            return token
+        return variables.get(token.strip("{}"), "")
+
+    return _DOLLAR.sub(replace, value)
+
+
+def _tokens(value: str) -> list[str]:
+    """Tokenize before expansion, so escaped/expanded spaces remain in paths."""
+    tokens: list[str] = []
+    word = ""
+    i = 0
+    while i < len(value):
+        char = value[i]
+        if char == "$":
+            match = _DOLLAR.match(value, i)
+            if match is None:
+                raise ValueError(f"Invalid Ninja escape: {value[i:]!r}")
+            word += match.group()
+            i = match.end()
+            continue
+        if char.isspace() or char in ":|":
+            if word:
+                tokens.append(word)
+                word = ""
+            if char in ":|":
+                separator = (
+                    value[i : i + 2] if value[i : i + 2] in ("||", "|@") else char
+                )
+                tokens.append(separator)
+                i += len(separator)
+                continue
+        else:
+            word += char
+        i += 1
+    if word:
+        tokens.append(word)
+    return tokens
+
+
+def _path(token: str, variables: Mapping[str, str]) -> str:
+    value = _expand(token, variables)
+    if not value:
+        raise ValueError(f"Empty Ninja path after expansion: {token!r}")
+    return posixpath.normpath(value)
+
+
+def _parse_build_line(
+    line: str,
+    variables: Mapping[str, str] | None = None,
+) -> BuildStatement | None:
+    """Parse explicit/implicit outputs and the three dependency classes.
+
+    Validations are stored separately: they do not order the requesting edge.
     """
-    # Remove 'build ' prefix
-    line = line[6:].strip()
-
-    # Split on ': ' to separate outputs from rule+inputs
-    colon_idx = line.find(": ")
-    if colon_idx == -1:
+    variables = variables if variables is not None else {}
+    tokens = _tokens(line[6:])
+    if ":" not in tokens:
         return None
-
-    outputs_str = line[:colon_idx].strip()
-    rest = line[colon_idx + 2 :].strip()
-
-    # Parse outputs (space-separated, but may contain $ escapes)
-    outputs = _split_ninja_list(outputs_str)
-
-    # Split rest into rule and dependencies
-    parts = rest.split(None, 1)
-    if not parts:
+    colon = tokens.index(":")
+    if not colon or len(tokens) <= colon + 1:
         return None
-
-    rule = parts[0]
-    deps_str = parts[1] if len(parts) > 1 else ""
-
-    # Parse dependencies: inputs | implicit || order_only
-    inputs: list[str] = []
-    implicit_deps: list[str] = []
-    order_only_deps: list[str] = []
-
-    # Split on || first (order-only), then on | (implicit)
-    if "||" in deps_str:
-        deps_part, order_part = deps_str.split("||", 1)
-        order_only_deps = _split_ninja_list(order_part.strip())
-    else:
-        deps_part = deps_str
-
-    if "|" in deps_part:
-        input_part, implicit_part = deps_part.split("|", 1)
-        inputs = _split_ninja_list(input_part.strip())
-        implicit_deps = _split_ninja_list(implicit_part.strip())
-    else:
-        inputs = _split_ninja_list(deps_part.strip())
-
-    return BuildStatement(
-        outputs=outputs,
-        rule=rule,
-        inputs=inputs,
-        implicit_deps=implicit_deps,
-        order_only_deps=order_only_deps,
+    outputs: list[str] = []
+    implicit_outputs: list[str] = []
+    destination = outputs
+    for token in tokens[:colon]:
+        if token == "|":
+            destination = implicit_outputs
+        elif token in ("||", "|@"):
+            raise ValueError(f"Invalid output separator: {token}")
+        else:
+            destination.append(_path(token, variables))
+    stmt = BuildStatement(
+        outputs=outputs + implicit_outputs,
+        rule=tokens[colon + 1],
+        implicit_outputs=implicit_outputs,
     )
+    destination = stmt.inputs
+    separators = {
+        "|": stmt.implicit_deps,
+        "||": stmt.order_only_deps,
+        "|@": stmt.validations,
+    }
+    for token in tokens[colon + 2 :]:
+        if token in separators:
+            destination = separators[token]
+        elif token == ":":
+            raise ValueError("Unescaped colon in Ninja input path")
+        else:
+            destination.append(_path(token, variables))
+    return stmt
 
 
 def _split_ninja_list(s: str) -> list[str]:
-    """Split a space-separated ninja list, handling $ escapes.
-
-    Args:
-        s: Space-separated string
-
-    Returns:
-        List of individual items
-    """
-    if not s:
-        return []
-
-    # Simple split for now - a full implementation would handle $-escapes
-    return s.split()
+    """Split Ninja paths, preserving escaped spaces, colons and dollars."""
+    return [_expand(token, {}) for token in _tokens(s)]
 
 
 def _iter_logical_lines(content: str) -> Iterator[str]:
-    """Iterate over logical lines, joining continuation lines.
-
-    Ninja uses $ at end of line for continuation.
-
-    Args:
-        content: File content
-
-    Yields:
-        Complete logical lines
-    """
-    lines = content.splitlines()
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-
-        # Join continuation lines
-        while line.rstrip().endswith("$") and i + 1 < len(lines):
-            line = line.rstrip()[:-1] + lines[i + 1].lstrip()
-            i += 1
-
+    """Join escaped newlines; a literal trailing $$ does not continue a line."""
+    lines = iter(content.splitlines())
+    for line in lines:
+        while (len(line) - len(line.rstrip("$"))) % 2:
+            try:
+                continuation = next(lines)
+            except StopIteration as exc:
+                raise ValueError("Unterminated Ninja line continuation") from exc
+            line = line[:-1] + continuation.lstrip(" ")
         yield line
-        i += 1
 
 
 def parse_ninja_file(path: str | Path) -> NinjaBuildFile:
-    """Parse a build.ninja file.
+    """Read a manifest, its includes and existing dyndep files.
 
-    Args:
-        path: Path to the build.ninja file
-
-    Returns:
-        Parsed NinjaBuildFile object
+    Include paths are relative to the build directory (Ninja's working directory),
+    not to the including file. Compiler-discovered depfile/.ninja_deps headers are
+    not part of this manifest parser.
     """
-    path = Path(path)
-    content = path.read_text()
-
+    path = Path(path).resolve()
+    root = path.parent
     result = NinjaBuildFile()
+    active: set[Path] = set()
+    dynamic: list[tuple[BuildStatement, Mapping[str, str], dict[str, str]]] = []
 
-    current_rule: str | None = None
+    def read_file(filename: Path, variables: ChainMap, rules: ChainMap) -> None:
+        filename = filename.resolve()
+        if filename in active:
+            raise ValueError(f"Recursive Ninja include: {filename}")
+        active.add(filename)
+        lines = list(_iter_logical_lines(filename.read_text()))
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            i += 1
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if line[0].isspace():
+                raise ValueError(f"Unexpected Ninja indentation in {filename}: {line}")
+            kind, _, value = stripped.partition(" ")
+            if kind in ("include", "subninja"):
+                include = root / _expand(value, variables)
+                if kind == "include":
+                    read_file(include, variables, rules)
+                else:
+                    read_file(include, variables.new_child(), rules.new_child())
+                continue
+            if kind in ("build", "rule", "pool"):
+                bindings: dict[str, str] = {}
+                while i < len(lines):
+                    entry = lines[i]
+                    if not entry.strip() or entry.lstrip().startswith("#"):
+                        i += 1
+                        continue
+                    if not entry[0].isspace():
+                        break
+                    key, sep, val = entry.strip().partition("=")
+                    if not sep:
+                        raise ValueError(f"Invalid Ninja binding: {entry}")
+                    # Edge bindings are evaluated in the enclosing scope;
+                    # rule bindings remain lazy expressions.
+                    bindings[key.strip()] = (
+                        val.lstrip()
+                        if kind == "rule"
+                        else _expand(val.lstrip(), variables)
+                    )
+                    i += 1
+                if kind == "rule":
+                    rules[value] = bindings
+                    result.rules.setdefault(value, bindings)
+                elif kind == "build":
+                    edge_vars = variables.new_child(bindings)
+                    stmt = _parse_build_line(stripped, edge_vars)
+                    if stmt is None:
+                        raise ValueError(f"Invalid Ninja build statement: {stripped}")
+                    result.build_statements.append(stmt)
+                    dynamic.append((stmt, edge_vars, rules.get(stmt.rule, {})))
+                continue
+            if kind == "default":
+                continue
+            key, sep, val = stripped.partition("=")
+            if not sep:
+                raise ValueError(f"Unsupported Ninja statement: {stripped}")
+            variables[key.strip()] = _expand(val.lstrip(), variables)
+        active.remove(filename)
 
-    for line in _iter_logical_lines(content):
-        stripped = line.strip()
+    read_file(path, ChainMap(result.variables), ChainMap())
 
-        # Skip empty lines and comments
-        if not stripped or stripped.startswith("#"):
-            continue
-
-        # Build statements
-        if stripped.startswith("build "):
-            stmt = _parse_build_line(stripped)
-            if stmt:
-                result.build_statements.append(stmt)
-            current_rule = None
-
-        # Rule definitions
-        elif stripped.startswith("rule "):
-            rule_name = stripped[5:].strip()
-            result.rules[rule_name] = {}
-            current_rule = rule_name
-
-        # Variable assignments (indented = part of rule, unindented = global)
-        elif "=" in stripped:
-            if line.startswith(" ") or line.startswith("\t"):
-                # Part of current rule
-                if current_rule:
-                    var_name, _, var_value = stripped.partition("=")
-                    result.rules[current_rule][var_name.strip()] = var_value.strip()
-            else:
-                # Global variable
-                var_name, _, var_value = stripped.partition("=")
-                result.variables[var_name.strip()] = var_value.strip()
-                current_rule = None
+    # Dyndep augments an existing edge rather than creating a separate command.
+    producers = {
+        output: stmt for stmt in result.build_statements for output in stmt.outputs
+    }
+    seen: set[Path] = set()
+    for stmt, variables, rule in dynamic:
+        if "dyndep" in variables:
+            name = variables["dyndep"]
         else:
-            current_rule = None
-
+            special = {
+                "in": " ".join(stmt.inputs),
+                "out": " ".join(
+                    o for o in stmt.outputs if o not in stmt.implicit_outputs
+                ),
+            }
+            name = _expand(rule.get("dyndep", ""), ChainMap(special, variables))
+        if not name:
+            continue
+        filename = (root / name).resolve()
+        if filename in seen:
+            continue
+        seen.add(filename)
+        if not filename.exists():
+            warnings.warn(f"Missing Ninja dyndep file: {filename}", stacklevel=2)
+            continue
+        for line in _iter_logical_lines(filename.read_text()):
+            if not line.startswith("build "):
+                continue
+            extra = _parse_build_line(line)
+            if extra is None or extra.rule != "dyndep":
+                raise ValueError(f"Invalid Ninja dyndep statement: {line}")
+            original = producers[extra.outputs[0]]
+            for output in extra.implicit_outputs:
+                if output not in original.outputs:
+                    original.outputs.append(output)
+                    original.implicit_outputs.append(output)
+                    producers[output] = original
+            original.implicit_deps.extend(
+                dep for dep in extra.implicit_deps if dep not in original.implicit_deps
+            )
     return result

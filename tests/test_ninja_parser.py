@@ -5,9 +5,11 @@ from pathlib import Path
 import pytest
 
 from ninja_buildalyzer.ninja_parser import (
+    NinjaBuildFile,
     parse_ninja_file,
     _parse_build_line,
     _split_ninja_list,
+    _iter_logical_lines,
 )
 
 
@@ -259,3 +261,118 @@ class TestNinjaBuildFile:
         # Both should have the same dependencies
         assert graph["gen1.c"] == graph["gen1.h"]
         assert "input.def" in graph["gen1.c"]
+
+
+def test_escaped_paths_and_implicit_outputs() -> None:
+    stmt = _parse_build_line(
+        "build dir/foo$ bar.o C$:/out$$.o | generated.h: cc "
+        "src/foo$ bar.c | dep$ file.h || stamp |@ check"
+    )
+    assert stmt.outputs == ["dir/foo bar.o", "C:/out$.o", "generated.h"]
+    assert stmt.implicit_outputs == ["generated.h"]
+    assert stmt.inputs == ["src/foo bar.c"]
+    assert stmt.implicit_deps == ["dep file.h"]
+    assert stmt.order_only_deps == ["stamp"]
+    assert stmt.validations == ["check"]
+    build = NinjaBuildFile(build_statements=[stmt])
+    assert "check" not in build.get_dependencies("generated.h")
+    assert "|" not in build.build_dependency_graph()
+
+
+def test_variable_expansion_preserves_path_boundaries(tmp_path: Path) -> None:
+    path = tmp_path / "build.ninja"
+    path.write_text(
+        "dir = source dir\nname = foo\nwith.dot = ${dir}/foo.c\n"
+        "literal = $$name\n"
+        "build $name.o: cc ${with.dot} $literal\n"
+        "build $name.o: cc $dir/bar.c\n  name = local\n"
+    )
+    result = parse_ninja_file(path)
+    assert result.build_statements[0].inputs == ["source dir/foo.c", "$name"]
+    assert result.build_statements[0].outputs == ["foo.o"]
+    assert result.build_statements[1].outputs == ["local.o"]
+    assert result.build_statements[1].inputs == ["source dir/bar.c"]
+
+
+def test_include_and_subninja_scopes(tmp_path: Path) -> None:
+    (tmp_path / "sub").mkdir()
+    path = tmp_path / "build.ninja"
+    path.write_text(
+        "name = parent\ninclude shared.ninja\n"
+        "subninja sub/child.ninja\nbuild $name.o: cc $name.c\n"
+    )
+    (tmp_path / "shared.ninja").write_text("name = shared\n")
+    (tmp_path / "sub/child.ninja").write_text(
+        "name = child\ninclude child-shared.ninja\nbuild $name.o: cc $name.c\n"
+    )
+    # Includes are relative to the build directory, not sub/.
+    (tmp_path / "child-shared.ninja").write_text("name = local\n")
+    result = parse_ninja_file(path)
+    assert [s.outputs for s in result.build_statements] == [["local.o"], ["shared.o"]]
+    assert result.variables["name"] == "shared"
+
+
+def test_edge_bindings_use_enclosing_scope(tmp_path: Path) -> None:
+    path = tmp_path / "build.ninja"
+    path.write_text("x = outer\nbuild $x.o: cc $y.c\n  x = local\n  y = $x\n")
+    stmt = parse_ninja_file(path).build_statements[0]
+    assert stmt.outputs == ["local.o"]
+    assert stmt.inputs == ["outer.c"]
+
+
+def test_continuations_and_literal_dollars() -> None:
+    assert list(_iter_logical_lines("build out: cc $\n  a.c $\n  b.c\n")) == [
+        "build out: cc a.c b.c"
+    ]
+    assert list(_iter_logical_lines("name = foo$$\nother = bar\n")) == [
+        "name = foo$$",
+        "other = bar",
+    ]
+    assert _split_ninja_list("a$ b.c c$:d.c foo$$.c") == ["a b.c", "c:d.c", "foo$.c"]
+
+
+def test_dyndep_extends_existing_edges(tmp_path: Path) -> None:
+    path = tmp_path / "build.ninja"
+    path.write_text(
+        "build foo.o: fortran foo.f90 || deps.dd\n  dyndep = deps.dd\n"
+        "build bar.o: fortran bar.f90 || deps.dd\n  dyndep = deps.dd\n"
+    )
+    (tmp_path / "deps.dd").write_text(
+        "ninja_dyndep_version = 1\n"
+        "build foo.o | foo.mod: dyndep\n"
+        "build bar.o: dyndep | foo.mod\n"
+    )
+    result = parse_ninja_file(path)
+    assert len(result.build_statements) == 2
+    assert result.build_statements[0].outputs == ["foo.o", "foo.mod"]
+    assert "foo.f90" in result.get_all_dependencies("bar.o")
+
+
+def test_scoped_lazy_rule_dyndep(tmp_path: Path) -> None:
+    path = tmp_path / "build.ninja"
+    path.write_text(
+        "rule cc\n  command = cc\n  dyndep = $out.$suffix\n"
+        "build foo.o: cc foo.c\nsubninja sub.ninja\nsuffix = dd\n"
+    )
+    (tmp_path / "sub.ninja").write_text(
+        "rule cc\n  command = other\n  dyndep = child.dd\nbuild child.o: cc child.c\n"
+    )
+    (tmp_path / "foo.o.dd").write_text("build foo.o: dyndep | root.h\n")
+    (tmp_path / "child.dd").write_text("build child.o: dyndep | child.h\n")
+    result = parse_ninja_file(path)
+    assert "root.h" in result.get_dependencies("foo.o")
+    assert "child.h" in result.get_dependencies("child.o")
+
+
+def test_missing_dyndep_warns(tmp_path: Path) -> None:
+    path = tmp_path / "build.ninja"
+    path.write_text("build foo.o: cc foo.c\n  dyndep = missing.dd\n")
+    with pytest.warns(UserWarning, match="Missing Ninja dyndep file"):
+        parse_ninja_file(path)
+
+
+def test_recursive_include_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "build.ninja"
+    path.write_text("include build.ninja\n")
+    with pytest.raises(ValueError, match="Recursive Ninja include"):
+        parse_ninja_file(path)
