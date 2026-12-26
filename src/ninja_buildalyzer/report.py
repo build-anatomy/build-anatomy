@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -206,6 +207,37 @@ class SummarySection:
             "",
         ]
 
+        # Put the overview before configuration details. The memory card is a
+        # maximum over measured targets, never a sum or an implied whole-build peak.
+        measured_peaks = [target["peak_process_rss_bytes"]
+                          for target in report.slowest_targets
+                          if target.get("peak_process_rss_bytes") is not None]
+        peak_text = "—"
+        peak_context = "Not measured"
+        if measured_peaks:
+            peak = max(measured_peaks)
+            peak_text = (f"{peak / 2**30:.2f} GiB" if peak >= 2**30
+                         else f"{peak / 2**20:.1f} MiB")
+            peak_context = f"{len(measured_peaks)} / {report.total_targets} targets measured"
+        cards = [
+            ("time", "Build duration", f"{report.total_build_time:.2f}s",
+             "Elapsed build time", "timing.html"),
+            ("neutral", "Targets built", f"{report.total_targets:,}",
+             "Commands in this build", "timing.html"),
+            ("size", "Extension modules", f"{len(report.extension_modules):,}",
+             "Time and binary size", "extension_modules.html"),
+            ("memory", "Highest peak RSS", peak_text, peak_context, "timing.html"),
+        ]
+        lines.extend(["## Key Metrics", "", '<div class="report-metrics">'])
+        for metric, label, value, context, link in cards:
+            lines.append(
+                f'<a class="report-card report-card--{metric}" href="{link}">'
+                f'<span class="report-card-label">{escape(label)}</span>'
+                f'<strong class="report-card-value">{escape(value)}</strong>'
+                f'<span class="report-card-context">{escape(context)}</span></a>'
+            )
+        lines.extend(["</div>", ""])
+
         # Project and build info table
         info_rows = []
         if report.project_name:
@@ -226,6 +258,7 @@ class SummarySection:
             info_rows.append(f"| Build type | {report.meson_buildtype} |")
         if report.build_dir:
             info_rows.append(f"| Build directory | `{report.build_dir}` |")
+        info_rows.append(f"| Build rules | {report.total_build_rules} |")
 
         if info_rows:
             lines.extend(
@@ -239,19 +272,6 @@ class SummarySection:
             lines.extend(info_rows)
             lines.append("")
 
-        lines.extend(
-            [
-                "## Key Metrics",
-                "",
-                "| Metric | Value |",
-                "|--------|-------|",
-                f"| Total build time | {report.total_build_time:.2f}s |",
-                f"| Total targets built | {report.total_targets} |",
-                f"| Total build rules | {report.total_build_rules} |",
-                "",
-            ]
-        )
-
         # Add Perfetto trace viewer button if trace exists
         if report.trace_json_path and report.trace_json_path.exists():
             trace_data = report.trace_json_path.read_text()
@@ -262,10 +282,13 @@ class SummarySection:
                 [
                     "## Top 15 Slowest Targets",
                     "",
+                    "| Target | Duration |",
+                    "|--------|---------:|",
                 ]
             )
-            for i, target in enumerate(report.slowest_targets[:15], 1):
-                lines.append(f"{i}. `{target['name']}` ({target['duration']:.2f}s)")
+            for target in report.slowest_targets[:15]:
+                name = target["name"].replace("|", "\\|").replace("`", "&#96;")
+                lines.append(f"| `{name}` | {target['duration']:.2f}s |")
             lines.append("")
 
         lines.extend(
@@ -385,19 +408,27 @@ class TimingSection:
                 f"Resource measurements matched: **{summary['matched']} / "
                 f"{report.total_targets}** targets.",
                 "",
-                "Peak RSS is the largest individual process peak in a compiler "
-                "invocation, including reaped children. It is not the simultaneous "
-                "process-tree total; parallel LTO may use more memory. CPU time is "
-                "user + system time. Missing measurements are shown as —.",
+                '!!! info "Reading time and memory"',
                 "",
-                f"Captured invocations: **{summary['recorded']}**; "
+                "    **Duration** is elapsed time; **CPU Time** is user + system time. "
+                "**Peak RSS** is the largest individual process peak in a compiler "
+                "invocation, including reaped children. Missing measurements are shown as —.",
+                "",
+                '??? info "Memory accounting and capture details"',
+                "",
+                "    Peak RSS is not the simultaneous process-tree total; "
+                "parallel LTO may use more memory.",
+                "",
+                f"    Captured invocations: **{summary['recorded']}**; "
                 f"failed: **{summary['failed']}**; unmatched successful invocations "
                 f"(including configuration probes): **{summary['unmatched']}**.",
                 "",
             ])
         else:
             lines.extend([
-                "Memory and CPU measurements were not supplied. Use `capture` "
+                '!!! info "Add memory and CPU measurements"',
+                "",
+                "    Use `capture` "
                 "when building and `report --resources DIRECTORY` to include them.",
                 "",
             ])
@@ -576,11 +607,7 @@ class ExtensionModulesSection:
         lines = [
             "# Extension Modules",
             "",
-            "Cumulative build time for Python extension modules (`.so` or `.pyd`).",
-            "This includes the time to build all transitive dependencies.",
-            "Each command is counted once per module, even when it produces multiple files.",
-            "Shared dependencies may appear in several modules; these times are not additive.",
-            "Cumulative command elapsed time is neither CPU time nor build wall time.",
+            "Compare build cost and binary size for Python extension modules.",
             "",
         ]
 
@@ -606,6 +633,19 @@ class ExtensionModulesSection:
 
         if report.meson_buildtype:
             lines.extend([f"Meson buildtype: **{report.meson_buildtype}**", ""])
+
+        lines.extend([
+            '!!! info "Understanding cumulative time"',
+            "",
+            "    Includes all transitive dependencies. Shared dependencies may appear "
+            "in several modules, so these times are not additive.",
+            "",
+            '??? info "How cumulative time is calculated"',
+            "",
+            "    Each command is counted once per module, even when it produces multiple "
+            "files. Cumulative command elapsed time is neither CPU time nor build wall time.",
+            "",
+        ])
 
         # A single sortable table preserves the association between build cost
         # and binary size. A fixed rank column would become stale after sorting.

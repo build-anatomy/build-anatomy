@@ -55,13 +55,20 @@ def generate_zensical_config(
         "use_directory_urls = false\n"
         f"nav = [{', '.join(nav)}]\n"
         'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/image-zoom.js"]\n'
+        'extra_css = ["css/report.css"]\n'
         "\n[project.theme]\n"
         f"features = {json.dumps(features)}\n"
         # Use system fonts, keeping downloaded reports independent of a CDN.
         "font = false\n"
+        "\n[project.theme.palette]\n"
+        'scheme = "default"\n'
+        'primary = "indigo"\n'
+        'accent = "indigo"\n'
         "\n[project.markdown_extensions]\n"
         "tables = {}\n"
         "fenced_code = {}\n"
+        "admonition = {}\n"
+        '"pymdownx.details" = {}\n'
     )
     return config_path
 
@@ -124,6 +131,9 @@ def generate_docs_directory(
         js_dir / "tablesort-LICENSE.txt",
     )
     shutil.copy(package_dir / "assets" / "report-tables.js", js_dir)
+    css_dir = docs_dir / "css"
+    css_dir.mkdir(exist_ok=True)
+    shutil.copy(package_dir / "assets" / "report.css", css_dir)
     (js_dir / "image-zoom.js").write_text(
         "document.addEventListener('dblclick', function(e) {\n"
         "  var img = e.target.closest('img');\n"

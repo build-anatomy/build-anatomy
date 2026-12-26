@@ -1,0 +1,150 @@
+/* One light palette: time is blue, memory purple, and binary size teal.
+   Metric colors are descriptive, not severity levels or resource limits. */
+:root {
+  --report-accent: #3854a6;
+  --report-time: 59, 130, 246;
+  --report-memory: 139, 92, 246;
+  --report-size: 13, 148, 136;
+  --report-neutral: 100, 116, 139;
+  --report-border: #dde4ee;
+}
+
+.md-header {
+  background: #f3f6fc;
+  border-bottom: 1px solid var(--report-border);
+}
+
+.md-main {
+  background: linear-gradient(#f8faff, #fff 30rem);
+}
+
+.md-typeset h1 { color: #23375c; }
+.md-typeset h2 {
+  color: #304568;
+  border-bottom: 1px solid var(--report-border);
+  padding-bottom: .35rem;
+}
+
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 1rem 0 1.6rem;
+}
+
+.report-card--time { --metric-color: var(--report-time); }
+.report-card--memory { --metric-color: var(--report-memory); }
+.report-card--size { --metric-color: var(--report-size); }
+.report-card--neutral { --metric-color: var(--report-neutral); }
+
+.md-typeset .report-card {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  padding: .8rem;
+  color: #243650;
+  background: rgba(var(--metric-color), .065);
+  border: 1px solid rgba(var(--metric-color), .22);
+  border-top: 3px solid rgb(var(--metric-color));
+  border-radius: .55rem;
+  text-decoration: none;
+}
+
+.md-typeset .report-card:hover {
+  background: rgba(var(--metric-color), .11);
+  border-color: rgba(var(--metric-color), .5);
+}
+
+.report-card-label {
+  font-size: .66rem;
+  font-weight: 600;
+  line-height: 1.4;
+  min-height: 2.8em;
+}
+.report-card-value {
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.report-card-context { font-size: .6rem; color: #526179; }
+
+/* Preserve the theme's horizontal scrolling on narrow displays. Apply row
+   shading to cells so it also works with the per-cell bar overlay below. */
+.md-typeset table[data-report-table]:not([class~="highlight"]) {
+  width: 100%;
+  border: 1px solid var(--report-border);
+  border-radius: .4rem;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset table[data-report-table] th {
+  background: #edf2fa;
+  color: #344663;
+  border-bottom: 2px solid #d5deed;
+  white-space: nowrap;
+}
+.md-typeset table[data-report-table] tbody tr:nth-child(even) td { background: #f7f9fc; }
+.md-typeset table[data-report-table] tbody tr:hover td { background: #edf3fd; }
+.md-typeset table[data-report-table] th[role="columnheader"] { cursor: pointer; }
+.md-typeset table[data-report-table] th[aria-sort] {
+  color: #253f8a;
+  background: #e2eafa;
+  border-bottom-color: var(--report-accent);
+}
+/* Use one explicit decorative indicator, instead of duplicating the theme's. */
+.md-typeset table[data-report-table] th[role="columnheader"]::after { display: none; }
+.report-sort-indicator { display: inline-block; margin-left: .4rem; opacity: .4; }
+th[aria-sort] .report-sort-indicator { opacity: 1; }
+.md-typeset table[data-report-table] th:focus-visible,
+.md-typeset .report-card:focus-visible {
+  outline: 2px solid var(--report-accent);
+  outline-offset: -2px;
+}
+
+.report-metric--time { --metric-color: var(--report-time); }
+.report-metric--memory { --metric-color: var(--report-memory); }
+.report-metric--size { --metric-color: var(--report-size); }
+.report-metric { position: relative; text-align: right; white-space: nowrap; }
+.report-cell-bar {
+  position: absolute;
+  left: .45rem;
+  top: .3rem;
+  bottom: .3rem;
+  width: calc((100% - .9rem) * var(--bar-ratio));
+  background: rgba(var(--metric-color), .15);
+  border-radius: .2rem;
+  pointer-events: none;
+}
+.report-cell-value { position: relative; }
+.report-missing { color: #68768b; }
+.md-typeset table[data-report-table] caption {
+  caption-side: bottom;
+  color: #63718a;
+  text-align: left;
+  font-size: .6rem;
+  padding: .5rem 0;
+}
+
+.md-typeset .admonition.info,
+.md-typeset details.info {
+  background: #f0f5ff;
+  border: 1px solid #d5e2fb;
+  border-left: 3px solid #6594df;
+  box-shadow: none;
+}
+.md-typeset .admonition.info > .admonition-title,
+.md-typeset details.info > summary { background: transparent; color: #2f5990; }
+.md-typeset .admonition.info > .admonition-title::before,
+.md-typeset details.info > summary::before { background-color: #5079be; }
+
+/* Graphviz emits white canvases. Keep diagrams on white even against the
+   subtly tinted page background; no automatic dark theme is enabled. */
+.md-typeset img[src$=".svg"] { background: #fff; }
+
+@media (max-width: 76.25em) {
+  .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 30em) {
+  .report-card { padding: .65rem; }
+}

@@ -26,6 +26,7 @@ from ninja_buildalyzer.site_generator import generate_site  # noqa: E402
 def report_data() -> BuildReport:
     return BuildReport(
         title="Sortable report test",
+        total_build_time=111.0,
         total_targets=4,
         slowest_targets=[
             {
@@ -145,6 +146,19 @@ def test_sorting_numeric_metrics_and_missing_values(
         table = page.locator("article table").first
         expect(table).to_have_attribute("data-sortable-ready", "true")
         assert row_names(table) == ["slow.o", "medium.o", "fast.o", "missing.o"]
+        # Decoration must neither change the sortable values nor turn absent
+        # measurements into zero. Ratios stay attached to rows after sorting.
+        duration_bars = table.locator("tbody tr td:nth-child(2) .report-cell-bar")
+        assert duration_bars.evaluate_all(
+            "bars => bars.map(bar => Number(bar.style.getPropertyValue('--bar-ratio')))"
+        ) == [1, 0.1, 0.02, 0.01]
+        assert (
+            table.locator("tbody tr")
+            .first.locator("td:nth-child(3) .report-cell-bar")
+            .count()
+            == 0
+        )
+        assert table.locator("tbody tr").last.locator(".report-cell-bar").count() == 1
         duration = table.get_by_role("columnheader", name="Duration", exact=True)
         duration.click()
         assert row_names(table) == ["missing.o", "fast.o", "medium.o", "slow.o"]
@@ -161,6 +175,14 @@ def test_sorting_numeric_metrics_and_missing_values(
         assert row_names(table) == ["medium.o", "slow.o", "fast.o", "missing.o"]
         memory.press("Space")
         assert row_names(table) == ["fast.o", "slow.o", "medium.o", "missing.o"]
+        expect(memory).to_have_attribute("aria-sort", "descending")
+        expect(memory.locator(".report-sort-indicator")).to_have_text("↓")
+        assert (
+            table.locator("tbody tr")
+            .first.locator("td:last-child .report-cell-bar")
+            .evaluate("bar => Number(bar.style.getPropertyValue('--bar-ratio'))")
+            == 1
+        )
         table.get_by_role("columnheader", name="Target", exact=True).click()
         assert row_names(table) == ["fast.o", "medium.o", "missing.o", "slow.o"]
     finally:
@@ -181,6 +203,13 @@ def test_extension_sorting_after_instant_navigation(browser, report_url):
         table = page.locator("article table")
         expect(table).to_have_count(1)
         expect(table).to_have_attribute("data-sortable-ready", "true")
+        expect(page.locator(".admonition.info")).to_contain_text(
+            "Understanding cumulative time"
+        )
+        calculation = page.locator("details.info")
+        assert not calculation.evaluate("node => node.open")
+        calculation.locator("summary").click()
+        assert calculation.evaluate("node => node.open")
         size = table.get_by_role("columnheader", name="File Size (MiB)", exact=True)
         size.click()
         assert row_names(table) == [
@@ -208,5 +237,31 @@ def test_extension_sorting_after_instant_navigation(browser, report_url):
         expect(
             page.get_by_role("heading", name="probe.fast", exact=True)
         ).to_be_visible()
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
+def test_summary_cards_and_light_palette(browser, report_site, width):
+    page = browser.new_page(
+        viewport={"width": width, "height": 900}, color_scheme="dark"
+    )
+    try:
+        page.goto((report_site / "index.html").as_uri())
+        cards = page.locator(".report-card")
+        expect(cards).to_have_count(4)
+        expect(page.locator("body")).to_have_attribute(
+            "data-md-color-scheme", "default"
+        )
+        expect(page.locator(".report-card--memory")).to_contain_text("100.0 MiB")
+        expect(page.locator(".report-card--memory")).to_contain_text(
+            "3 / 4 targets measured"
+        )
+        assert cards.evaluate_all(
+            "cards => cards.every(card => { const r = card.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })"
+        )
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.locator(".report-card--memory").click()
+        expect(page).to_have_url(re.compile(r"/timing.html$"))
     finally:
         page.close()

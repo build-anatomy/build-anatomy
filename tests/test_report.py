@@ -150,6 +150,23 @@ class TestSummarySection:
         assert "# Build Report" in markdown
         assert "0.00s" in markdown
 
+    def test_memory_card_uses_largest_measured_target(self) -> None:
+        report = BuildReport(total_targets=3, slowest_targets=[
+            {"name": "first.o", "duration": 2.0, "peak_process_rss_bytes": 2**30},
+            {"name": "second.o", "duration": 1.0, "peak_process_rss_bytes": 2 * 2**30},
+            {"name": "unknown.o", "duration": 0.5},
+        ])
+        markdown = SummarySection().generate_markdown(report)
+        assert "2.00 GiB" in markdown
+        assert "3.00 GiB" not in markdown
+        assert "2 / 3 targets measured" in markdown
+        assert markdown.index("report-metrics") < markdown.index("## Build Information")
+
+    def test_unmeasured_memory_card_is_not_zero(self) -> None:
+        markdown = SummarySection().generate_markdown(BuildReport())
+        assert '<strong class="report-card-value">—</strong>' in markdown
+        assert "Not measured" in markdown
+
     def test_title_with_project_name_and_version(self) -> None:
         """Test title includes project name and version."""
         report = BuildReport(

@@ -131,6 +131,13 @@ Both local files and hosted reports support sorting by clicking a table heading
 (or pressing Enter/Space on a focused heading). Numeric columns sort by value,
 and missing measurements stay last in either direction.
 
+Summary cards highlight duration, target and extension counts, and the highest
+measured target RSS with its measurement coverage. In-cell bars scale to the
+largest value in each column: blue for time, purple for memory, teal for binary
+size. These colors identify metrics, not warning thresholds. Explanatory notes
+use admonitions, with technical details expandable. Reports keep a light palette
+so Graphviz diagrams remain readable, regardless of the system theme.
+
 Timing Analysis contains all targets in one table. Extension modules similarly
 combine cumulative build time and binary size in one sortable table, with links
 to module details. Tablesort is bundled locally following

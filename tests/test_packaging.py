@@ -24,6 +24,7 @@ def test_wheel_trace_and_license(tmp_path: Path, monkeypatch) -> None:
         ).decode()
         assert archive.read("ninja_buildalyzer/_vendor/tablesort/tablesort.js")
         assert archive.read("ninja_buildalyzer/assets/report-tables.js")
+        assert archive.read("ninja_buildalyzer/assets/report.css")
 
     log = tmp_path / ".ninja_log"
     log.write_text("# ninja log v7\n0\t10\t0\toutput.o\tabc\n")

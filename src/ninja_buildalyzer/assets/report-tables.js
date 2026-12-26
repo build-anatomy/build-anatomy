@@ -6,6 +6,10 @@
     "Duration", "CPU Time", "Peak RSS (MiB)", "Cumulative Time",
     "File Size (MiB)", "Dependencies", "Count"
   ]);
+  const metricHeaders = new Map([
+    ["Duration", "time"], ["CPU Time", "time"], ["Cumulative Time", "time"],
+    ["Peak RSS (MiB)", "memory"], ["File Size (MiB)", "size"]
+  ]);
   const number = value => {
     const parsed = Number.parseFloat(value);
     return Number.isNaN(parsed) ? -Infinity : parsed;
@@ -23,11 +27,49 @@
     document.querySelectorAll("article table").forEach(table => {
       if (!table.tHead || table.dataset.sortableReady) return;
       table.dataset.sortableReady = "true";
+      // The theme styles tables without a class attribute. Use a data
+      // attribute so our additions retain its responsive table layout.
+      table.dataset.reportTable = "true";
       const headers = Array.from(table.tHead.rows[0].cells);
-      headers.forEach(header => {
-        if (numericHeaders.has(header.textContent.trim())) {
+      const rows = Array.from(table.tBodies).flatMap(body => Array.from(body.rows));
+      let hasBars = false;
+      headers.forEach((header, index) => {
+        const label = header.textContent.trim();
+        if (numericHeaders.has(label)) {
           header.dataset.sortMethod = "report-number";
         }
+        const metric = metricHeaders.get(label);
+        if (metric) {
+          hasBars = true;
+          const cells = rows.map(row => row.cells[index]).filter(Boolean);
+          const maximum = cells.reduce((max, cell) => Math.max(max, number(cell.textContent)), 0);
+          cells.forEach(cell => {
+            const value = number(cell.textContent);
+            cell.classList.add("report-metric", `report-metric--${metric}`);
+            if (value === -Infinity) {
+              cell.classList.add("report-missing");
+              return;
+            }
+            // Bars are decorative and scale within this column, not across
+            // unlike units. Zero and unknown values get no bar. Preserve the
+            // original text for accessibility, copying, and Tablesort parsing.
+            if (maximum > 0 && value > 0) {
+              const bar = document.createElement("span");
+              bar.className = "report-cell-bar";
+              bar.setAttribute("aria-hidden", "true");
+              bar.style.setProperty("--bar-ratio", String(value / maximum));
+              const text = document.createElement("span");
+              text.className = "report-cell-value";
+              text.append(...cell.childNodes);
+              cell.append(bar, text);
+            }
+          });
+        }
+        const indicator = document.createElement("span");
+        indicator.className = "report-sort-indicator";
+        indicator.setAttribute("aria-hidden", "true");
+        indicator.textContent = "↕";
+        header.append(indicator);
         header.tabIndex = 0;
         header.addEventListener("keydown", event => {
           if (event.key === "Enter" || event.key === " ") {
@@ -37,9 +79,19 @@
         });
       });
 
+      if (hasBars) {
+        const caption = table.createCaption();
+        caption.textContent = "Bars scale to the largest value in each column.";
+      }
+
       // Unknown measurements are not zero. Keep them at the bottom in either
       // direction, after Tablesort has sorted the measured rows numerically.
       table.addEventListener("afterSort", () => {
+        headers.forEach(header => {
+          const order = header.getAttribute("aria-sort");
+          header.querySelector(".report-sort-indicator").textContent =
+            order === "ascending" ? "↑" : order === "descending" ? "↓" : "↕";
+        });
         const index = headers.findIndex(header => header.hasAttribute("aria-sort"));
         if (index < 0 || headers[index].dataset.sortMethod !== "report-number") return;
         Array.from(table.tBodies).forEach(body => {

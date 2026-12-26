@@ -125,6 +125,9 @@ class TestGenerateZensicalConfig:
         scripts = config["extra_javascript"]
         assert scripts.index("js/tablesort.js") < scripts.index("js/report-tables.js")
         assert all(not script.startswith("https:") for script in scripts)
+        assert config["extra_css"] == ["css/report.css"]
+        assert config["theme"]["palette"]["scheme"] == "default"
+        assert "toggle" not in config["theme"]["palette"]
 
     def test_instant_navigation_needs_publication_url(self, tmp_path: Path) -> None:
         report = BuildReport()
@@ -252,6 +255,8 @@ class TestGenerateSite:
         assert (site_path / "js/report-tables.js").exists()
         assert "Tristen Brown" in (site_path / "js/tablesort-LICENSE.txt").read_text()
         assert "js/report-tables.js" in (site_path / "timing.html").read_text()
+        assert (site_path / "css/report.css").exists()
+        assert "css/report.css" in (site_path / "index.html").read_text()
 
 
 class TestReportCommand:
