@@ -188,3 +188,34 @@ def test_analyze_extension_modules_empty() -> None:
 
     results = analyze_extension_modules(ninja_build, log_df)
     assert results == []
+
+
+@pytest.mark.parametrize("execution_metadata", [True, False])
+def test_multioutput_command_counted_once(tmp_path: Path, execution_metadata: bool) -> None:
+    from ninja_buildalyzer.graph import get_build_times_from_log
+    from ninja_buildalyzer.tracing import generate_trace_json
+    import json
+
+    log = tmp_path / ".ninja_log"
+    ext = "pkg/ext.cpython-314-aarch64-linux-gnu.so"
+    log.write_text(
+        "# ninja log v7\n"
+        "0\t100\t0\tgen.c\taaa\n"
+        "0\t100\t0\tgen.h\taaa\n"
+        f"100\t150\t0\t{ext}\tbbb\n"
+    )
+    build = NinjaBuildFile(build_statements=[
+        BuildStatement(["gen.c", "gen.h"], "generator", ["input"]),
+        BuildStatement([ext], "link", ["gen.c", "gen.h"]),
+        BuildStatement(["all"], "phony", [ext]),
+    ])
+    df = parse_ninja_log(log)
+    if not execution_metadata:
+        df = df.drop(columns="command_id")
+    result = analyze_extension_modules(build, df)
+    assert result[0]["cumulative_time"] == 0.15
+    summary = analyze_build_log(log)
+    events = json.loads(generate_trace_json(log, tmp_path).read_text())
+    assert summary["total_targets"] == len(events) == 2
+    assert sum(t["duration"] for t in summary["slowest_targets"]) == pytest.approx(0.15)
+    assert get_build_times_from_log(summary) == {"gen.c": 0.1, "gen.h": 0.1, ext: 0.05}

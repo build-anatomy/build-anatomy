@@ -71,12 +71,16 @@ def analyze_build_log(log_path: str | Path, showall: bool = False) -> dict[str, 
     # Calculate total wall-clock time (from first start to last end)
     total_time_ms = df["end_ms"].max() - df["start_ms"].min()
 
-    # Sort by duration to find slowest targets
-    df_sorted = df.sort_values("duration_ms", ascending=False)
+    # Ninja writes one row per output, but a multi-output command runs once.
+    commands = df.groupby("command_id", sort=False).agg(
+        duration_ms=("duration_ms", "first"), outputs=("target", list),
+    )
+    df_sorted = commands.sort_values("duration_ms", ascending=False)
 
     slowest_targets = [
         {
-            "name": row["target"],
+            "name": ", ".join(row["outputs"]),
+            "outputs": row["outputs"],
             "duration": row["duration_ms"] / 1000.0,
         }
         for _, row in df_sorted.iterrows()
@@ -84,7 +88,7 @@ def analyze_build_log(log_path: str | Path, showall: bool = False) -> dict[str, 
 
     return {
         "total_time": total_time_ms / 1000.0,
-        "total_targets": len(df),
+        "total_targets": len(commands),
         "slowest_targets": slowest_targets,
     }
 
@@ -124,18 +128,25 @@ def analyze_extension_modules(
     if not extension_paths:
         return []
 
-    # Build target -> duration lookup
-    target_times: dict[str, int] = dict(zip(log_df["target"], log_df["duration_ms"]))
+    if "command_id" not in log_df:
+        # Also support callers supplying a table without execution metadata.
+        # In that case the build graph identifies outputs of the same command.
+        producers = {
+            output: tuple(stmt.outputs)
+            for stmt in ninja_build.build_statements for output in stmt.outputs
+        }
+        log_df = log_df.assign(command_id=[
+            producers.get(target, (target,)) for target in log_df["target"]
+        ])
 
     results: list[dict[str, Any]] = []
     for ext_path in extension_paths:
         # Get all transitive dependencies
         all_deps = ninja_build.get_all_dependencies(ext_path)
 
-        # Sum times: extension itself + all dependencies
-        cumulative_ms = target_times.get(ext_path, 0)
-        for dep in all_deps:
-            cumulative_ms += target_times.get(dep, 0)
+        # Count each execution once even if multiple outputs are dependencies.
+        relevant = log_df[log_df["target"].isin(all_deps | {ext_path})]
+        cumulative_ms = relevant.drop_duplicates("command_id")["duration_ms"].sum()
 
         # Extract module name from path
         module_name = _extract_module_name(ext_path)

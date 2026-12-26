@@ -224,5 +224,6 @@ def get_build_times_from_log(log_analysis: dict) -> dict[str, float]:
     """
     times: dict[str, float] = {}
     for target in log_analysis.get("slowest_targets", []):
-        times[target["name"]] = target["duration"]
+        for output in target.get("outputs", [target["name"]]):
+            times[output] = target["duration"]
     return times

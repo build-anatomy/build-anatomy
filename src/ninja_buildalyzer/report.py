@@ -541,6 +541,9 @@ class ExtensionModulesSection:
             "",
             "Cumulative build time for Python extension modules (`.cpython-*.so`).",
             "This includes the time to build all transitive dependencies.",
+            "Each command is counted once per module, even when it produces multiple files.",
+            "Shared dependencies may appear in several modules; these times are not additive.",
+            "Cumulative command elapsed time is neither CPU time nor build wall time.",
             "",
         ]
 
