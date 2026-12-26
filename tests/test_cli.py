@@ -173,3 +173,21 @@ class TestMainGroup:
 
         assert result.exit_code == 0
         assert "Analyze build performance" in result.output
+
+
+def test_report_passes_wheel_size(sample_build_dir: Path, monkeypatch) -> None:
+    wheel = sample_build_dir / "example.whl"
+    wheel.write_bytes(b"wheel contents")
+    reports = []
+
+    def generate(report, output, **kwargs):
+        reports.append(report)
+        return output
+
+    monkeypatch.setattr("ninja_buildalyzer.cli.generate_site", generate)
+    result = CliRunner().invoke(main, [
+        "report", str(sample_build_dir), "--no-graph", "--wheel", str(wheel),
+    ])
+    assert result.exit_code == 0, result.output
+    assert reports[0].wheel_path == wheel
+    assert reports[0].wheel_size_bytes == wheel.stat().st_size

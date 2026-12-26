@@ -51,6 +51,15 @@ pixi run graph --build-dir /path/to/builddir
 pixi run report /path/to/builddir
 ```
 
+To include the compressed wheel size in the summary, pass the artifact explicitly:
+
+```bash
+pixi run report /path/to/builddir --wheel dist/package-version-platform.whl
+```
+
+Wheel size uses decimal MB; build output sizes use MiB. The largest build output
+includes objects and static archives, which may be larger than any packaged file.
+
 ## Measuring compiler memory and CPU time
 
 On Linux, run a **fresh build** through `capture`, then pass the records directory

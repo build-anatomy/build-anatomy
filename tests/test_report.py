@@ -62,6 +62,31 @@ class TestBuildReport:
         assert report.slowest_targets == []
         assert report.dependency_graph == {}
 
+    def test_artifact_sizes_include_all_command_outputs(self, tmp_path: Path) -> None:
+        wheel = tmp_path / "example.whl"
+        wheel.write_bytes(b"w" * 1_000_000)
+        (tmp_path / "small.o").write_bytes(b"o" * 10)
+        (tmp_path / "large.a").write_bytes(b"a" * 2**20)
+        report = BuildReport.from_analysis(
+            log_analysis={"slowest_targets": [{
+                "name": "small.o, large.a, cleaned.o",
+                "outputs": ["small.o", "large.a", "cleaned.o"],
+                "duration": 3.0,
+                "cpu_s": 5.0,
+            }]},
+            build_dir=tmp_path,
+            wheel_path=wheel,
+        )
+        assert report.wheel_size_bytes == 1_000_000
+        assert report.largest_output == {"name": "large.a", "size_bytes": 2**20}
+        markdown = SummarySection().generate_markdown(report)
+        assert "1.00 MB" in markdown
+        assert "1.00 MiB" in markdown
+        assert "3.00s" in markdown
+        assert "5.00s" in markdown
+        assert "large.a" in markdown
+        assert "example.whl" in markdown
+
     def test_from_analysis_with_log(self, sample_log_analysis: dict) -> None:
         """Test creating report from log analysis."""
         report = BuildReport.from_analysis(
@@ -159,7 +184,8 @@ class TestSummarySection:
         markdown = SummarySection().generate_markdown(report)
         assert "2.00 GiB" in markdown
         assert "3.00 GiB" not in markdown
-        assert "2 / 3 targets measured" in markdown
+        assert "Largest measured process peak" in markdown
+        assert "targets measured" not in markdown
         assert markdown.index("report-metrics") < markdown.index("## Build Information")
 
     def test_unmeasured_memory_card_is_not_zero(self) -> None:

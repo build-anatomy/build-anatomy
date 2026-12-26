@@ -48,6 +48,11 @@ class BuildReport:
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
     total_build_rules: int = 0
 
+    # Artifact sizes are measured on disk, not estimated from extension modules.
+    wheel_path: Path | None = None
+    wheel_size_bytes: int | None = None
+    largest_output: dict[str, Any] | None = None
+
     # Extension module analysis
     extension_modules: list[dict[str, Any]] = field(default_factory=list)
 
@@ -70,6 +75,7 @@ class BuildReport:
         ninja_build: Any | None = None,
         build_dir: Path | None = None,
         title: str = "Build Report",
+        wheel_path: Path | None = None,
     ) -> "BuildReport":
         """Create a BuildReport from analysis results.
 
@@ -78,17 +84,32 @@ class BuildReport:
             ninja_build: Parsed NinjaBuildFile object
             build_dir: Path to build directory
             title: Report title
+            wheel_path: Built wheel whose compressed file size should be reported
 
         Returns:
             Populated BuildReport
         """
-        report = cls(title=title, build_dir=build_dir)
+        report = cls(title=title, build_dir=build_dir, wheel_path=wheel_path)
+        if wheel_path is not None:
+            report.wheel_size_bytes = wheel_path.stat().st_size
 
         if log_analysis:
             report.total_build_time = log_analysis.get("total_time", 0.0)
             report.total_targets = log_analysis.get("total_targets", 0)
             report.slowest_targets = log_analysis.get("slowest_targets", [])
             report.resource_summary = log_analysis.get("resource_summary")
+
+        if build_dir:
+            # Commands can produce several outputs. Inspect each actual file in
+            # this build, including archives and objects, rather than only modules.
+            for target in report.slowest_targets:
+                for name in target.get("outputs", [target["name"]]):
+                    path = build_dir / name
+                    if not path.is_file():
+                        continue  # Outputs may have been cleaned before reporting.
+                    size = path.stat().st_size
+                    if report.largest_output is None or size > report.largest_output["size_bytes"]:
+                        report.largest_output = {"name": name, "size_bytes": size}
 
         if ninja_build:
             report.dependency_graph = ninja_build.build_dependency_graph()
@@ -207,18 +228,23 @@ class SummarySection:
             "",
         ]
 
-        # Put the overview before configuration details. The memory card is a
-        # maximum over measured targets, never a sum or an implied whole-build peak.
+        # First row: build totals. Second row: individual command/file maxima.
+        # RSS is a process peak, never a sum or an implied whole-build peak.
         measured_peaks = [target["peak_process_rss_bytes"]
                           for target in report.slowest_targets
                           if target.get("peak_process_rss_bytes") is not None]
         peak_text = "—"
-        peak_context = "Not measured"
         if measured_peaks:
             peak = max(measured_peaks)
             peak_text = (f"{peak / 2**30:.2f} GiB" if peak >= 2**30
                          else f"{peak / 2**20:.1f} MiB")
-            peak_context = f"{len(measured_peaks)} / {report.total_targets} targets measured"
+        durations = [target["duration"] for target in report.slowest_targets]
+        cpu_times = [target["cpu_s"] for target in report.slowest_targets
+                     if target.get("cpu_s") is not None]
+        wheel_text = ("—" if report.wheel_size_bytes is None
+                      else f"{report.wheel_size_bytes / 10**6:.2f} MB")
+        largest_text = ("—" if report.largest_output is None
+                        else f"{report.largest_output['size_bytes'] / 2**20:.2f} MiB")
         cards = [
             ("time", "Build duration", f"{report.total_build_time:.2f}s",
              "Elapsed build time", "timing.html"),
@@ -226,7 +252,18 @@ class SummarySection:
              "Commands in this build", "timing.html"),
             ("size", "Extension modules", f"{len(report.extension_modules):,}",
              "Time and binary size", "extension_modules.html"),
-            ("memory", "Highest peak RSS", peak_text, peak_context, "timing.html"),
+            ("size", "Wheel size", wheel_text,
+             "Compressed wheel · MB = 1,000,000 bytes" if report.wheel_size_bytes is not None
+             else "Supply --wheel to measure", "#build-information"),
+            ("time", "Slowest target", f"{max(durations):.2f}s" if durations else "—",
+             "Longest command elapsed time", "timing.html"),
+            ("time", "Highest CPU time", f"{max(cpu_times):.2f}s" if cpu_times else "—",
+             "Single command · user + system" if cpu_times else "Not measured", "timing.html"),
+            ("memory", "Highest peak RSS", peak_text,
+             "Largest measured process peak" if measured_peaks else "Not measured", "timing.html"),
+            ("size", "Largest build output", largest_text,
+             "Single file · before wheel packaging" if report.largest_output else "Not available",
+             "#build-information"),
         ]
         lines.extend(["## Key Metrics", "", '<div class="report-metrics">'])
         for metric, label, value, context, link in cards:
@@ -258,6 +295,10 @@ class SummarySection:
             info_rows.append(f"| Build type | {report.meson_buildtype} |")
         if report.build_dir:
             info_rows.append(f"| Build directory | `{report.build_dir}` |")
+        if report.wheel_path is not None:
+            info_rows.append(f"| Wheel | `{report.wheel_path.name}` |")
+        if report.largest_output is not None:
+            info_rows.append(f"| Largest build output | `{report.largest_output['name']}` |")
         info_rows.append(f"| Build rules | {report.total_build_rules} |")
 
         if info_rows:

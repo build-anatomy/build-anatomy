@@ -274,6 +274,10 @@ def graph(
     "--resources", type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Directory of compiler resource records produced by capture.",
 )
+@click.option(
+    "--wheel", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Built wheel to measure (compressed file size).",
+)
 @click.option("--site-url", help="Published report URL; enables instant navigation.")
 def report(
     build_dir: str,
@@ -284,6 +288,7 @@ def report(
     include_graph: bool,
     resources: Path | None,
     site_url: str | None,
+    wheel: Path | None,
 ) -> None:
     """Generate a Zensical website with build analysis.
 
@@ -326,6 +331,7 @@ def report(
         ninja_build=ninja_build,
         build_dir=build_path,
         title=title,
+        wheel_path=wheel,
     )
     build_report.site_url = site_url
 

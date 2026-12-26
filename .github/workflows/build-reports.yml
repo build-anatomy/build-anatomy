@@ -58,13 +58,13 @@ jobs:
             --cc aarch64-conda-linux-gnu-cc \
             --cxx aarch64-conda-linux-gnu-c++ \
             --fc aarch64-conda-linux-gnu-gfortran \
-            -- python -m pip install ${{ matrix.package }} \
+            -- python -m pip wheel ${{ matrix.package }} --no-deps --wheel-dir "$PWD/wheels" \
             --no-cache-dir --no-binary ${{ matrix.package }} -Cbuild-dir="$PWD/builddir" -v
 
       - name: Generate report
         env:
           REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/ninja-buildalyzer/${{ matrix.package }}/
-        run: pixi run report "$PWD/builddir" --resources "$PWD/resource-records" -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report" --site-url "$REPORT_SITE_URL"
+        run: pixi run report "$PWD/builddir" --resources "$PWD/resource-records" --wheel "$PWD"/wheels/*.whl -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report" --site-url "$REPORT_SITE_URL"
 
       - name: Upload resource measurements
         if: always()

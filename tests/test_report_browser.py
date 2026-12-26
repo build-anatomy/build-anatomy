@@ -249,13 +249,18 @@ def test_summary_cards_and_light_palette(browser, report_site, width):
     try:
         page.goto((report_site / "index.html").as_uri())
         cards = page.locator(".report-card")
-        expect(cards).to_have_count(4)
+        expect(cards).to_have_count(8)
+        if width == 1440:
+            tops = cards.evaluate_all("cards => cards.map(c => c.getBoundingClientRect().top)")
+            assert len(set(tops[:4])) == 1
+            assert len(set(tops[4:])) == 1
+            assert tops[4] > tops[0]
         expect(page.locator("body")).to_have_attribute(
             "data-md-color-scheme", "default"
         )
         expect(page.locator(".report-card--memory")).to_contain_text("100.0 MiB")
         expect(page.locator(".report-card--memory")).to_contain_text(
-            "3 / 4 targets measured"
+            "Largest measured process peak"
         )
         assert cards.evaluate_all(
             "cards => cards.every(card => { const r = card.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })"
