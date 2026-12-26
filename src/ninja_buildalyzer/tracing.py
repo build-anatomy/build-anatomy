@@ -26,7 +26,7 @@ def generate_trace_json(
         Path to the generated trace.json file
     """
     # Import vendored ninjatracing
-    from vendor.ninjatracing import log_to_dicts
+    from ._vendor.ninjatracing import log_to_dicts
 
     options: dict[str, Any] = {
         "showall": showall,

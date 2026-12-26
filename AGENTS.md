@@ -34,7 +34,7 @@ src/ninja_buildalyzer/
 ├── timeline.py         # Static PNG timeline visualization (matplotlib)
 └── tracing.py          # Chrome trace format (trace.json) generation
 
-src/vendor/ninjatracing/  # Vendored ninjatracing library for log conversion
+src/ninja_buildalyzer/_vendor/ninjatracing/  # Vendored log converter
 ```
 
 ## Key Conventions

@@ -48,6 +48,8 @@ pixi run report /path/to/builddir
 
 - Python >= 3.11
 - A Meson/Ninja build directory containing `.ninja_log` and `build.ninja`
+- The Graphviz `dot` executable for rendering dependency graphs (included in
+  the Pixi environment; install Graphviz separately when using pip)
 
 ## Development
 
@@ -61,5 +63,5 @@ pixi run format    # Format code with ruff
 
 MIT — see [LICENSE](LICENSE).
 
-The vendored [ninjatracing](src/vendor/ninjatracing/) library is licensed under
+The vendored [ninjatracing](src/ninja_buildalyzer/_vendor/ninjatracing/) library is licensed under
 Apache 2.0.
