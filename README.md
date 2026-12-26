@@ -63,7 +63,25 @@ pixi run report /path/to/builddir
 pixi run test      # Run test suite
 pixi run lint      # Run ruff linter
 pixi run format    # Format code with ruff
+pixi run -e workflow-lint lint-workflows  # Check workflow syntax and security locally
 ```
+
+Generate `.github/workflows/actions.lock` to lock GitHub Actions dependencies,
+including transitive action dependencies. After changing a workflow's `uses:`
+references, regenerate and verify it with the official GitHub CLI extension
+(requires a GitHub login):
+
+```bash
+gh extension install github/gh-actions-lock  # Once
+gh actions-lock
+gh actions-lock --verify
+```
+
+Commit the generated lockfile together with the workflow changes; do not edit it
+by hand. Generate it before pushing: CI requires the lockfile to be present and
+current. CI also runs zizmor with PR annotations, following
+[NumPy's configuration](https://github.com/numpy/numpy/blob/main/.github/workflows/zizmor.yml).
+The local workflow task runs zizmor offline; CI also runs its online audits.
 
 ## License
 

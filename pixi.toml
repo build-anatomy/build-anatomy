@@ -46,3 +46,14 @@ llvm-openmp = "*"
 
 [environments]
 build-deps = { features = ["build-deps"], no-default-feature = true }
+workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
+
+[feature.workflow-lint.dependencies]
+zizmor = ">=1.32"
+actionlint = ">=1.7"
+shellcheck = ">=0.10"
+
+[feature.workflow-lint.tasks]
+lint-workflows = { depends-on = ["audit-workflows", "check-workflows"] }
+audit-workflows = "zizmor --offline .github/"
+check-workflows = "actionlint"
