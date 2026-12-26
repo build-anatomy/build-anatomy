@@ -270,3 +270,36 @@ def test_summary_cards_and_light_palette(browser, report_site, width):
         expect(page).to_have_url(re.compile(r"/timing.html$"))
     finally:
         page.close()
+
+
+@pytest.fixture(scope="module")
+def long_path_site(tmp_path_factory: pytest.TempPathFactory):
+    # The common suffix used to obscure the only difference between these
+    # targets. Include HTML/Markdown metacharacters to exercise real rendering.
+    suffix = "/module.cpython-315-aarch64-linux-gnu.so.p/" + "nested/" * 12 + 'source<&|"`>_*star*[link](url).cc.o'
+    names = ["zeta" + suffix, "alpha" + suffix]
+    report = BuildReport(
+        total_targets=2,
+        slowest_targets=[{"name": name, "duration": 2 - i} for i, name in enumerate(names)],
+    )
+    return generate_site(report, tmp_path_factory.mktemp("long-path-report")), names
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
+def test_full_target_paths_wrap_and_sort(browser, long_path_site, width):
+    site, names = long_path_site
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    try:
+        page.goto((site / "timing.html").as_uri())
+        table = page.locator("article table").first
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        assert row_names(table) == names
+        labels = table.locator(".report-target")
+        expect(labels.first).to_have_attribute("title", names[0])
+        assert table.locator("tbody tr").first.locator("td").count() == 4
+        assert labels.first.evaluate("node => node.scrollWidth <= node.clientWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        table.get_by_role("columnheader", name="Target", exact=True).click()
+        assert row_names(table) == sorted(names)
+    finally:
+        page.close()

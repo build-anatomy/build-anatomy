@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import quote
 
 
 class ReportSection(Protocol):
@@ -197,6 +198,22 @@ def get_registered_sections() -> list[type[ReportSection]]:
     return list(_section_registry)
 
 
+def target_label(name: str, *, full_path: str | None = None) -> str:
+    """Keep target identity intact in tables, with wrapping supplied by CSS.
+
+    Do not truncate before rendering: prefixes identify the owning module, and
+    the full text must remain searchable, sortable and copyable. Escape pipes
+    and newlines as well as HTML because these labels live in Markdown tables.
+    """
+    def table_escape(text: str) -> str:
+        # Markdown's inline parser also sees text inside inline HTML tags.
+        entities = {ord(char): f"&#{ord(char)};" for char in "|`*_[]!\\\n\r"}
+        return escape(text).translate(entities)
+
+    title = table_escape(full_path if full_path is not None else name)
+    return f'<code class="report-target" title="{title}">{table_escape(name)}</code>'
+
+
 @register_section
 class SummarySection:
     """Summary/index section with key metrics."""
@@ -253,7 +270,7 @@ class SummarySection:
             ("size", "Extension modules", f"{len(report.extension_modules):,}",
              "Time and binary size", "extension_modules.html"),
             ("size", "Wheel size", wheel_text,
-             "Compressed wheel · MB = 1,000,000 bytes" if report.wheel_size_bytes is not None
+             "Compressed wheel" if report.wheel_size_bytes is not None
              else "Supply --wheel to measure", "#build-information"),
             ("time", "Slowest target", f"{max(durations):.2f}s" if durations else "—",
              "Longest command elapsed time", "timing.html"),
@@ -294,11 +311,11 @@ class SummarySection:
         if report.meson_buildtype:
             info_rows.append(f"| Build type | {report.meson_buildtype} |")
         if report.build_dir:
-            info_rows.append(f"| Build directory | `{report.build_dir}` |")
+            info_rows.append(f"| Build directory | {target_label(str(report.build_dir))} |")
         if report.wheel_path is not None:
-            info_rows.append(f"| Wheel | `{report.wheel_path.name}` |")
+            info_rows.append(f"| Wheel | {target_label(report.wheel_path.name)} |")
         if report.largest_output is not None:
-            info_rows.append(f"| Largest build output | `{report.largest_output['name']}` |")
+            info_rows.append(f"| Largest build output | {target_label(report.largest_output['name'])} |")
         info_rows.append(f"| Build rules | {report.total_build_rules} |")
 
         if info_rows:
@@ -328,8 +345,8 @@ class SummarySection:
                 ]
             )
             for target in report.slowest_targets[:15]:
-                name = target["name"].replace("|", "\\|").replace("`", "&#96;")
-                lines.append(f"| `{name}` | {target['duration']:.2f}s |")
+                name = target_label(target["name"])
+                lines.append(f"| {name} | {target['duration']:.2f}s |")
             lines.append("")
 
         lines.extend(
@@ -501,15 +518,12 @@ class TimingSection:
 
     @staticmethod
     def _target_row(target: dict[str, Any]) -> str:
-        name = target["name"]
-        if len(name) > 60:
-            name = "..." + name[-57:]
-        name = name.replace("|", "\\|").replace("`", "&#96;")
+        name = target_label(target["name"])
         peak = target.get("peak_process_rss_bytes")
         memory = "—" if peak is None else f"{peak / 2**20:.1f}"
         cpu = target.get("cpu_s")
         cpu_text = "—" if cpu is None else f"{cpu:.2f}s"
-        return f"| `{name}` | {target['duration']:.2f}s | {cpu_text} | {memory} |"
+        return f"| {name} | {target['duration']:.2f}s | {cpu_text} | {memory} |"
 
     def _generate_distribution(self, report: BuildReport) -> list[str]:
         """Generate timing distribution summary."""
@@ -611,10 +625,7 @@ class DependencySection:
             )
 
             for target, count in dep_counts[:20]:
-                name = target
-                if len(name) > 50:
-                    name = "..." + name[-47:]
-                lines.append(f"| `{name}` | {count} |")
+                lines.append(f"| {target_label(target)} | {count} |")
 
             lines.append("")
 
@@ -697,14 +708,11 @@ class ExtensionModulesSection:
 
         for ext in report.extension_modules:
             name = ext["name"]
-            display_name = name
-            # Truncate long names from the left
-            if len(display_name) > 50:
-                display_name = "..." + display_name[-47:]
             cumulative_time = ext["cumulative_time"]
             # Link to individual extension module page
             safe_name = sanitize_filename(name)
-            link = f"[`{display_name}`](extensions/{safe_name}.html)"
+            label = target_label(name, full_path=ext["path"])
+            link = f'<a href="extensions/{quote(safe_name, safe="")}.html">{label}</a>'
             size = ext.get("file_size_mb")  # The analyzer divides bytes by 1024**2.
             size_text = "—" if size is None else f"{size:.2f}"
             lines.append(f"| {link} | {cumulative_time:.2f}s | {size_text} |")
@@ -756,7 +764,7 @@ def generate_extension_module_page(
         "",
         "| Property | Value |",
         "|----------|-------|",
-        f"| Filename | `{path}` |",
+        f"| Filename | {target_label(path)} |",
         f"| Build time | {cumulative_time:.2f}s |",
     ]
 

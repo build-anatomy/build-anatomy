@@ -43,7 +43,8 @@ def generate_dot(
     for node in nodes:
         label = _get_node_label(node, build_times)
         attrs = _get_node_attrs(node, build_times)
-        dot.node(node, label=label, **attrs)
+        # Keep diagrams compact, but expose the complete path in standalone SVGs.
+        dot.node(node, label=label, tooltip=graphviz.escape(node), **attrs)
 
     # Add edges
     for source, dest in edges:

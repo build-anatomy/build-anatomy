@@ -1,6 +1,7 @@
 """Tests for the report module."""
 
 from pathlib import Path
+from html import unescape
 
 import pytest
 
@@ -150,7 +151,7 @@ class TestSummarySection:
         assert "45.50s" in markdown
         assert "100" in markdown
         assert "Top 15 Slowest Targets" in markdown
-        assert "slow_target.o" in markdown
+        assert "slow_target.o" in unescape(markdown)
 
     def test_generate_markdown_with_build_dir(self) -> None:
         """Test markdown includes build dir when set."""
@@ -250,7 +251,7 @@ class TestSummarySection:
         assert "| Version | 2.5.0 |" in markdown
         assert "| Build machine | linux (x86_64) |" in markdown
         assert "| Build type | debugoptimized |" in markdown
-        assert "| Build directory | `/path/to/build` |" in markdown
+        assert 'title="/path/to/build">/path/to/build</code>' in markdown
 
     def test_build_information_table_partial_data(self) -> None:
         """Test Build Information table with only some fields set."""
@@ -311,7 +312,7 @@ class TestTimingSection:
         assert "# Timing Analysis" in markdown
         assert "45.50s" in markdown
         assert "## Targets" in markdown
-        assert "slow_target.o" in markdown
+        assert "slow_target.o" in unescape(markdown)
         assert "Timing Distribution" in markdown
 
     def test_timing_distribution_buckets(self) -> None:
@@ -333,17 +334,15 @@ class TestTimingSection:
         assert "1-5s" in markdown
         assert "< 1s" in markdown
 
-    def test_long_target_names_truncated(self) -> None:
-        """Test that long target names are truncated."""
+    def test_long_target_names_preserved(self) -> None:
+        """Full names remain available for display, copying and hover."""
         long_name = "a" * 100
         report = BuildReport(slowest_targets=[{"name": long_name, "duration": 1.0}])
         section = TimingSection()
 
         markdown = section.generate_markdown(report)
 
-        # Should be truncated with ellipsis
-        assert "..." in markdown
-        assert long_name not in markdown
+        assert f'title="{long_name}">{long_name}</code>' in markdown
 
     def test_sortable_table_includes_targets_outside_slowest_fifty(self) -> None:
         report = BuildReport(slowest_targets=[
@@ -352,7 +351,7 @@ class TestTimingSection:
               "peak_process_rss_bytes": 3 * 2**30, "cpu_s": 0.05}])
         markdown = TimingSection().generate_markdown(report)
         assert markdown.count("| Target | Duration |") == 1
-        assert "| `large.o` | 0.10s | 0.05s | 3072.0 |" in markdown
+        assert 'large.o</code> | 0.10s | 0.05s | 3072.0 |' in markdown
 
 
 class TestDependencySection:
@@ -440,9 +439,9 @@ class TestExtensionModulesSection:
 
         assert "# Extension Modules" in markdown
         assert "Total extension modules: **2**" in markdown
-        assert "scipy.special.cython_special" in markdown
+        assert "scipy.special.cython_special" in unescape(markdown)
         assert "45.50s" in markdown
-        assert "scipy.linalg._fblas" in markdown
+        assert "scipy.linalg._fblas" in unescape(markdown)
         assert "30.00s" in markdown
 
     def test_generate_markdown_with_file_sizes(self) -> None:
@@ -474,8 +473,8 @@ class TestExtensionModulesSection:
         assert "| 45.50s | 2.50 |" in markdown
         assert markdown.count("extensions/scipy_special_cython_special.html") == 1
 
-    def test_long_module_names_truncated(self) -> None:
-        """Test that long module names are truncated in display text."""
+    def test_long_module_names_preserved(self) -> None:
+        """Keep the complete module name and expose the file path on hover."""
         long_name = "a." * 30 + "module"
         report = BuildReport(
             extension_modules=[
@@ -491,12 +490,8 @@ class TestExtensionModulesSection:
 
         markdown = section.generate_markdown(report)
 
-        # Display text should be truncated with ellipsis
-        assert "..." in markdown
-        # The full name appears in the link URL (extensions/<name>.html) but
-        # the display text (inside backticks) should be truncated
-        # Check that the truncated display pattern appears
-        assert f"[`...{long_name[-47:]}`]" in markdown
+        assert f'title="path.so">{long_name}</code>' in markdown
+
 
 
 class TestSectionRegistry:

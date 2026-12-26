@@ -14,6 +14,9 @@
   border-bottom: 1px solid var(--report-border);
 }
 
+/* Build paths benefit from more horizontal space than prose documentation. */
+.md-grid { max-width: 90rem; }
+
 .md-main {
   background: linear-gradient(#f8faff, #fff 30rem);
 }
@@ -68,6 +71,17 @@
   overflow-wrap: anywhere;
 }
 .report-card-context { font-size: .6rem; color: #526179; }
+
+/* Keep both the module prefix and source filename visible. Unlike character
+   truncation, wrapping preserves full paths for finding, copying and sorting.
+   Cap the preferred width on wide tables; shrink naturally on smaller screens. */
+.md-typeset table .report-target {
+  display: inline-block;
+  max-width: 90ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
 
 /* Preserve the theme's horizontal scrolling on narrow displays. Apply row
    shading to cells so it also works with the per-cell bar overlay below. */
