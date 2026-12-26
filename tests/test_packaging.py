@@ -19,6 +19,11 @@ def test_wheel_trace_and_license(tmp_path: Path, monkeypatch) -> None:
             "ninja_buildalyzer/_vendor/ninjatracing/LICENSE"
         ).decode()
         assert "Apache License" in license_text
+        assert "Tristen Brown" in archive.read(
+            "ninja_buildalyzer/_vendor/tablesort/LICENSE"
+        ).decode()
+        assert archive.read("ninja_buildalyzer/_vendor/tablesort/tablesort.js")
+        assert archive.read("ninja_buildalyzer/assets/report-tables.js")
 
     log = tmp_path / ".ninja_log"
     log.write_text("# ninja log v7\n0\t10\t0\toutput.o\tabc\n")

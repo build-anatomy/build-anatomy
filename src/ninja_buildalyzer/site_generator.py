@@ -1,4 +1,4 @@
-"""MkDocs site generation for build reports."""
+"""Zensical site generation for build reports."""
 
 from __future__ import annotations
 
@@ -8,83 +8,61 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import yaml
-
 if TYPE_CHECKING:
     from .ninja_parser import NinjaBuildFile
     from .report import BuildReport
 
 
-def generate_mkdocs_config(
+def generate_zensical_config(
     report: "BuildReport",
     output_dir: Path,
 ) -> Path:
-    """Generate mkdocs.yml configuration file.
+    """Generate a native zensical.toml configuration.
 
     Args:
         report: BuildReport with title and section info
-        output_dir: Directory to write mkdocs.yml
+        output_dir: Directory to write zensical.toml
 
     Returns:
-        Path to generated mkdocs.yml
+        Path to generated zensical.toml
     """
     from .report import get_registered_sections
 
-    # Build navigation from registered sections
+    # JSON's quoted strings are also TOML basic strings. Serialize each dynamic
+    # string rather than interpolating titles or section names into TOML syntax.
     nav = []
     for section_class in get_registered_sections():
         section = section_class()
-        nav.append({section.name: f"{section.filename}.md"})
-
-    config = {
-        "site_name": report.title,
-        "use_directory_urls": False,
-        "theme": {
-            "name": "material",
-            "palette": {
-                "scheme": "default",
-                "primary": "indigo",
-                "accent": "indigo",
-            },
-            "features": [
-                "navigation.instant",
-                "navigation.sections",
-            ],
-        },
-        "nav": nav,
-        "markdown_extensions": [
-            "tables",
-            "fenced_code",
-        ],
-        "extra_javascript": ["js/image-zoom.js"],
-    }
-
-    # Fall back to simpler theme if material not available
-    config_simple = {
-        "site_name": report.title,
-        "use_directory_urls": False,
-        "theme": "readthedocs",
-        "nav": nav,
-        "markdown_extensions": [
-            "tables",
-            "fenced_code",
-        ],
-        "extra_javascript": ["js/image-zoom.js"],
-    }
-
-    config_path = output_dir / "mkdocs.yml"
-
-    # Try material theme first, fall back to readthedocs
-    try:
-        import material  # noqa: F401
-
-        config_to_use = config
-    except ImportError:
-        config_to_use = config_simple
-
-    with open(config_path, "w") as f:
-        yaml.dump(config_to_use, f, default_flow_style=False, sort_keys=False)
-
+        nav.append(
+            "{"
+            + json.dumps(section.name, ensure_ascii=False)
+            + " = "
+            + json.dumps(f"{section.filename}.md", ensure_ascii=False)
+            + "}"
+        )
+    config_path = output_dir / "zensical.toml"
+    # Instant navigation needs a sitemap with absolute URLs. Local-file reports
+    # have no publication URL, so keep ordinary links working there by default.
+    features = ["navigation.sections"]
+    site_url = ""
+    if report.site_url:
+        site_url = f"site_url = {json.dumps(report.site_url, ensure_ascii=False)}\n"
+        features.append("navigation.instant")
+    config_path.write_text(
+        "[project]\n"
+        f"site_name = {json.dumps(report.title, ensure_ascii=False)}\n"
+        f"{site_url}"
+        "use_directory_urls = false\n"
+        f"nav = [{', '.join(nav)}]\n"
+        'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/image-zoom.js"]\n'
+        "\n[project.theme]\n"
+        f"features = {json.dumps(features)}\n"
+        # Use system fonts, keeping downloaded reports independent of a CDN.
+        "font = false\n"
+        "\n[project.markdown_extensions]\n"
+        "tables = {}\n"
+        "fenced_code = {}\n"
+    )
     return config_path
 
 
@@ -123,7 +101,9 @@ def generate_docs_directory(
         # A new/empty build has no events to plot, but still deserves a report.
         if json.loads(trace_path.read_text()):
             timeline_path = docs_dir / "timeline.png"
-            generate_timeline_image(trace_path, timeline_path, project_name=report.project_name)
+            generate_timeline_image(
+                trace_path, timeline_path, project_name=report.project_name
+            )
             report.timeline_png_path = timeline_path
 
     # Generate all section markdown files
@@ -135,6 +115,15 @@ def generate_docs_directory(
     # Add custom JS for double-click-to-open on images
     js_dir = docs_dir / "js"
     js_dir.mkdir(exist_ok=True)
+    package_dir = Path(__file__).parent
+    # Ship the pinned sorter and its license with each report. A CDN reference
+    # would make an otherwise self-contained CI artifact depend on the network.
+    shutil.copy(package_dir / "_vendor" / "tablesort" / "tablesort.js", js_dir)
+    shutil.copy(
+        package_dir / "_vendor" / "tablesort" / "LICENSE",
+        js_dir / "tablesort-LICENSE.txt",
+    )
+    shutil.copy(package_dir / "assets" / "report-tables.js", js_dir)
     (js_dir / "image-zoom.js").write_text(
         "document.addEventListener('dblclick', function(e) {\n"
         "  var img = e.target.closest('img');\n"
@@ -206,12 +195,12 @@ def generate_site(
     build_times: dict[str, float] | None = None,
     ninja_log_path: Path | None = None,
 ) -> Path:
-    """Generate complete MkDocs site.
+    """Generate complete Zensical site.
 
     Args:
         report: BuildReport with analysis data
         output_dir: Directory to output the site
-        build: If True, run mkdocs build to generate static site
+        build: If True, run zensical build to generate static site
         ninja_build: Parsed NinjaBuildFile for generating per-extension graphs
         build_times: Optional dict mapping target names to build times
         ninja_log_path: Path to .ninja_log for trace generation
@@ -222,8 +211,7 @@ def generate_site(
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Generate mkdocs.yml
-    generate_mkdocs_config(report, output_dir)
+    generate_zensical_config(report, output_dir)
 
     # Generate docs/
     generate_docs_directory(
@@ -231,15 +219,18 @@ def generate_site(
     )
 
     if build:
-        # Run mkdocs build
+        # Select the native config explicitly, including when regenerating a
+        # report directory that still contains an old mkdocs.yml.
         result = subprocess.run(
-            ["mkdocs", "build"],
+            ["zensical", "build", "--config-file", "zensical.toml"],
             cwd=output_dir,
             capture_output=True,
             text=True,
         )
         if result.returncode != 0:
-            raise RuntimeError(f"mkdocs build failed: {result.stderr}")
+            raise RuntimeError(
+                f"zensical build failed:\n{result.stdout}\n{result.stderr}"
+            )
 
         return output_dir / "site"
 
@@ -247,16 +238,24 @@ def generate_site(
 
 
 def serve_site(output_dir: Path, port: int = 8000) -> None:
-    """Start MkDocs development server.
+    """Start Zensical development server.
 
     Args:
-        output_dir: Directory containing mkdocs.yml
+        output_dir: Directory containing zensical.toml
         port: Port to serve on
 
     Note:
         This blocks until the server is stopped.
     """
     subprocess.run(
-        ["mkdocs", "serve", "--dev-addr", f"localhost:{port}"],
+        [
+            "zensical",
+            "serve",
+            "--config-file",
+            "zensical.toml",
+            "--dev-addr",
+            f"localhost:{port}",
+        ],
         cwd=output_dir,
+        check=True,
     )

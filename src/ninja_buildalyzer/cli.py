@@ -8,7 +8,7 @@ from rich.console import Console
 from . import __version__
 from .analyzer import analyze_build_log
 from .graph import generate_dot, get_build_times_from_log, render_graph
-from .mkdocs_generator import generate_site, serve_site
+from .site_generator import generate_site, serve_site
 from .ninja_parser import parse_ninja_file
 from .report import BuildReport
 
@@ -274,6 +274,7 @@ def graph(
     "--resources", type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Directory of compiler resource records produced by capture.",
 )
+@click.option("--site-url", help="Published report URL; enables instant navigation.")
 def report(
     build_dir: str,
     output_dir: str,
@@ -282,8 +283,9 @@ def report(
     port: int,
     include_graph: bool,
     resources: Path | None,
+    site_url: str | None,
 ) -> None:
-    """Generate an MkDocs website with build analysis.
+    """Generate a Zensical website with build analysis.
 
     BUILD_DIR is the path to the build directory containing .ninja_log
     and/or build.ninja files.
@@ -325,6 +327,7 @@ def report(
         build_dir=build_path,
         title=title,
     )
+    build_report.site_url = site_url
 
     # Get build times for graph annotations
     build_times: dict[str, float] | None = None

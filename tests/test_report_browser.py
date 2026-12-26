@@ -1,0 +1,212 @@
+"""Exercise sorting in generated HTML, not just the presence of script tags.
+
+Run with the optional browser-tests Pixi environment after installing Chromium.
+The normal Python test suite does not require a browser installation.
+"""
+
+from __future__ import annotations
+
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import os
+import re
+from threading import Thread
+
+import pytest
+
+playwright = pytest.importorskip("playwright.sync_api")
+expect = playwright.expect
+
+from ninja_buildalyzer.report import BuildReport  # noqa: E402
+from ninja_buildalyzer.site_generator import generate_site  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def report_data() -> BuildReport:
+    return BuildReport(
+        title="Sortable report test",
+        total_targets=4,
+        slowest_targets=[
+            {
+                "name": "slow.o",
+                "duration": 100,
+                "cpu_s": 0,
+                "peak_process_rss_bytes": 10 * 2**20,
+            },
+            {
+                "name": "medium.o",
+                "duration": 10,
+                "cpu_s": 100,
+                "peak_process_rss_bytes": 2 * 2**20,
+            },
+            {
+                "name": "fast.o",
+                "duration": 2,
+                "cpu_s": 10,
+                "peak_process_rss_bytes": 100 * 2**20,
+            },
+            {"name": "missing.o", "duration": 1},
+        ],
+        resource_summary={"recorded": 3, "matched": 3, "failed": 0, "unmatched": 0},
+        extension_modules=[
+            {
+                "name": "probe.slow",
+                "path": "slow.so",
+                "cumulative_time": 100,
+                "file_size_mb": 2,
+            },
+            {
+                "name": "probe.medium",
+                "path": "medium.so",
+                "cumulative_time": 10,
+                "file_size_mb": 100,
+            },
+            {
+                "name": "probe.fast",
+                "path": "fast.so",
+                "cumulative_time": 2,
+                "file_size_mb": 10,
+            },
+            {
+                "name": "probe.missing",
+                "path": "missing.so",
+                "cumulative_time": 1,
+                "file_size_mb": None,
+            },
+        ],
+    )
+
+
+@pytest.fixture(scope="module")
+def report_site(report_data, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return generate_site(report_data, tmp_path_factory.mktemp("sortable-report"))
+
+
+@pytest.fixture(scope="module")
+def report_url(report_data, tmp_path_factory: pytest.TempPathFactory):
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self, format: str, *args) -> None:
+            pass
+
+    root = tmp_path_factory.mktemp("hosted-report")
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), partial(QuietHandler, directory=root / "site")
+    )
+    report_data.site_url = f"http://127.0.0.1:{server.server_port}/"
+    generate_site(report_data, root)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with playwright.sync_playwright() as driver:
+        # Allow a preinstalled Chromium when the Playwright download host is
+        # unavailable. CI uses Playwright's matching browser by default.
+        browser = driver.chromium.launch(
+            executable_path=os.environ.get("BUILDALYZER_CHROMIUM"),
+        )
+        yield browser
+        browser.close()
+
+
+def row_names(table) -> list[str]:
+    return table.locator("tbody tr td:first-child").all_text_contents()
+
+
+@pytest.mark.parametrize("local_file", [False, True], ids=["http", "file"])
+def test_sorting_numeric_metrics_and_missing_values(
+    browser, report_site, report_url, local_file
+):
+    page = browser.new_page()
+    # Sorting must not silently depend on fetching a CDN script.
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith((report_url, "file:"))
+            else route.abort()
+        ),
+    )
+    try:
+        url = (
+            (report_site / "timing.html").as_uri()
+            if local_file
+            else report_url + "/timing.html"
+        )
+        page.goto(url)
+        table = page.locator("article table").first
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        assert row_names(table) == ["slow.o", "medium.o", "fast.o", "missing.o"]
+        duration = table.get_by_role("columnheader", name="Duration", exact=True)
+        duration.click()
+        assert row_names(table) == ["missing.o", "fast.o", "medium.o", "slow.o"]
+        duration.click()
+        assert row_names(table) == ["slow.o", "medium.o", "fast.o", "missing.o"]
+        cpu = table.get_by_role("columnheader", name="CPU Time", exact=True)
+        cpu.click()
+        assert row_names(table) == ["slow.o", "fast.o", "medium.o", "missing.o"]
+        cpu.click()
+        assert row_names(table) == ["medium.o", "fast.o", "slow.o", "missing.o"]
+        memory = table.get_by_role("columnheader", name="Peak RSS (MiB)", exact=True)
+        memory.focus()
+        memory.press("Enter")
+        assert row_names(table) == ["medium.o", "slow.o", "fast.o", "missing.o"]
+        memory.press("Space")
+        assert row_names(table) == ["fast.o", "slow.o", "medium.o", "missing.o"]
+        table.get_by_role("columnheader", name="Target", exact=True).click()
+        assert row_names(table) == ["fast.o", "medium.o", "missing.o", "slow.o"]
+    finally:
+        page.close()
+
+
+def test_extension_sorting_after_instant_navigation(browser, report_url):
+    page = browser.new_page()
+    try:
+        page.goto(report_url + "/timing.html")
+        expect(page.locator("article table").first).to_have_attribute(
+            "data-sortable-ready", "true"
+        )
+        page.evaluate("window.navigationTestToken = 123")
+        page.get_by_role("link", name="Extension modules", exact=True).first.click()
+        expect(page).to_have_url(re.compile(r"/extension_modules.html$"))
+        assert page.evaluate("window.navigationTestToken") == 123
+        table = page.locator("article table")
+        expect(table).to_have_count(1)
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        size = table.get_by_role("columnheader", name="File Size (MiB)", exact=True)
+        size.click()
+        assert row_names(table) == [
+            "probe.slow",
+            "probe.fast",
+            "probe.medium",
+            "probe.missing",
+        ]
+        size.click()
+        assert row_names(table) == [
+            "probe.medium",
+            "probe.fast",
+            "probe.slow",
+            "probe.missing",
+        ]
+        table.get_by_role("columnheader", name="Cumulative Time", exact=True).click()
+        assert row_names(table) == [
+            "probe.missing",
+            "probe.fast",
+            "probe.medium",
+            "probe.slow",
+        ]
+        table.get_by_role("link", name="probe.fast", exact=True).click()
+        expect(page).to_have_url(re.compile(r"/extensions/probe_fast.html$"))
+        expect(
+            page.get_by_role("heading", name="probe.fast", exact=True)
+        ).to_be_visible()
+    finally:
+        page.close()

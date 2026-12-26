@@ -204,7 +204,7 @@ def test_capture_to_report_and_multioutput(captured_build: tuple[Path, Path]) ->
     assert "| Target | Duration | CPU Time | Peak RSS (MiB) |" in markdown
     assert "| `unmeasured.o` | 0.03s | — | — |" in markdown
     assert "**1 / 2** targets" in markdown
-    assert "Highest Memory Targets" in markdown
+    assert markdown.count("| Target | Duration | CPU Time | Peak RSS (MiB) |") == 1
 
 
 def test_rebuilt_outputs_do_not_get_stale_metrics(

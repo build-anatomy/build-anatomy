@@ -1,14 +1,14 @@
-"""Tests for the MkDocs generator module."""
+"""Tests for the Zensical generator module."""
 
 from pathlib import Path
 
 import pytest
-import yaml
+import tomllib
 from click.testing import CliRunner
 
 from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.mkdocs_generator import (
-    generate_mkdocs_config,
+from ninja_buildalyzer.site_generator import (
+    generate_zensical_config,
     generate_docs_directory,
     generate_site,
 )
@@ -70,26 +70,26 @@ build app: link obj/test.o
     return tmp_path
 
 
-class TestGenerateMkdocsConfig:
-    """Tests for generate_mkdocs_config function."""
+class TestGenerateZensicalConfig:
+    """Tests for generate_zensical_config function."""
 
-    def test_creates_mkdocs_yml(
+    def test_creates_zensical_toml(
         self, sample_report: BuildReport, tmp_path: Path
     ) -> None:
-        """Test that mkdocs.yml is created."""
-        config_path = generate_mkdocs_config(sample_report, tmp_path)
+        """Test that zensical.toml is created."""
+        config_path = generate_zensical_config(sample_report, tmp_path)
 
         assert config_path.exists()
-        assert config_path.name == "mkdocs.yml"
+        assert config_path.name == "zensical.toml"
 
     def test_config_has_site_name(
         self, sample_report: BuildReport, tmp_path: Path
     ) -> None:
         """Test that config includes site name from report title."""
-        config_path = generate_mkdocs_config(sample_report, tmp_path)
+        config_path = generate_zensical_config(sample_report, tmp_path)
 
-        with open(config_path) as f:
-            config = yaml.safe_load(f)
+        with open(config_path, "rb") as f:
+            config = tomllib.load(f)["project"]
 
         assert config["site_name"] == "Test Build Report"
 
@@ -97,22 +97,45 @@ class TestGenerateMkdocsConfig:
         self, sample_report: BuildReport, tmp_path: Path
     ) -> None:
         """Test that config includes navigation."""
-        config_path = generate_mkdocs_config(sample_report, tmp_path)
+        config_path = generate_zensical_config(sample_report, tmp_path)
 
-        with open(config_path) as f:
-            config = yaml.safe_load(f)
+        with open(config_path, "rb") as f:
+            config = tomllib.load(f)["project"]
 
         assert "nav" in config
         assert len(config["nav"]) >= 3  # At least 3 default sections
 
     def test_config_has_theme(self, sample_report: BuildReport, tmp_path: Path) -> None:
         """Test that config includes a theme."""
-        config_path = generate_mkdocs_config(sample_report, tmp_path)
+        config_path = generate_zensical_config(sample_report, tmp_path)
 
-        with open(config_path) as f:
-            config = yaml.safe_load(f)
+        with open(config_path, "rb") as f:
+            config = tomllib.load(f)["project"]
 
         assert "theme" in config
+
+    def test_title_is_escaped_as_toml(self, tmp_path: Path) -> None:
+        title = 'Build "report" \\ test\nUnicode: 🛠'
+        path = generate_zensical_config(BuildReport(title=title), tmp_path)
+        assert tomllib.loads(path.read_text())["project"]["site_name"] == title
+
+    def test_sorting_assets_are_local_and_ordered(self, tmp_path: Path) -> None:
+        path = generate_zensical_config(BuildReport(), tmp_path)
+        config = tomllib.loads(path.read_text())["project"]
+        scripts = config["extra_javascript"]
+        assert scripts.index("js/tablesort.js") < scripts.index("js/report-tables.js")
+        assert all(not script.startswith("https:") for script in scripts)
+
+    def test_instant_navigation_needs_publication_url(self, tmp_path: Path) -> None:
+        report = BuildReport()
+        path = generate_zensical_config(report, tmp_path)
+        config = tomllib.loads(path.read_text())["project"]
+        assert "navigation.instant" not in config["theme"]["features"]
+        report.site_url = "https://example.org/reports/scipy/"
+        path = generate_zensical_config(report, tmp_path)
+        config = tomllib.loads(path.read_text())["project"]
+        assert "navigation.instant" in config["theme"]["features"]
+        assert config["site_url"] == report.site_url
 
 
 class TestGenerateDocsDirectory:
@@ -194,15 +217,15 @@ class TestGenerateSite:
 
         assert output_dir.exists()
 
-    def test_generates_mkdocs_yml(
+    def test_generates_zensical_toml(
         self, sample_report: BuildReport, tmp_path: Path
     ) -> None:
-        """Test that mkdocs.yml is generated."""
+        """Test that zensical.toml is generated."""
         output_dir = tmp_path / "report"
 
         generate_site(sample_report, output_dir, build=False)
 
-        assert (output_dir / "mkdocs.yml").exists()
+        assert (output_dir / "zensical.toml").exists()
 
     def test_generates_docs_directory(
         self, sample_report: BuildReport, tmp_path: Path
@@ -218,13 +241,17 @@ class TestGenerateSite:
     def test_build_creates_site_directory(
         self, sample_report: BuildReport, tmp_path: Path
     ) -> None:
-        """Test that mkdocs build creates site/."""
+        """Test that zensical build creates site/."""
         output_dir = tmp_path / "report"
 
         site_path = generate_site(sample_report, output_dir, build=True)
 
         assert site_path.exists()
         assert (site_path / "index.html").exists()
+        assert (site_path / "js/tablesort.js").exists()
+        assert (site_path / "js/report-tables.js").exists()
+        assert "Tristen Brown" in (site_path / "js/tablesort-LICENSE.txt").read_text()
+        assert "js/report-tables.js" in (site_path / "timing.html").read_text()
 
 
 class TestReportCommand:
@@ -319,7 +346,7 @@ class TestReportCommand:
         result = runner.invoke(main, ["report", "--help"])
 
         assert result.exit_code == 0
-        assert "Generate an MkDocs website" in result.output
+        assert "Generate a Zensical website" in result.output
         assert "--output-dir" in result.output
         assert "--title" in result.output
         assert "--serve" in result.output

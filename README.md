@@ -15,7 +15,7 @@ Meson/meson-python build directory to provide:
 - **Compiler resource capture** — opt-in per-target peak RSS and CPU time on Linux
 - **Dependency graphs** — visualize build target dependencies (SVG/PNG)
 - **Build timeline** — see parallel build execution over time
-- **MkDocs reports** — generate a static website with all analysis results
+- **Zensical reports** — generate a static website with sortable analysis tables
 - **Chrome trace export** — open build timelines in [Perfetto](https://ui.perfetto.dev/)
 
 Timing summaries and traces select the latest build inferred from decreasing
@@ -47,7 +47,7 @@ pixi run analyze --build-dir /path/to/builddir
 # Generate dependency graphs
 pixi run graph --build-dir /path/to/builddir
 
-# Generate a full MkDocs report site
+# Generate a full Zensical report site
 pixi run report /path/to/builddir
 ```
 
@@ -64,7 +64,7 @@ ninja-buildalyzer report builddir --resources resources
 ```
 
 The **Timing Analysis** tables show duration, CPU time, then peak RSS.
-A separate table orders targets by memory use. Missing
+Click a column heading to sort all targets by that metric. Missing
 measurements show as `—`, with coverage reported explicitly.
 
 Compiler options accept command strings, including arguments and existing
@@ -120,6 +120,23 @@ Python launcher's own CPU time and memory. Multi-output commands are counted onc
 Capture currently supports Linux; timing-only analysis and reading captured
 reports remain available on other platforms.
 
+## Report site
+
+Reports use [Zensical](https://zensical.org/) and generate a native
+`zensical.toml` alongside their Markdown sources. The report command still writes
+the finished site to `OUTPUT_DIR/site/`; `--serve` starts Zensical's preview server.
+For published reports, pass `--site-url https://example.org/report/` to generate
+the sitemap needed for instant navigation. Local reports use ordinary links.
+Both local files and hosted reports support sorting by clicking a table heading
+(or pressing Enter/Space on a focused heading). Numeric columns sort by value,
+and missing measurements stay last in either direction.
+
+Timing Analysis contains all targets in one table. Extension modules similarly
+combine cumulative build time and binary size in one sortable table, with links
+to module details. Tablesort is bundled locally following
+[Zensical's integration](https://zensical.org/docs/authoring/data-tables/#sortable-tables),
+so table sorting does not need a CDN connection and works after instant navigation.
+
 ## Requirements
 
 - Python >= 3.11
@@ -134,7 +151,12 @@ pixi run test      # Run test suite
 pixi run lint      # Run ruff linter
 pixi run format    # Format code with ruff
 pixi run -e workflow-lint lint-workflows  # Check workflow syntax and security locally
+pixi run -e browser-tests install-browser  # Download Chromium once
+pixi run -e browser-tests test-browser     # Test sorting and instant navigation
 ```
+
+Browser tests can use an existing Chromium installation by setting
+`BUILDALYZER_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
 
 Generate `.github/workflows/actions.lock` to lock GitHub Actions dependencies,
 including transitive action dependencies. After changing a workflow's `uses:`
@@ -159,3 +181,4 @@ MIT — see [LICENSE](LICENSE).
 
 The vendored [ninjatracing](src/ninja_buildalyzer/_vendor/ninjatracing/) library is licensed under
 Apache 2.0.
+The vendored [Tablesort](src/ninja_buildalyzer/_vendor/tablesort/) library is licensed under MIT.

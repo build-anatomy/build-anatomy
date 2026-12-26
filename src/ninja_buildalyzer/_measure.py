@@ -2,7 +2,7 @@
 
 Capture invokes this file by absolute path with ``python -I -S``. It must also
 work inside a PEP 517 build environment that cannot import ninja_buildalyzer,
-and must not pay the pandas/MkDocs import cost for every compiler invocation.
+and must not pay the report stack's import cost for every compiler invocation.
 """
 
 from __future__ import annotations

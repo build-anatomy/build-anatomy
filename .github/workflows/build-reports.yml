@@ -62,7 +62,9 @@ jobs:
             --no-cache-dir --no-binary ${{ matrix.package }} -Cbuild-dir="$PWD/builddir" -v
 
       - name: Generate report
-        run: pixi run report "$PWD/builddir" --resources "$PWD/resource-records" -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report"
+        env:
+          REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/ninja-buildalyzer/${{ matrix.package }}/
+        run: pixi run report "$PWD/builddir" --resources "$PWD/resource-records" -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report" --site-url "$REPORT_SITE_URL"
 
       - name: Upload resource measurements
         if: always()

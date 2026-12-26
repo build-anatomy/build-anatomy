@@ -33,6 +33,7 @@ class BuildReport:
 
     # Metadata
     title: str = "Build Report"
+    site_url: str | None = None
     build_dir: Path | None = None
     generated_at: datetime = field(default_factory=datetime.now)
 
@@ -404,32 +405,20 @@ class TimingSection:
         if report.slowest_targets:
             lines.extend(
                 [
-                    "## Slowest Targets",
+                    "## Targets",
+                    "",
+                    "Click a column heading to sort. Initially ordered by duration.",
                     "",
                     "| Target | Duration | CPU Time | Peak RSS (MiB) |",
                     "|--------|---------:|---------:|---------------:|",
                 ]
             )
 
-            for target in report.slowest_targets[:50]:
+            # Include every target: sorting a truncated slowest-target list
+            # would hide short compilations with high memory use.
+            for target in report.slowest_targets:
                 lines.append(self._target_row(target))
 
-            lines.append("")
-
-        measured = [t for t in report.slowest_targets
-                    if t.get("peak_process_rss_bytes") is not None]
-        if measured:
-            # A memory-heavy target need not be among the 50 slowest commands.
-            # Keep a separate ordering so the primary resource risk is visible.
-            lines.extend([
-                "## Highest Memory Targets",
-                "",
-                "| Target | Duration | CPU Time | Peak RSS (MiB) |",
-                "|--------|---------:|---------:|---------------:|",
-            ])
-            for target in sorted(measured, key=lambda t: t["peak_process_rss_bytes"],
-                                 reverse=True)[:50]:
-                lines.append(self._target_row(target))
             lines.append("")
 
         # Add timing distribution summary
@@ -610,14 +599,22 @@ class ExtensionModulesSection:
             [
                 f"Total extension modules: **{len(report.extension_modules)}**",
                 "",
-                "## Extension Modules by Cumulative Build Time",
+                "Click a column heading to sort. Initially ordered by cumulative time.",
                 "",
-                "| Rank | Module | Cumulative Time |",
-                "|------|--------|----------------|",
             ]
         )
 
-        for i, ext in enumerate(report.extension_modules, 1):
+        if report.meson_buildtype:
+            lines.extend([f"Meson buildtype: **{report.meson_buildtype}**", ""])
+
+        # A single sortable table preserves the association between build cost
+        # and binary size. A fixed rank column would become stale after sorting.
+        lines.extend([
+            "| Module | Cumulative Time | File Size (MiB) |",
+            "|--------|----------------:|----------------:|",
+        ])
+
+        for ext in report.extension_modules:
             name = ext["name"]
             display_name = name
             # Truncate long names from the left
@@ -627,58 +624,11 @@ class ExtensionModulesSection:
             # Link to individual extension module page
             safe_name = sanitize_filename(name)
             link = f"[`{display_name}`](extensions/{safe_name}.html)"
-            lines.append(f"| {i} | {link} | {cumulative_time:.2f}s |")
+            size = ext.get("file_size_mb")  # The analyzer divides bytes by 1024**2.
+            size_text = "—" if size is None else f"{size:.2f}"
+            lines.append(f"| {link} | {cumulative_time:.2f}s | {size_text} |")
 
         lines.append("")
-
-        # Add file size table if file sizes are available
-        modules_with_size = [
-            ext
-            for ext in report.extension_modules
-            if ext.get("file_size_mb") is not None
-        ]
-        if modules_with_size:
-            lines.extend(
-                [
-                    "## Extension Modules by File Size",
-                    "",
-                ]
-            )
-
-            if report.meson_buildtype:
-                lines.extend(
-                    [
-                        f"Meson buildtype: **{report.meson_buildtype}**",
-                        "",
-                    ]
-                )
-
-            lines.extend(
-                [
-                    "| Rank | Module | File Size |",
-                    "|------|--------|----------|",
-                ]
-            )
-
-            # Sort by file size descending
-            sorted_by_size = sorted(
-                modules_with_size,
-                key=lambda x: x["file_size_mb"],
-                reverse=True,
-            )
-
-            for i, ext in enumerate(sorted_by_size, 1):
-                name = ext["name"]
-                display_name = name
-                if len(display_name) > 50:
-                    display_name = "..." + display_name[-47:]
-                file_size_mb = ext["file_size_mb"]
-                # Link to individual extension module page
-                safe_name = sanitize_filename(name)
-                link = f"[`{display_name}`](extensions/{safe_name}.html)"
-                lines.append(f"| {i} | {link} | {file_size_mb:.2f} MB |")
-
-            lines.append("")
 
         return "\n".join(lines)
 
@@ -730,7 +680,7 @@ def generate_extension_module_page(
     ]
 
     if file_size_mb is not None:
-        lines.append(f"| File size | {file_size_mb:.2f} MB |")
+        lines.append(f"| File size | {file_size_mb:.2f} MiB |")
 
     lines.append("")
 

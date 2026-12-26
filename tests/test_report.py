@@ -267,7 +267,7 @@ class TestTimingSection:
 
         assert "# Timing Analysis" in markdown
         assert "45.50s" in markdown
-        assert "Slowest Targets" in markdown
+        assert "## Targets" in markdown
         assert "slow_target.o" in markdown
         assert "Timing Distribution" in markdown
 
@@ -302,15 +302,14 @@ class TestTimingSection:
         assert "..." in markdown
         assert long_name not in markdown
 
-    def test_memory_ranking_includes_targets_outside_slowest_fifty(self) -> None:
+    def test_sortable_table_includes_targets_outside_slowest_fifty(self) -> None:
         report = BuildReport(slowest_targets=[
             {"name": f"slow_{i}.o", "duration": 10.0} for i in range(50)
         ] + [{"name": "large.o", "duration": 0.1,
               "peak_process_rss_bytes": 3 * 2**30, "cpu_s": 0.05}])
         markdown = TimingSection().generate_markdown(report)
-        timing, memory = markdown.split("## Highest Memory Targets")
-        assert "large.o" not in timing
-        assert "| `large.o` | 0.10s | 0.05s | 3072.0 |" in memory
+        assert markdown.count("| Target | Duration |") == 1
+        assert "| `large.o` | 0.10s | 0.05s | 3072.0 |" in markdown
 
 
 class TestDependencySection:
@@ -404,7 +403,7 @@ class TestExtensionModulesSection:
         assert "30.00s" in markdown
 
     def test_generate_markdown_with_file_sizes(self) -> None:
-        """Test markdown includes file size table when sizes available."""
+        """Time and size stay in one row, with module-page links preserved."""
         report = BuildReport(
             extension_modules=[
                 {
@@ -426,10 +425,11 @@ class TestExtensionModulesSection:
 
         markdown = section.generate_markdown(report)
 
-        assert "## Extension Modules by File Size" in markdown
+        assert markdown.count("| Module | Cumulative Time | File Size (MiB) |") == 1
         assert "Meson buildtype: **debugoptimized**" in markdown
-        assert "5.00 MB" in markdown
-        assert "2.50 MB" in markdown
+        assert "| 30.00s | 5.00 |" in markdown
+        assert "| 45.50s | 2.50 |" in markdown
+        assert markdown.count("extensions/scipy_special_cython_special.html") == 1
 
     def test_long_module_names_truncated(self) -> None:
         """Test that long module names are truncated in display text."""

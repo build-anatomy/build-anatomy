@@ -30,9 +30,7 @@ pip = ">=24.0"
 flit-core = ">=3.4"
 graphviz = ">=12.0"
 python-graphviz = ">=0.20"
-mkdocs = ">=1.6"
-mkdocs-material = ">=9.0"
-pyyaml = ">=6.0"
+zensical = ">=0.1.7"
 matplotlib = ">=3.7"
 
 [feature.build-deps.dependencies]
@@ -47,6 +45,14 @@ llvm-openmp = "*"
 [environments]
 build-deps = { features = ["build-deps"], no-default-feature = true }
 workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
+browser-tests = { features = ["browser-tests"] }
+
+[feature.browser-tests.dependencies]
+playwright-python = ">=1.56"
+
+[feature.browser-tests.tasks]
+install-browser = "python -m playwright install chromium"
+test-browser = { cmd = "pytest tests/test_report_browser.py", depends-on = ["build"] }
 
 [feature.workflow-lint.dependencies]
 zizmor = ">=1.32"

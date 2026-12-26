@@ -12,6 +12,8 @@ Use `pixi run` for all development tasks:
 - `pixi run test` - Run pytest test suite
 - `pixi run lint` - Run ruff linter
 - `pixi run format` - Format code with ruff
+- `pixi run -e browser-tests install-browser` - Install Chromium for UI tests
+- `pixi run -e browser-tests test-browser` - Test report sorting and navigation
 
 ## CLI Commands
 
@@ -19,7 +21,7 @@ After building, the CLI is available as `ninja-buildalyzer`:
 
 - `pixi run analyze --build-dir <build_dir>` - Analyze build timing from .ninja_log
 - `pixi run graph --build-dir <build_dir>` - Generate dependency graph
-- `pixi run report <build_dir>` - Generate MkDocs website report
+- `pixi run report <build_dir>` - Generate Zensical website report
 
 ## Project Structure
 
@@ -30,7 +32,7 @@ src/ninja_buildalyzer/
 ├── ninja_parser.py     # build.ninja file parser
 ├── graph.py            # Graphviz dependency visualization
 ├── report.py           # Report data model and markdown sections
-├── mkdocs_generator.py # MkDocs site generation
+├── site_generator.py   # Zensical site generation
 ├── timeline.py         # Static PNG timeline visualization (matplotlib)
 └── tracing.py          # Chrome trace format (trace.json) generation
 
@@ -57,4 +59,4 @@ Managed via pixi.toml. Key dependencies:
 - click (CLI)
 - pandas (data analysis)
 - graphviz (visualization)
-- mkdocs + mkdocs-material (report generation)
+- zensical (report generation)
