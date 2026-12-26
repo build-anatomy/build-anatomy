@@ -17,6 +17,11 @@ Meson/meson-python build directory to provide:
 - **MkDocs reports** — generate a static website with all analysis results
 - **Chrome trace export** — open build timelines in [Perfetto](https://ui.perfetto.dev/)
 
+Timing summaries and traces select the latest build inferred from decreasing
+completion timestamps in the log. Ninja does not record explicit build boundaries,
+and log compaction can erase their ordering. For reliable full-build measurements,
+archive or remove the old log before starting a clean build.
+
 ## Live demo
 
 See example reports at **https://rgommers.github.io/ninja-buildalyzer/**

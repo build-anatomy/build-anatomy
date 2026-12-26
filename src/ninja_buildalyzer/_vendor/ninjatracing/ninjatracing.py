@@ -40,8 +40,11 @@ class Target:
 
 
 def read_targets(log, show_all):
-    """Reads all targets from .ninja_log file |log_file|, sorted by start
-    time"""
+    """Read command executions, sorted by decreasing end time.
+
+    Decreasing end times indicate a new invocation in an append-only log.
+    This is a heuristic: compacted logs do not preserve invocation boundaries.
+    """
     header = log.readline()
     m = re.search(r'^# ninja log v(\d+)\n$', header)
     assert m, "unrecognized ninja log version %r" % header
@@ -53,6 +56,7 @@ def read_targets(log, show_all):
     last_end_seen = 0
     # Start of the current (incremental) build.
     build_start = 0
+    build_id = 0
     for line in log:
         if line.startswith('#'):
             continue
@@ -60,6 +64,7 @@ def read_targets(log, show_all):
         start = int(start)
         end = int(end)
         if end < last_end_seen:
+            build_id += 1
             # An earlier time stamp means that this step is the first in a new
             # build, possibly an incremental build.
             if not show_all:
@@ -70,9 +75,15 @@ def read_targets(log, show_all):
                 # Assume that the next build starts directly after the previous one.
                 build_start += last_end_seen
         last_end_seen = end
-        targets \
-            .setdefault(cmdhash, Target(build_start + start, build_start + end)) \
-            .targets.append(name)
+        # A hash identifies a command, not an execution of that command.
+        # Group multiple outputs, but keep repeated executions separate.
+        key = (build_id, start, end, cmdhash)
+        if key not in targets:
+            target = Target(build_start + start, build_start + end)
+            target.build_id = build_id
+            target.cmdhash = cmdhash
+            targets[key] = target
+        targets[key].targets.append(name)
     return sorted(targets.values(), key=lambda job: job.end, reverse=True)
 
 

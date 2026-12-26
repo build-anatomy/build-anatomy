@@ -17,8 +17,8 @@ from ninja_buildalyzer.ninja_parser import NinjaBuildFile, BuildStatement
 def sample_ninja_log(tmp_path: Path) -> Path:
     """Create a sample .ninja_log file for testing."""
     log_content = """# ninja log v5
-0	1000	1234567890	target1.o	abc123
 0	500	1234567890	target2.o	def456
+0	1000	1234567890	target1.o	abc123
 500	2000	1234567890	target3.o	ghi789
 """
     log_file = tmp_path / ".ninja_log"

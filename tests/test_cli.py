@@ -13,8 +13,8 @@ def sample_build_dir(tmp_path: Path) -> Path:
     """Create a sample build directory with ninja files."""
     # Create .ninja_log
     log_content = """# ninja log v5
-0	1000	1234567890	target1.o	abc123
 0	500	1234567890	target2.o	def456
+0	1000	1234567890	target1.o	abc123
 """
     (tmp_path / ".ninja_log").write_text(log_content)
 

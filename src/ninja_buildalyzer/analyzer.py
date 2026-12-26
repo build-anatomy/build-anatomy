@@ -8,46 +8,46 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
+from ._vendor.ninjatracing.ninjatracing import read_targets
+
 if TYPE_CHECKING:
     from .ninja_parser import NinjaBuildFile
 
 
-def parse_ninja_log(log_path: str | Path) -> pd.DataFrame:
+def parse_ninja_log(log_path: str | Path, showall: bool = False) -> pd.DataFrame:
     """Parse a .ninja_log file into a DataFrame.
 
     The ninja log format is tab-separated with columns:
     start_time, end_time, mtime, target, hash
 
-    Times are in milliseconds.
+    Times are in milliseconds. By default, select the latest invocation using
+    the same timestamp heuristic as the trace exporter. With showall=True,
+    concatenate inferred invocations. Compacted logs cannot reliably identify
+    invocation boundaries. command_id groups outputs of a single execution.
     """
     log_path = Path(log_path)
 
     records = []
     with open(log_path) as f:
-        for line in f:
-            # Skip the header line
-            if line.startswith("#"):
-                continue
-
-            parts = line.strip().split("\t")
-            if len(parts) >= 4:
-                start_ms = int(parts[0])
-                end_ms = int(parts[1])
-                target = parts[3]
-
+        for command_id, command in enumerate(read_targets(f, showall)):
+            for target in command.targets:
                 records.append(
                     {
-                        "start_ms": start_ms,
-                        "end_ms": end_ms,
-                        "duration_ms": end_ms - start_ms,
+                        "start_ms": command.start,
+                        "end_ms": command.end,
+                        "duration_ms": command.end - command.start,
                         "target": target,
+                        "command_id": command_id,
+                        "build_id": command.build_id,
                     }
                 )
 
-    return pd.DataFrame(records)
+    return pd.DataFrame(records, columns=[
+        "start_ms", "end_ms", "duration_ms", "target", "command_id", "build_id",
+    ])
 
 
-def analyze_build_log(log_path: str | Path) -> dict[str, Any]:
+def analyze_build_log(log_path: str | Path, showall: bool = False) -> dict[str, Any]:
     """Analyze a ninja build log and return summary statistics.
 
     Args:
@@ -59,7 +59,7 @@ def analyze_build_log(log_path: str | Path) -> dict[str, Any]:
         - total_targets: Number of targets built
         - slowest_targets: List of slowest targets with their durations
     """
-    df = parse_ninja_log(log_path)
+    df = parse_ninja_log(log_path, showall=showall)
 
     if df.empty:
         return {

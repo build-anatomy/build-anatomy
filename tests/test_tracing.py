@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from ninja_buildalyzer.tracing import generate_trace_json
+from ninja_buildalyzer.analyzer import analyze_build_log, parse_ninja_log
 
 
 @pytest.mark.parametrize("version", [5, 6, 7])
@@ -30,3 +31,44 @@ def test_log_versions(tmp_path: Path, version: int) -> None:
     assert events[1]["ts"] == 100_000
     assert events[1]["dur"] == 200_000
     assert events[0]["tid"] == events[1]["tid"]
+
+
+@pytest.mark.parametrize("showall, expected_count, expected_time", [
+    (False, 2, 0.2), (True, 3, 1.2),
+])
+def test_incremental_summary_matches_trace(
+    tmp_path: Path, showall: bool, expected_count: int, expected_time: float,
+) -> None:
+    log = tmp_path / ".ninja_log"
+    log.write_text(
+        "# ninja log v7\n"
+        "0\t1000\t0\ta.o\taaa\n"
+        "0\t100\t0\ta.o\taaa\n"
+        "100\t200\t0\tb.o\tbbb\n"
+    )
+    summary = analyze_build_log(log, showall=showall)
+    events = json.loads(generate_trace_json(log, tmp_path, showall=showall).read_text())
+    assert len(events) == summary["total_targets"] == expected_count
+    assert summary["total_time"] == expected_time
+    span = max(e["ts"] + e["dur"] for e in events) - min(e["ts"] for e in events)
+    assert span / 1e6 == expected_time
+    assert sorted(e["dur"] / 1e6 for e in events) == sorted(
+        t["duration"] for t in summary["slowest_targets"]
+    )
+    assert all(
+        a["ts"] + a["dur"] <= b["ts"]
+        for a, b in zip(sorted(events, key=lambda e: e["ts"]),
+                        sorted(events, key=lambda e: e["ts"])[1:])
+    )
+
+
+def test_same_command_at_different_times(tmp_path: Path) -> None:
+    log = tmp_path / ".ninja_log"
+    log.write_text(
+        "# ninja log v7\n"
+        "0\t10\t0\ta\taaa\n"
+        "10\t20\t0\tb\taaa\n"
+    )
+    df = parse_ninja_log(log)
+    assert df["command_id"].nunique() == 2
+    assert len(json.loads(generate_trace_json(log, tmp_path).read_text())) == 2
