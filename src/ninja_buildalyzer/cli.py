@@ -66,6 +66,33 @@ def main() -> None:
 
 
 @main.command()
+@click.option("--output", required=True, type=click.Path(path_type=Path),
+              help="New directory for compiler resource records.")
+@click.option("--cc", help="C compiler command; defaults to CC if set.")
+@click.option("--cxx", help="C++ compiler command; defaults to CXX if set.")
+@click.option("--fc", help="Fortran compiler command; defaults to FC if set.")
+@click.option("--native-file", type=click.Path(path_type=Path),
+              help="Also write a new Meson native file with the wrapped compilers.")
+@click.argument("command", nargs=-1, required=True, type=click.UNPROCESSED)
+def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
+            native_file: Path | None, command: tuple[str, ...]) -> None:
+    """Capture compiler peak RSS and CPU time on Linux.
+
+    Supply compiler commands explicitly or set CC/CXX/FC in the active build
+    environment. Use a fresh build directory and put -- before COMMAND.
+    """
+    from .capture import capture_build
+    from ._measure import exit_with_status
+
+    try:
+        status = capture_build(output, list(command), {"CC": cc, "CXX": cxx, "FC": fc},
+                               native_file=native_file)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    exit_with_status(status)
+
+
+@main.command()
 @click.argument("log_file", type=click.Path(exists=True, dir_okay=False), required=False)
 @click.option(
     "--build-dir",
@@ -243,6 +270,10 @@ def graph(
     default=True,
     help="Include dependency graph in report.",
 )
+@click.option(
+    "--resources", type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Directory of compiler resource records produced by capture.",
+)
 def report(
     build_dir: str,
     output_dir: str,
@@ -250,6 +281,7 @@ def report(
     serve: bool,
     port: int,
     include_graph: bool,
+    resources: Path | None,
 ) -> None:
     """Generate an MkDocs website with build analysis.
 
@@ -273,7 +305,12 @@ def report(
     log_analysis = None
     if ninja_log_path.exists():
         console.print(f"[dim]Analyzing:[/dim] {ninja_log_path}")
-        log_analysis = analyze_build_log(ninja_log_path)
+        try:
+            log_analysis = analyze_build_log(ninja_log_path, resources=resources)
+        except (OSError, ValueError, KeyError) as exc:
+            raise click.ClickException(f"Cannot load build measurements: {exc}") from exc
+    elif resources is not None:
+        raise click.UsageError("--resources requires a .ninja_log to match measurements")
 
     # Parse build.ninja if available
     ninja_build = None

@@ -47,10 +47,30 @@ jobs:
         run: pixi run build
 
       - name: Build ${{ matrix.package }} from source
-        run: pixi run -e build-deps pip install ${{ matrix.package }} --no-binary ${{ matrix.package }} -Cbuild-dir="$PWD/builddir" -v
+        env:
+          CCACHE_DISABLE: "1"
+        # Run the analyzer installed in default inside the compiler environment.
+        # Its launcher uses an absolute interpreter path and only the stdlib, so
+        # it also works inside pip's isolated PEP 517 build environment.
+        run: |
+          pixi run -e build-deps "$PWD/.pixi/envs/default/bin/ninja-buildalyzer" capture \
+            --output "$PWD/resource-records" \
+            --cc aarch64-conda-linux-gnu-cc \
+            --cxx aarch64-conda-linux-gnu-c++ \
+            --fc aarch64-conda-linux-gnu-gfortran \
+            -- python -m pip install ${{ matrix.package }} \
+            --no-cache-dir --no-binary ${{ matrix.package }} -Cbuild-dir="$PWD/builddir" -v
 
       - name: Generate report
-        run: pixi run report "$PWD/builddir" -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report"
+        run: pixi run report "$PWD/builddir" --resources "$PWD/resource-records" -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report"
+
+      - name: Upload resource measurements
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.package }}-resources
+          path: resource-records/
+          if-no-files-found: ignore
 
       - name: Upload report
         uses: actions/upload-artifact@v7.0.2
@@ -77,6 +97,7 @@ jobs:
         uses: actions/download-artifact@v8.0.2
         with:
           path: reports/
+          pattern: '*-report'
 
       - name: Assemble combined site
         run: |

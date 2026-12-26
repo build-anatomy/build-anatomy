@@ -302,6 +302,16 @@ class TestTimingSection:
         assert "..." in markdown
         assert long_name not in markdown
 
+    def test_memory_ranking_includes_targets_outside_slowest_fifty(self) -> None:
+        report = BuildReport(slowest_targets=[
+            {"name": f"slow_{i}.o", "duration": 10.0} for i in range(50)
+        ] + [{"name": "large.o", "duration": 0.1,
+              "peak_process_rss_bytes": 3 * 2**30, "cpu_s": 0.05}])
+        markdown = TimingSection().generate_markdown(report)
+        timing, memory = markdown.split("## Highest Memory Targets")
+        assert "large.o" not in timing
+        assert "| `large.o` | 0.10s | 0.05s | 3072.0 |" in memory
+
 
 class TestDependencySection:
     """Tests for DependencySection."""

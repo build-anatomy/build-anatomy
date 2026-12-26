@@ -6,6 +6,8 @@ import subprocess
 import sys
 import zipfile
 
+import pytest
+
 from flit_core.buildapi import build_wheel
 
 
@@ -30,3 +32,19 @@ def test_wheel_trace_and_license(tmp_path: Path, monkeypatch) -> None:
     subprocess.run([sys.executable, "-I", "-S", "-c", code], check=True, cwd=tmp_path)
     events = json.loads((tmp_path / "trace.json").read_text())
     assert [event["name"] for event in events] == ["output.o"]
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux capture")
+def test_wheel_launcher_has_no_site_package_dependency(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(Path(__file__).resolve().parents[1])
+    wheel = tmp_path / build_wheel(str(tmp_path))
+    with zipfile.ZipFile(wheel) as archive:
+        archive.extract("ninja_buildalyzer/_measure.py", tmp_path)
+    records = tmp_path / "records"
+    records.mkdir()
+    subprocess.run([
+        sys.executable, "-I", "-S", str(tmp_path / "ninja_buildalyzer" / "_measure.py"),
+        str(records), "--", sys.executable, "-I", "-S", "-c", "pass",
+    ], check=True, cwd=tmp_path)
+    record, = records.glob("*.json")
+    assert json.loads(record.read_text())["exit_code"] == 0

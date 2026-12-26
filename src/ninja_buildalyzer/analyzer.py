@@ -48,11 +48,14 @@ def parse_ninja_log(log_path: str | Path, showall: bool = False) -> pd.DataFrame
     ])
 
 
-def analyze_build_log(log_path: str | Path, showall: bool = False) -> dict[str, Any]:
+def analyze_build_log(
+    log_path: str | Path, showall: bool = False, resources: Path | None = None,
+) -> dict[str, Any]:
     """Analyze a ninja build log and return summary statistics.
 
     Args:
         log_path: Path to the .ninja_log file
+        resources: Optional directory produced by the capture command
 
     Returns:
         Dictionary with analysis results including:
@@ -62,15 +65,8 @@ def analyze_build_log(log_path: str | Path, showall: bool = False) -> dict[str, 
     """
     df = parse_ninja_log(log_path, showall=showall)
 
-    if df.empty:
-        return {
-            "total_time": 0.0,
-            "total_targets": 0,
-            "slowest_targets": [],
-        }
-
     # Calculate total wall-clock time (from first start to last end)
-    total_time_ms = df["end_ms"].max() - df["start_ms"].min()
+    total_time_ms = 0 if df.empty else df["end_ms"].max() - df["start_ms"].min()
 
     # Ninja writes one row per output, but a multi-output command runs once.
     commands = df.groupby("command_id", sort=False).agg(
@@ -87,11 +83,18 @@ def analyze_build_log(log_path: str | Path, showall: bool = False) -> dict[str, 
         for _, row in df_sorted.iterrows()
     ]
 
-    return {
+    results = {
         "total_time": total_time_ms / 1000.0,
         "total_targets": len(commands),
         "slowest_targets": slowest_targets,
     }
+    if resources is not None:
+        from .capture import attach_resources
+
+        results["resource_summary"] = attach_resources(
+            slowest_targets, Path(log_path).parent, resources,
+        )
+    return results
 
 
 def analyze_extension_modules(

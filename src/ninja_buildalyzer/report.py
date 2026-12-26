@@ -40,6 +40,7 @@ class BuildReport:
     total_build_time: float = 0.0
     total_targets: int = 0
     slowest_targets: list[dict[str, Any]] = field(default_factory=list)
+    resource_summary: dict[str, int] | None = None
 
     # Dependency analysis (from build.ninja)
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
@@ -85,6 +86,7 @@ class BuildReport:
             report.total_build_time = log_analysis.get("total_time", 0.0)
             report.total_targets = log_analysis.get("total_targets", 0)
             report.slowest_targets = log_analysis.get("slowest_targets", [])
+            report.resource_summary = log_analysis.get("resource_summary")
 
         if ninja_build:
             report.dependency_graph = ninja_build.build_dependency_graph()
@@ -376,24 +378,58 @@ class TimingSection:
             "",
         ]
 
+        if report.resource_summary is not None:
+            summary = report.resource_summary
+            lines.extend([
+                f"Resource measurements matched: **{summary['matched']} / "
+                f"{report.total_targets}** targets.",
+                "",
+                "Peak RSS is the largest individual process peak in a compiler "
+                "invocation, including reaped children. It is not the simultaneous "
+                "process-tree total; parallel LTO may use more memory. CPU time is "
+                "user + system time. Missing measurements are shown as —.",
+                "",
+                f"Captured invocations: **{summary['recorded']}**; "
+                f"failed: **{summary['failed']}**; unmatched successful invocations "
+                f"(including configuration probes): **{summary['unmatched']}**.",
+                "",
+            ])
+        else:
+            lines.extend([
+                "Memory and CPU measurements were not supplied. Use `capture` "
+                "when building and `report --resources DIRECTORY` to include them.",
+                "",
+            ])
+
         if report.slowest_targets:
             lines.extend(
                 [
                     "## Slowest Targets",
                     "",
-                    "| Rank | Target | Duration |",
-                    "|------|--------|----------|",
+                    "| Target | Duration | CPU Time | Peak RSS (MiB) |",
+                    "|--------|---------:|---------:|---------------:|",
                 ]
             )
 
-            for i, target in enumerate(report.slowest_targets[:50], 1):
-                name = target["name"]
-                # Truncate long names
-                if len(name) > 60:
-                    name = "..." + name[-57:]
-                duration = target["duration"]
-                lines.append(f"| {i} | `{name}` | {duration:.2f}s |")
+            for target in report.slowest_targets[:50]:
+                lines.append(self._target_row(target))
 
+            lines.append("")
+
+        measured = [t for t in report.slowest_targets
+                    if t.get("peak_process_rss_bytes") is not None]
+        if measured:
+            # A memory-heavy target need not be among the 50 slowest commands.
+            # Keep a separate ordering so the primary resource risk is visible.
+            lines.extend([
+                "## Highest Memory Targets",
+                "",
+                "| Target | Duration | CPU Time | Peak RSS (MiB) |",
+                "|--------|---------:|---------:|---------------:|",
+            ])
+            for target in sorted(measured, key=lambda t: t["peak_process_rss_bytes"],
+                                 reverse=True)[:50]:
+                lines.append(self._target_row(target))
             lines.append("")
 
         # Add timing distribution summary
@@ -401,6 +437,18 @@ class TimingSection:
             lines.extend(self._generate_distribution(report))
 
         return "\n".join(lines)
+
+    @staticmethod
+    def _target_row(target: dict[str, Any]) -> str:
+        name = target["name"]
+        if len(name) > 60:
+            name = "..." + name[-57:]
+        name = name.replace("|", "\\|").replace("`", "&#96;")
+        peak = target.get("peak_process_rss_bytes")
+        memory = "—" if peak is None else f"{peak / 2**20:.1f}"
+        cpu = target.get("cpu_s")
+        cpu_text = "—" if cpu is None else f"{cpu:.2f}s"
+        return f"| `{name}` | {target['duration']:.2f}s | {cpu_text} | {memory} |"
 
     def _generate_distribution(self, report: BuildReport) -> list[str]:
         """Generate timing distribution summary."""
