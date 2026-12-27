@@ -166,7 +166,7 @@ def review_table(rows: list[dict], *, unmatched: bool = False) -> str:
                     if change > 0
                     else ' class="change-decrease"'
                 )
-            cells += f"<td>{number(a / scale if a is not None else None)}</td><td>{number(b / scale if b is not None else None)}</td>"
+            cells += f"<td>{number(a / scale if a is not None else None, key)}</td><td>{number(b / scale if b is not None else None, key)}</td>"
             cells += f"<td{css}>{'—' if change is None else f'{change:+.1f}%'}</td>"
         rendered.append(f"<tr><td>{target_label(row['name'])}{status}</td>{cells}</tr>")
     return table(

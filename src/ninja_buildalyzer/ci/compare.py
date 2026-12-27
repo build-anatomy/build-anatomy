@@ -36,19 +36,21 @@ def page(title: str, body: str, *, extra_css: str = "") -> str:
     )
 
 
-def number(value: float | None) -> str:
-    return "—" if value is None else f"{value:.3f}"
+def number(value: float | None, metric: str = "") -> str:
+    # Round only the display; comparisons and JSON retain the raw measurements.
+    precision = 0 if metric in {"peak_process_rss_bytes", "measured_targets"} else 1
+    return "—" if value is None else f"{value:.{precision}f}"
 
 
-def cells(base, head, scale=1) -> str:
+def cells(base, head, scale=1, *, metric="") -> str:
     delta = (
         (head / base - 1) * 100 if base not in (0, None) and head is not None else None
     )
     return "".join(
         f"<td>{value}</td>"
         for value in (
-            number(base / scale if base is not None else None),
-            number(head / scale if head is not None else None),
+            number(base / scale if base is not None else None, metric),
+            number(head / scale if head is not None else None, metric),
             "—" if delta is None else f"{delta:+.1f}%",
         )
     )
@@ -69,7 +71,7 @@ def metric_table(
     labels: tuple[str, str] = ("Base", "Head"),
 ) -> str:
     rows = [
-        f"<tr><td>{escape(label)}</td>{cells(base.get(key), head.get(key), scale)}</tr>"
+        f"<tr><td>{escape(label)}</td>{cells(base.get(key), head.get(key), scale, metric=key)}</tr>"
         for key, label, scale in fields
     ]
     return table([*labels, "Change"], rows)
@@ -96,7 +98,12 @@ def target_table(
             else ""
         )
         values = "".join(
-            cells(left.get(name, {}).get(field), right.get(name, {}).get(field), scale)
+            cells(
+                left.get(name, {}).get(field),
+                right.get(name, {}).get(field),
+                scale,
+                metric=field,
+            )
             for field, _, scale in fields
         )
         rows.append(f"<tr><td>{target_label(name)}{status}</td>{values}</tr>")
