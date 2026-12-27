@@ -418,3 +418,28 @@ def test_only_current_in_progress_run_is_eligible():
         assert not trusted_run(
             run | update, "me/reports", "main", "pr-reports.yml", current_run_id=42
         )
+
+
+def test_pr_comparison_includes_header_dependency_changes(tmp_path):
+    snapshot = {
+        "schema_version": 1,
+        "status": "complete",
+        "units": ["build:a.o", "build:b.o"],
+        "headers": [{"key": "source:shared.h", "path": "shared.h", "dependency": "Project headers", "unit_ids": [0]}],
+    }
+    changed = {
+        **snapshot,
+        "headers": [{**snapshot["headers"][0], "unit_ids": [0, 1]}],
+    }
+    results = {
+        label: {"sha": "a" * 40, "status": "success", "metrics": {"header_exposure": data}}
+        for label, data in (("base", snapshot), ("head", changed))
+    }
+    write_comparison(tmp_path, manifest(), results)
+    html = (tmp_path / "index.html").read_text()
+    assert "Header dependency changes" in html
+    assert "shared.h" in html
+    assert "1 changed headers" in html
+    assert "not available for both builds" not in html
+    stored = json.loads((tmp_path / "comparison.json").read_text())
+    assert stored["results"]["head"]["metrics"]["header_exposure"] == changed

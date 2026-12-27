@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import json
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -54,7 +55,7 @@ def generate_zensical_config(
         f"{site_url}"
         "use_directory_urls = false\n"
         f"nav = [{', '.join(nav)}]\n"
-        'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/parallelism.js", "js/image-zoom.js"]\n'
+        'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/parallelism.js", "js/headers.js", "js/image-zoom.js"]\n'
         'extra_css = ["css/report.css"]\n'
         "\n[project.theme]\n"
         'logo = "assets/logo.svg"\n'
@@ -125,6 +126,24 @@ def generate_docs_directory(
         )
     if report.parallelism is not None:
         (docs_dir / "parallelism.json").write_text(json.dumps(report.parallelism, indent=2) + "\n")
+    # Remove obsolete generated component pages when grouping changes on a
+    # subsequent report run. Leave unrelated user-authored files alone.
+    current_header_pages = {
+        c["filename"] + ".md" for c in (report.header_exposure or {}).get("components", [])
+    }
+    for path in (docs_dir / "headers").glob("*.md"):
+        if re.fullmatch(r"[a-z0-9-]+-[0-9a-f]{10}\.md", path.name) and path.relative_to(docs_dir).as_posix() not in current_header_pages:
+            path.unlink()
+    if report.header_exposure is not None:
+        from .header_page import render_component
+
+        # Component pages are linked from the overview, like extension pages;
+        # hundreds of include paths never enter the top-level navigation.
+        for component in report.header_exposure.get("components", []):
+            path = docs_dir / (component["filename"] + ".md")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(render_component(report.header_exposure, component))
+        (docs_dir / "header-exposure.json").write_text(json.dumps(report.header_exposure, indent=2) + "\n")
     if report.diagnostics is not None:
         (docs_dir / "diagnostics.json").write_text(json.dumps(report.diagnostics, indent=2) + "\n")
 
@@ -143,6 +162,7 @@ def generate_docs_directory(
     )
     shutil.copy(package_dir / "assets" / "report-tables.js", js_dir)
     shutil.copy(package_dir / "assets" / "parallelism.js", js_dir)
+    shutil.copy(package_dir / "assets" / "headers.js", js_dir)
     css_dir = docs_dir / "css"
     css_dir.mkdir(exist_ok=True)
     shutil.copy(package_dir / "assets" / "report.css", css_dir)

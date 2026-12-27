@@ -228,3 +228,19 @@ th[aria-sort] .report-sort-indicator { opacity: 1; }
   .report-card { padding: .65rem; }
   .package-size-overview { grid-template-columns: 1fr; }
 }
+
+/* Header exposure keeps thousands of include records searchable and bounded. */
+.header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .75rem 0; }
+.header-controls label { display: flex; align-items: center; gap: .4rem; }
+.header-controls input, .header-controls select, .header-controls button { border: 1px solid #b8c2d6; border-radius: .25rem; padding: .35rem .5rem; background: #fff; max-width: 100%; }
+.header-controls button:disabled { opacity: .4; }
+.header-controls button:not(:disabled), .header-path { cursor: pointer; }
+.header-path { color: var(--md-typeset-a-color); text-align: left; overflow-wrap: anywhere; min-width: 12rem; }
+#header-detail { margin-top: 1.5rem; scroll-margin-top: 4rem; }
+#header-detail td { overflow-wrap: anywhere; }
+#header-detail code { white-space: normal; }
+
+.md-typeset #header-table th, .md-typeset .header-groups table[data-report-table] th { white-space: normal; }
+.md-typeset #header-table th { cursor: pointer; }
+.md-typeset #header-table th, .md-typeset #header-table td,
+.md-typeset .header-groups table[data-report-table] th, .md-typeset .header-groups td { padding: .6rem .5rem; }

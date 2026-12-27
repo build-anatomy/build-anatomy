@@ -282,6 +282,12 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             order_by="cumulative_time",
             match_python_versions=reused,
         )
+        from ..header_page import render_header_comparison
+
+        body += render_header_comparison(
+            base.get("header_exposure"), head.get("header_exposure"),
+            match_python_versions=reused,
+        )
     if "base" in results and results["base"].get("dependencies") != results["head"].get(
         "dependencies"
     ):

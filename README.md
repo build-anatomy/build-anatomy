@@ -13,6 +13,7 @@ Meson/meson-python build directory to provide:
 
 - **Build timing analysis** — identify the slowest compilation targets
 - **Compiler resource capture** — opt-in per-target peak RSS and CPU time on Linux
+- **Header rebuild exposure** — find broad includes and group affected work by dependency
 - **Dependency graphs** — visualize build target dependencies (SVG/PNG)
 - **Build timeline** — see parallel build execution over time
 - **Zensical reports** — generate a static website with sortable analysis tables
@@ -90,6 +91,83 @@ consumer's flags. Each page exports a `.settings.json` file. No extra Meson
 invocation is needed; retain the `meson-info` directory with the build artifacts.
 These are configured parameters, with paths normalized by Meson where applicable;
 implicit compiler defaults and external prebuilt-library settings are not inferred.
+
+## Header dependencies and rebuild exposure
+
+The **Header dependencies** overview summarizes components, separated into external
+dependencies, subprojects/vendored libraries, project directories, and the system
+toolchain. Each component links to its own page with searchable, sortable headers
+and affected compilation units. CPython and toolchain header lists are initially
+collapsed. Reports work offline; `header-exposure.json` contains all records.
+
+Recognized libraries (including Pythran and UNU.RAN) get named groups. For project
+code, shallow source directories provide an initial grouping without assuming
+semantic ownership. Automatic groups with fewer than five headers, and otherwise
+unrecognized headers, go into **Other**. Counts and costs include all of them.
+
+Use the `[headers]` section of the general **`ninja_buildalyzer.toml`** configuration
+to refine those choices. Other report features can add their own sections later:
+
+```toml
+[headers]
+min_headers = 5
+
+[[headers.groups]]
+name = "KDTree"
+patterns = ["source:scipy/spatial/ckdtree/*", "build:scipy/spatial/ckdtree/*"]
+
+[[headers.groups]]
+name = "Other spatial code"
+patterns = ["source:scipy/spatial/*", "build:scipy/spatial/*"]
+```
+
+`report` automatically reads `ninja_buildalyzer.toml` from the current working
+directory, if present. An explicit `--config` file replaces that default:
+
+```bash
+pixi run report /path/to/builddir
+pixi run report /path/to/builddir --config /path/to/ninja_buildalyzer.toml
+```
+
+Only the current directory is searched, not parent directories, the home directory,
+or the analyzed source tree. Unknown sections/options and malformed configuration
+produce an error; they are not silently ignored.
+
+Patterns match stable header identities from the JSON export: `source:` paths are
+relative to Meson's source root; `build:` paths include generated headers. `*` also
+matches directory separators. Rules are applied in order, and the first match wins.
+Explicit groups are kept even below the minimum size. An optional `category` can be
+`project` (default), `external`, `subproject`, or `system`. Grouping affects presentation only;
+per-header identities and PR dependency comparisons remain unchanged.
+
+This is **rebuild exposure**, not time spent processing a header. Every affected
+command contributes its whole measured cost; actual header processing cost would
+require compiler instrumentation. Group totals for Boost, Eigen, pybind11,
+nanobind, NumPy's C API and recognized vendored libraries use the union of affected
+commands, so multiple headers do not multiply a dependency's work. Groups still
+overlap with one another and must not be added together. Classification is based
+on paths, not package-manager metadata.
+
+The invalidation model follows explicit, implicit and discovered inputs, including
+paths through generated files and shared libraries. Order-only dependencies and
+validations do not invalidate outputs. A generator leaving an output unchanged
+can stop downstream rebuilding with Ninja's `restat`; associated durations are
+not predictions of elapsed rebuild time. Units are native object or precompiled
+header commands. Multi-output commands count once; separate compilations of the
+same source count separately. See **Build diagnostics** for their flag differences,
+including SIMD variants.
+
+No new build step or instrumentation is required for fan-out and duration. Keep
+`.ninja_deps` and the built outputs available when first generating the report,
+or retain the matching `compiler-deps.json` snapshot captured by CI. Missing,
+stale and unsupported standalone depfile records are explicitly marked partial;
+CPU subtotals show measurement coverage. Discovered input lists are transitive,
+so they do not reveal which header directly included another.
+
+PR comparisons also show newly observed and removed header-to-compilation edges
+when both reports have this feature. Older cached baselines need regenerating.
+These are observations, not proof of PR causality: source/output renaming and
+changes to dependencies or the build environment can also change the counts.
 
 ## Build diagnostics
 

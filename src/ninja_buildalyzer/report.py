@@ -46,6 +46,7 @@ class BuildReport:
     resource_summary: dict[str, int] | None = None
     parallelism: dict[str, Any] | None = None
     diagnostics: dict[str, Any] | None = None
+    header_exposure: dict[str, Any] | None = None
 
     # Dependency analysis (from build.ninja)
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
@@ -196,6 +197,12 @@ class BuildReport:
             build_dir, ninja_build, (report.parallelism or {}).get("commands"),
             report.wheel_contents, wheel_path,
         )
+        from .header_exposure import analyze_headers
+
+        if build_dir and (build_dir / "build.ninja").exists():
+            report.header_exposure = analyze_headers(
+                build_dir, ninja_build, report.slowest_targets, report.extension_modules
+            )
         return report
 
 
@@ -855,6 +862,22 @@ class ParallelismSection:
         from .parallelism_page import render_parallelism
 
         return render_parallelism(report.parallelism)
+
+
+@register_section
+class HeaderSection:
+    @property
+    def name(self) -> str:
+        return "Header dependencies"
+
+    @property
+    def filename(self) -> str:
+        return "headers"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        from .header_page import render_headers
+
+        return render_headers(report.header_exposure)
 
 
 @register_section

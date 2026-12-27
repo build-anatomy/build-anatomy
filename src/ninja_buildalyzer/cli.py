@@ -280,6 +280,10 @@ def graph(
 )
 @click.option("--site-url", help="Published report URL; enables instant navigation.")
 @click.option("--ninja-jobs", type=click.IntRange(min=0), help="Job limit used for the measured build (0: unlimited). Annotates the report; does not run or configure Ninja.")
+@click.option(
+    "--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="General report configuration. Defaults to ninja_buildalyzer.toml in the current directory, if present.",
+)
 def report(
     build_dir: str,
     output_dir: str,
@@ -291,12 +295,19 @@ def report(
     site_url: str | None,
     wheel: Path | None,
     ninja_jobs: int | None,
+    config_path: Path | None,
 ) -> None:
     """Generate a Zensical website with build analysis.
 
     BUILD_DIR is the path to the build directory containing .ninja_log
     and/or build.ninja files.
     """
+    from .config import load_config
+
+    try:
+        settings = load_config(config_path)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(f"Cannot load configuration: {exc}") from exc
     build_path = Path(build_dir)
     output_path = Path(output_dir)
 
@@ -337,6 +348,10 @@ def report(
         ninja_jobs=ninja_jobs,
     )
     build_report.site_url = site_url
+    if "headers" in settings:
+        from .header_components import group_components
+
+        group_components(build_report.header_exposure, settings["headers"])
 
     # Get build times for graph annotations
     build_times: dict[str, float] | None = None

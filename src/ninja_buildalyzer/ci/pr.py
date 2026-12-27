@@ -182,6 +182,8 @@ def analyze(
     # with several outputs. This is measured compiler CPU, not total build CPU.
     targets = analysis["slowest_targets"]
     measured = [t for t in targets if "cpu_s" in t]
+    from ..header_exposure import comparison_summary
+
     return {
         "duration": report.total_build_time,
         "cpu_s": sum(t["cpu_s"] for t in measured) if measured else None,
@@ -200,6 +202,7 @@ def analyze(
         ),
         "targets": targets,
         "extensions": report.extension_modules,
+        "header_exposure": comparison_summary(report.header_exposure),
     }
 
 
