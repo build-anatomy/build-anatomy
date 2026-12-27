@@ -1,0 +1,75 @@
+name: PR Build Report
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Repository (scipy, numpy, or owner/repository; Meson-Python projects)
+        type: string
+        default: scipy/scipy
+        required: true
+      pr:
+        description: Pull request number
+        type: string
+        required: true
+      architecture:
+        description: Native Linux architecture
+        type: choice
+        options:
+          - aarch64
+          - x86_64
+        default: aarch64
+      baseline:
+        description: Also build the merge-base for comparison
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Publication accepts only this repository's default-branch workflow runs.
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ${{ inputs.architecture == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.87.0
+          environments: default
+      - name: Install report tools
+        run: pixi run build
+      - name: Build wheels and compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_REPOSITORY: ${{ inputs.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+          PR_ARCHITECTURE: ${{ inputs.architecture }}
+          PR_BASELINE: ${{ inputs.baseline }}
+        run: |
+          args=()
+          if [ "$PR_BASELINE" != true ]; then args+=(--no-baseline); fi
+          pixi run python -m ninja_buildalyzer.ci.pr \
+            --repository "$PR_REPOSITORY" --pr "$PR_NUMBER" \
+            --architecture "$PR_ARCHITECTURE" "${args[@]}" \
+            --output "$RUNNER_TEMP/pr-report"
+      - name: Upload browsable report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pr-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.architecture }}
+          path: ${{ runner.temp }}/pr-report/site/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Upload raw measurements and wheels
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pr-data-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.architecture }}
+          path: ${{ runner.temp }}/pr-report/data/
+          if-no-files-found: warn
+          retention-days: 90

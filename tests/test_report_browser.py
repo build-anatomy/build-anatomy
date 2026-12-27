@@ -303,3 +303,38 @@ def test_full_target_paths_wrap_and_sort(browser, long_path_site, width):
         assert row_names(table) == sorted(names)
     finally:
         page.close()
+
+
+def test_pr_comparison_sorting_offline(browser, tmp_path):
+    from ninja_buildalyzer.ci.compare import write_comparison
+
+    metadata = {
+        "repository": "numpy/numpy", "pr": 123, "architecture": "aarch64",
+        "title": "Release wheel comparison", "pr_url": "https://github.com/numpy/numpy/pull/123",
+        "image": "manylinux@test",
+    }
+    results = {}
+    for label in ("base", "head"):
+        results[label] = {
+            "sha": "a" * 40, "status": "success", "metrics": {
+                "targets": [
+                    {"name": "a.o", "duration": 2, "cpu_s": 10},
+                    {"name": "b.o", "duration": 10, "cpu_s": 100},
+                    {"name": "c.o", "duration": 1},
+                ],
+            },
+        }
+    write_comparison(tmp_path, metadata, results)
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+        page.goto((tmp_path / "index.html").as_uri())
+        table = page.locator("article table").nth(1)
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        header = table.get_by_role("columnheader", name="CPU (s): Head", exact=False)
+        header.click()
+        assert row_names(table) == ["a.o", "b.o", "c.o"]
+        header.click()
+        assert row_names(table) == ["b.o", "a.o", "c.o"]
+    finally:
+        page.close()
