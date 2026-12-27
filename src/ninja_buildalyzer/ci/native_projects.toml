@@ -1,0 +1,21 @@
+# Source revisions and setup options travel together: never track moving HEADs.
+# Recipes require only the Pixi native-build toolchain, pkg-config and Python.
+[graphene]
+repository = "https://github.com/ebassi/graphene.git"
+revision = "98173e59a3d80d3dd5ad6e4eaab919b4649ac7e5"
+setup_args = [
+  "--wrap-mode=nofallback", "-Dgobject_types=false", "-Dintrospection=disabled",
+  "-Dgtk_doc=false", "-Dtests=false", "-Dinstalled_tests=false",
+]
+
+[harfbuzz]
+repository = "https://github.com/harfbuzz/harfbuzz.git"
+revision = "0ec1143cc0dcfc386d10632ca05abb32f5ed5df7"
+# Retain the main and subsetting libraries. Disable optional third-party
+# integrations, rendering libraries, documentation, tests and utility programs.
+setup_args = [
+  "--wrap-mode=nofallback", "-Dauto_features=disabled", "-Dtests=disabled",
+  "-Dutilities=disabled", "-Ddocs=disabled", "-Dintrospection=disabled",
+  "-Dbenchmark=disabled", "-Draster=disabled", "-Dvector=disabled",
+  "-Dgpu=disabled", "-Dgpu_demo=disabled", "-Dsubset=enabled",
+]

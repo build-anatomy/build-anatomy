@@ -27,7 +27,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.87.0
-          environments: default browser-tests
+          environments: default browser-tests native-build
 
       - name: Lint
         run: pixi run lint
@@ -40,3 +40,6 @@ jobs:
 
       - name: Test interactive report
         run: pixi run -e browser-tests test-browser
+
+      - name: Test native Meson build and archived analysis
+        run: pixi run -e native-build native-smoke

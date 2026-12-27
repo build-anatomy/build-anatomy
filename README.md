@@ -1,8 +1,8 @@
 # ninja-buildalyzer
 
-Build performance analysis tool for Python projects that use
-[meson-python](https://meson-python.readthedocs.io/) and contain C/C++/Cython/Fortran
-extension modules.
+Build performance analysis for native Meson/Ninja projects and Python projects
+using [meson-python](https://meson-python.readthedocs.io/), with optional compiler
+CPU and memory measurements. Generic Ninja trees retain timing and graph analysis.
 
 > **Note:** This tool is experimental. APIs and output formats may change.
 
@@ -76,9 +76,117 @@ only towards the wheel's remainder. These measurements describe the supplied
 wheel, including any bundled libraries after repair. CI wheel reports include
 the new page automatically.
 
+## Native Meson builds
+
+An existing native build uses the same report command, without configuring,
+rebuilding or installing the project:
+
+```bash
+pixi run report /path/to/meson-build
+# Explicit selection for ambiguous projects:
+pixi run report /path/to/meson-build --profile meson
+pixi run report /path/to/python-build --profile meson-python
+```
+
+Automatic detection uses Python ABI filenames, installation destinations and
+supplied wheel evidence. An installed `.so` alone is not proof of a Python
+extension. Explicit `meson` mode keeps all modules native; explicit
+`meson-python` also permits legacy untagged extension filenames. Profile and build
+system are separate: neither override configures Meson or runs a Python backend.
+
+**Build targets** lists executables, static/shared libraries, modules and custom
+outputs, including uninstalled targets. Each detail page includes compiler/linker
+settings, outputs, prerequisites and consumers. Direct work belongs to the target;
+inclusive work is the union of measured commands in its Ninja prerequisite closure,
+including order-only prerequisites. **Inclusive totals overlap and must not be
+summed.** Command duration, measured compiler CPU and maximum process RSS are
+separate measurements. Missing resource measurements show coverage, not invented
+zeros. Unbuilt prerequisites add no measured work in an incremental build.
+
+Python reports retain their Extension modules pages and existing URLs. Package
+Size and wheel diagnostics appear only when a wheel is supplied. Native output
+sizes describe files in the build tree, **not installed package sizes**; no install
+step or native package size estimate is performed. Cleaned artifacts have unknown
+sizes. `native-targets.json` exports the full attribution; CI metrics additionally
+contain compact native-target summaries. Old Python comparison metrics remain
+compatible. Native cross-revision comparison is not yet a separate UI.
+
+### Configure, capture and report in one command
+
+The optional driver requires Meson, Ninja, a suitable compiler and the report tools
+on PATH. The `native-build` Pixi environment supplies them; Meson is not an analysis
+runtime dependency:
+
+```bash
+pixi run -e native-build build  # installs ninja-buildalyzer into this environment
+pixi run -e native-build ninja-buildalyzer build tests/fixtures/native-meson \
+  --profile meson --build-dir /tmp/probe-build --output-dir /tmp/probe-run \
+  --capture --cc cc --cxx c++
+# Open /tmp/probe-run/report/site/index.html
+```
+
+Both directories must be new (the build directory may be inside the run directory).
+The default is a release build, with Ninja's default parallelism. Repeat
+`--setup-arg=-Dname=value` for Meson options and `--target NAME` to select targets;
+`--jobs N` is optional, with zero meaning unlimited. Compiler commands may be
+prefixed or absolute paths, including conda-forge compiler names. Capture requires
+explicit `--cc`/`--cxx`/`--fc` or the corresponding `CC`/`CXX`/`FC` environment
+variables. It covers both setup and compilation; the generated native file gives
+captured compiler selections precedence over user native files. Cross-file compiler
+capture is currently unsupported. Omit `--capture` for timing-only builds,
+including on macOS.
+
+Normal build output is streamed and retained in `setup.log` and `compile.log`.
+The run directory also holds provenance, optional resources, the report and a
+`data/build` snapshot for reanalysis. This snapshot includes nested Ninja manifests,
+Meson introspection, compilation commands and discovered dependencies; object files
+are excluded. Failures preserve logs and failed-build metadata without successful
+report metrics. Captured resource records retain their original provenance;
+`metrics.json` preserves the measured results even after build cleanup.
+
+Run the small offline integration fixture with:
+
+```bash
+pixi run -e native-build native-smoke
+```
+
+### Pinned native demonstrations
+
+HarfBuzz (C++) and Graphene (C) have checked-in immutable revisions and setup options
+in `src/ninja_buildalyzer/ci/native_projects.toml`. Optional integrations, tests and
+documentation are disabled; the native-build environment supplies the required
+compilers, pkg-config and Python. HarfBuzz retains its main and subsetting libraries.
+Update a source revision and its verified setup options together.
+
+```bash
+pixi run -e native-build python -m ninja_buildalyzer.ci.native \
+  --project graphene --output /tmp/graphene-report --cc cc --cxx c++
+```
+
+Use `--project harfbuzz` for the C++ example. `--source PATH` can reuse a checkout
+at the exact pinned revision. These source builds are outside routine unit tests.
+In GitHub Actions, dispatch **Build Reports** with **native_demos** enabled to build
+both projects instead of the Python release/dev matrix. Download the report and
+measurement artifacts; these demos do not publish to the Python Pages catalog.
+
+### Analysis architecture
+
+The local CLI and both Python CI controllers share a pipeline: read inputs,
+construct a snapshot, analyze, serialize metrics, and optionally render a site.
+Metrics do not require Zensical or Graphviz execution. Configuration is resolved
+by callers; CI does not start loading configuration from analyzed checkouts.
+
+The Meson reader owns semantic introspection; Ninja owns commands, scheduling and
+invalidation. Header exposure and PR impact exclude order-only invalidation edges,
+while inclusive work and critical-path analysis retain scheduling prerequisites.
+Python extension attribution and wheel analysis are optional layers. A future
+CMake reader and native driver can reuse these analyses; a scikit-build-core driver
+would share that reader. Neither backend nor a public plugin interface is implemented
+in this release.
+
 ## Compiler settings on target pages
 
-Each extension-module page includes its compiler and linker settings from
+Each native-target and extension-module page includes its compiler and linker settings from
 `meson-info/intro-targets.json`, the saved equivalent of `meson introspect
 --targets`. Meson's Ninja backend groups sources by language and parameter
 list; the report preserves these groups, including source-specific variants.

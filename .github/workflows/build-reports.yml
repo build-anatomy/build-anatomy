@@ -8,12 +8,18 @@ on:
     branches:
       - "main"
   workflow_dispatch:
+    inputs:
+      native_demos:
+        description: Build pinned HarfBuzz and Graphene demonstrations instead of Python release/dev reports
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build-report:
+    if: github.event_name != 'workflow_dispatch' || !inputs.native_demos
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     continue-on-error: true
@@ -105,3 +111,48 @@ jobs:
       id-token: write
     # Same-commit reference; pinned actionlint does not yet support $/ syntax.
     uses: ./.github/workflows/publish-reports.yml  # zizmor: ignore[self-repository]
+
+  native-demo:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_demos
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [harfbuzz, graphene]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.87.0
+          environments: native-build
+      - name: Install report tools
+        run: pixi run -e native-build build
+      - name: Build pinned native project and generate report
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          pixi run -e native-build python -m ninja_buildalyzer.ci.native \
+            --project "$PROJECT" --output "$RUNNER_TEMP/native-report" \
+            --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++
+      - name: Upload native report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: native-${{ matrix.project }}-report
+          path: ${{ runner.temp }}/native-report/run/report/site/
+          retention-days: 90
+      - name: Upload build evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: native-${{ matrix.project }}-data
+          path: |
+            ${{ runner.temp }}/native-report/run/data/
+            ${{ runner.temp }}/native-report/*.log
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 90

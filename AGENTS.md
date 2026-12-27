@@ -11,6 +11,7 @@ Use `pixi run` for all development tasks:
 - `pixi run build` - Install package in editable mode
 - `pixi run test` - Run pytest test suite
 - `pixi run lint` - Run ruff linter
+- `pixi run -e native-build native-smoke` - Build the offline native Meson fixture, with and without capture
 - `pixi run format` - Format code with ruff
 - `pixi run -e browser-tests install-browser` - Install Chromium for UI tests
 - `pixi run -e browser-tests test-browser` - Test report sorting and navigation
@@ -60,3 +61,17 @@ Managed via pixi.toml. Key dependencies:
 - pandas (data analysis)
 - graphviz (visualization)
 - zensical (report generation)
+
+## Analysis boundaries
+
+- CLI and CI use `pipeline.py` for shared reading, analysis, metrics and rendering.
+- `buildsystems/meson.py` owns semantic reads of saved introspection. Readers must
+  never configure, compile or install a project; drivers are separate producers.
+- `BuildMetadata` and `BuildPaths` retain recorded roots for archived builds.
+  Join outputs by normalized identity, never basename or display name.
+- Native target work is a union of measured executions. Inclusive totals overlap;
+  header/PR invalidation must still exclude order-only scheduling edges.
+- Use `selected_sections` for capability-based navigation and page generation.
+  Preserve existing Python metrics and extension URLs when adding native features.
+- Native demo recipes pin source SHAs and setup options together. Their manual
+  workflow uploads artifacts without changing Python catalog/publication behavior.
