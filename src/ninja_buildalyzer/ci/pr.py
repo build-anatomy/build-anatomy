@@ -136,7 +136,9 @@ def container_command(
     ]
 
 
-def analyze(output: Path, report_dir: Path, title: str) -> dict:
+def analyze(
+    output: Path, report_dir: Path, title: str, *, site_url: str | None = None
+) -> dict:
     from ninja_buildalyzer.analyzer import analyze_build_log
     from ninja_buildalyzer.ninja_parser import parse_ninja_file
     from ninja_buildalyzer.report import BuildReport
@@ -158,6 +160,7 @@ def analyze(output: Path, report_dir: Path, title: str) -> dict:
     report = BuildReport.from_analysis(
         analysis, ninja, build_dir, title, wheels[0] if wheels else None
     )
+    report.site_url = site_url
     times = get_build_times_from_log(analysis)
     (report_dir / "docs").mkdir(parents=True)
     report.graph_svg_path = render_graph(

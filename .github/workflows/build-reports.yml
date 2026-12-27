@@ -15,12 +15,13 @@ permissions:
 jobs:
   build-report:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 90
     continue-on-error: true
 
     strategy:
       fail-fast: false
       matrix:
+        channel: [release, dev]
         package:
           - numpy
           - pywavelets
@@ -46,37 +47,45 @@ jobs:
       - name: Install ninja-buildalyzer
         run: pixi run build
 
-      - name: Build ${{ matrix.package }} from source
+      - name: Resolve the release or development revision
         env:
-          CCACHE_DISABLE: "1"
-        # Run the analyzer installed in default inside the compiler environment.
-        # Its launcher uses an absolute interpreter path and only the stdlib, so
-        # it also works inside pip's isolated PEP 517 build environment.
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ matrix.package }}
+          CHANNEL: ${{ matrix.channel }}
         run: |
-          pixi run -e build-deps "$PWD/.pixi/envs/default/bin/ninja-buildalyzer" capture \
-            --output "$PWD/resource-records" \
-            --cc aarch64-conda-linux-gnu-cc \
-            --cxx aarch64-conda-linux-gnu-c++ \
-            --fc aarch64-conda-linux-gnu-gfortran \
-            -- python -m pip wheel ${{ matrix.package }} --no-deps --wheel-dir "$PWD/wheels" \
-            --no-cache-dir --no-binary ${{ matrix.package }} -Cbuild-dir="$PWD/builddir" -v
+          pixi run python -m ninja_buildalyzer.ci.packages resolve \
+            --package "$PACKAGE" --channel "$CHANNEL" --output "$RUNNER_TEMP/package-build"
+
+      - name: Build from source and measure compiler resources
+        # Both channels get a fresh build directory, the same locked compiler
+        # environment and release flags, with Ninja's default parallelism.
+        run: |
+          pixi run -e build-deps "$PWD/.pixi/envs/default/bin/python" \
+            -m ninja_buildalyzer.ci.packages build "$RUNNER_TEMP/package-build" \
+            --python "$PWD/.pixi/envs/build-deps/bin/python"
 
       - name: Generate report
         env:
-          REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/ninja-buildalyzer/${{ matrix.package }}/
-        run: pixi run report "$PWD/builddir" --resources "$PWD/resource-records" --wheel "$PWD"/wheels/*.whl -o ${{ matrix.package }}-report --title "${{ matrix.package }} Build Report" --site-url "$REPORT_SITE_URL"
+          REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ matrix.package }}/${{ matrix.channel }}/
+        run: |
+          pixi run python -m ninja_buildalyzer.ci.packages report \
+            "$RUNNER_TEMP/package-build" --site-url "$REPORT_SITE_URL"
 
-      - name: Upload resource measurements
+      - name: Upload resource measurements and build metadata
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.package }}-resources
-          path: resource-records/
+          name: ${{ matrix.package }}-${{ matrix.channel }}-resources
+          path: |
+            ${{ runner.temp }}/package-build/data/
+            ${{ runner.temp }}/package-build/resources/
+            ${{ runner.temp }}/package-build/metadata.json
           if-no-files-found: ignore
+          retention-days: 90
 
       - name: Upload report
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.package }}-report
-          path: ${{ matrix.package }}-report/site/
+          name: ${{ matrix.package }}-${{ matrix.channel }}-report
+          path: ${{ runner.temp }}/package-build/report/site/
           retention-days: 90

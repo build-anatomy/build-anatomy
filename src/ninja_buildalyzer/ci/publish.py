@@ -67,6 +67,45 @@ def report_path(manifest: dict, run: dict) -> str:
     return f"prs/{repository}/{number}/{run_id}-{attempt}/{architecture}"
 
 
+def package_artifact(name: str) -> tuple[str, str] | None:
+    for package in PACKAGES:
+        for channel in ("release", "dev"):
+            if name == f"{package}-{channel}-report":
+                return package, channel
+        # Keep older reports accessible during the first release/dev rollout.
+        if name == f"{package}-report":
+            return package, "legacy"
+    return None
+
+
+def package_entry(manifest: dict, package: str, channel: str, run: dict) -> dict:
+    if (
+        manifest.get("schema_version") != 1
+        or manifest.get("kind") != "package"
+        or manifest.get("package") != package
+        or manifest.get("channel") != channel
+        or manifest.get("status") != "success"
+        or not manifest.get("version")
+        or int(manifest.get("run_id", 0)) != run["id"]
+        or not 1 <= int(manifest.get("run_attempt", 0)) <= run["run_attempt"]
+    ):
+        raise ValueError("Package manifest does not match its artifact/run")
+    if channel == "dev":
+        sha(manifest["source"]["sha"])
+    elif manifest["source"]["version"] != manifest["version"]:
+        raise ValueError("Release manifest has inconsistent versions")
+    return {
+        "kind": "package",
+        "package": package,
+        "channel": channel,
+        "path": f"{package}/{channel}",
+        "version": manifest["version"],
+        "source": manifest["source"],
+        "run_id": run["id"],
+        "run_attempt": int(manifest["run_attempt"]),
+    }
+
+
 def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
     if keep < 1:
         raise ValueError("At least one PR report must be retained")
@@ -79,12 +118,12 @@ def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
     runs = {}
     for artifact in client.pages("actions/artifacts", "artifacts"):
         name = artifact["name"]
-        package = name.removesuffix("-report")
-        is_package = name.endswith("-report") and package in PACKAGES
+        package_key = package_artifact(name)
+        is_package = package_key is not None
         is_pr = name.startswith("pr-report-")
         if artifact["expired"] or not (is_package or is_pr):
             continue
-        if (is_package and package in seen_packages) or (
+        if (is_package and package_key in seen_packages) or (
             is_pr and len(seen_prs) >= keep
         ):
             continue
@@ -131,8 +170,20 @@ def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
                         "run_id": run_id,
                     }
                 else:
-                    path = package
-                    entry = {"kind": "package", "package": package, "path": path}
+                    package, channel = package_key
+                    if channel == "legacy":
+                        entry = {
+                            "kind": "package",
+                            "package": package,
+                            "channel": channel,
+                            "path": f"{package}/legacy",
+                        }
+                    else:
+                        manifest = json.loads(
+                            (extracted / "report-manifest.json").read_text()
+                        )
+                        entry = package_entry(manifest, package, channel, run)
+                    path = entry["path"]
             except (ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
                 print(f"Skipping artifact {artifact['id']}: {exc}")
                 continue
@@ -143,11 +194,20 @@ def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
             if is_pr:
                 seen_prs.add(path)
             else:
-                seen_packages.add(package)
+                seen_packages.add(package_key)
     if not reports:
         raise ValueError(
             "No eligible reports; refusing to replace the published site with an empty catalog"
         )
+    # Preserve old /package/ bookmarks, while each channel has a distinct site.
+    for package in PACKAGES:
+        channels = {r["channel"] for r in reports if r.get("package") == package}
+        channel = next((c for c in ("release", "dev", "legacy") if c in channels), None)
+        if channel:
+            (destination / package / "index.html").write_text(
+                f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={channel}/index.html">'
+                f'<a href="{channel}/index.html">Open {package} report</a>'
+            )
     write_landing(destination, reports, client.repository)
 
 

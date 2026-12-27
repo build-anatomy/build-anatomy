@@ -69,17 +69,34 @@ def report_date(value: str | None) -> str:
     return f'<time datetime="{date.isoformat()}">{date.strftime("%d %b %Y")}</time>'
 
 
-def project_card(package: str, report: dict | None) -> str:
+def project_card(package: str, reports: list[dict]) -> str:
     name, initials, category, description, color = PROJECTS[package]
     content = (
         f'<div class="project-heading"><span class="monogram {color}" aria-hidden="true">{initials}</span>'
         f'<div><h3>{name}</h3><p class="category">{escape(category)}</p></div></div>'
         f'<p class="project-description">{escape(description)}</p>'
     )
-    if report:
-        content += f'<div class="card-footer"><span>Explore report <span aria-hidden="true">↗</span></span>{report_date(report.get("created_at"))}</div>'
-        return f'<a class="project-card" href="{quote(report["path"], safe="/")}/index.html">{content}</a>'
-    return f'<div class="project-card unavailable">{content}<div class="card-footer">Report not currently available</div></div>'
+    versions = {r.get("channel", "legacy"): r for r in reports}
+    # Separate links make the version choice explicit; the enclosing card is no
+    # longer an anchor, so links never nest and keyboard navigation stays natural.
+    for channel, label in (("release", "Latest release"), ("dev", "Development")):
+        report = versions.get(channel)
+        if report:
+            version = report["version"]
+            if channel == "dev":
+                source = report["source"]
+                version = f"{source['branch']} · {source['sha'][:10]}"
+            content += (
+                f'<a class="version-link" href="{quote(report["path"], safe="/")}/index.html">'
+                f'<span><strong>{label}</strong><span class="version-id">{escape(version)}</span></span>'
+                f'<span class="version-date">{report_date(report.get("created_at"))}<span aria-hidden="true"> ↗</span></span></a>'
+            )
+        else:
+            content += f'<div class="version-link missing"><span>{label}</span><span>Not yet available</span></div>'
+    if not any(c in versions for c in ("release", "dev")) and "legacy" in versions:
+        content += f'<a class="legacy-link" href="{quote(versions["legacy"]["path"], safe="/")}/index.html">Previous report ↗</a>'
+    unavailable = " unavailable" if not reports else ""
+    return f'<div class="project-card{unavailable}">{content}</div>'
 
 
 def pr_card(report: dict) -> str:
@@ -107,14 +124,20 @@ def write_landing(destination: Path, reports: list[dict], repository: str) -> No
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "assets").mkdir(exist_ok=True)
     shutil.copy2(assets / "landing.css", destination / "assets/landing.css")
-    packages = {r["package"]: r for r in reports if r["kind"] == "package"}
+    packages = {
+        p: [r for r in reports if r["kind"] == "package" and r["package"] == p]
+        for p in PROJECTS
+    }
+    package_count = sum(
+        r.get("channel") != "legacy" for r in reports if r["kind"] == "package"
+    )
     prs = [r for r in reports if r["kind"] == "pr"]
     # Keep prose/templates out of the publisher's artifact selection logic.
     # A self-contained CSS/SVG page also works from downloaded artifacts or file://.
     template = Template((assets / "landing.html").read_text())
     html = template.substitute(
-        project_cards="\n".join(project_card(p, packages.get(p)) for p in PROJECTS),
-        package_count=len(packages),
+        project_cards="\n".join(project_card(p, packages[p]) for p in PROJECTS),
+        package_count=package_count,
         pr_cards="\n".join(pr_card(r) for r in prs)
         if prs
         else (

@@ -153,6 +153,30 @@ to module details. Tablesort is bundled locally following
 [Zensical's integration](https://zensical.org/docs/authoring/data-tables/#sortable-tables),
 so table sorting does not need a CDN connection and works after instant navigation.
 
+## Release and development reports
+
+**Build Reports** rebuilds all six projects in two channels on every run: twelve
+independent jobs, each with a fresh build directory and compiler capture. The
+`release` channel resolves the latest stable, non-yanked source release on PyPI
+and pins its sdist URL/hash. The `dev` channel resolves the upstream default
+branch (currently `main` for all six projects) to an immutable Git commit and
+builds directly from that checkout, including submodules. Neither channel uses
+a prebuilt package wheel or cached compilation results.
+
+Both channels use the same locked conda-forge compiler/Python environment,
+`-O3` with debug disabled, and default Ninja parallelism. These package wheels
+use pip's isolated build dependencies and are not auditwheel-repaired; the
+separate PR workflow uses its manylinux wheel profiles. Exact source versions,
+commits, compiler settings, and isolated dependency versions accompany each
+report in `report-manifest.json` and `metrics.json`.
+
+Pages keeps the latest successful report independently at `PACKAGE/release/`
+and `PACKAGE/dev/`, with both links on each project card. A failed build does
+not replace the last successful report. Original `PACKAGE/` bookmarks point to
+the available release (or development report if no release exists). Older
+unversioned artifacts remain accessible during the transition. Artifacts have
+90-day retention; rerunning **Build Reports** refreshes all twelve reports.
+
 ## Comparing a pull request in CI
 
 Use **Actions → PR Build Report → Run workflow** on the default branch. Inputs:
