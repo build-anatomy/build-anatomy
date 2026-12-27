@@ -37,6 +37,7 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
         edges.append({p for name in inputs for p in producers[paths.output(name)]})
         executed.append(set() if stmt.rule == 'phony' else
                         {m for name in stmt.outputs for m in measured[paths.output(name)]})
+    output_consumers = defaultdict(set)
     candidates = defaultdict(set)
     inclusive = {}
     target_deps = defaultdict(set)
@@ -52,6 +53,9 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
             seen.add(node)
             pending.extend(edges[node] - seen)
         inclusive[target.id] = {m for node in seen for m in executed[node]}
+        for node in seen:
+            for output in statements[node].outputs:
+                output_consumers[paths.output(output)].add(target.id)
         # Ownership is a separate traversal: shared libraries and custom targets
         # retain their own commands rather than becoming consumer direct work.
         seen = set()
@@ -95,7 +99,9 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
         rows = [measurements[i] for i in sorted(ids)]
         cpu = [r['cpu_s'] for r in rows if r.get('cpu_s') is not None]
         rss = [r['peak_process_rss_bytes'] for r in rows if r.get('peak_process_rss_bytes') is not None]
-        return dict(duration_s=sum(r['duration'] for r in rows), commands=len(rows),
+        # Ninja durations have millisecond resolution. Sum integers to preserve
+        # the historical totals rather than accumulating float rounding noise.
+        return dict(duration_s=sum(round(r['duration'] * 1000) for r in rows) / 1000, commands=len(rows),
                     cpu_s=sum(cpu) if cpu else None, cpu_measured=len(cpu),
                     peak_process_rss_bytes=max(rss, default=None), rss_measured=len(rss))
 
@@ -131,6 +137,7 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
     targets.sort(key=lambda t: (-t['inclusive']['duration_s'], t['outputs'], t['id']))
     assigned = set().union(*direct.values()) if direct else set()
     return dict(schema_version=1, targets=targets,
+                output_consumers={o: sorted(ids) for o, ids in output_consumers.items()},
                 unassigned=totals(set(range(len(measurements))) - assigned),
                 ambiguous_commands=[dict(outputs=measurements[m].get('outputs', []), targets=sorted(ids))
                                     for m, ids in candidates.items() if len(ids) > 1],

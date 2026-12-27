@@ -62,6 +62,8 @@ class BuildReport:
     extension_modules: list[dict[str, Any]] = field(default_factory=list)
 
     metadata: Any | None = None
+    native_analysis: dict | None = None
+    profile: str = "auto"
 
     # Meson build configuration
     meson_buildtype: str | None = None
@@ -86,6 +88,7 @@ class BuildReport:
         ninja_jobs: int | None = None,
         log_df=None,
         metadata=None,
+        profile="auto",
     ) -> "BuildReport":
         """Create a BuildReport from analysis results.
 
@@ -148,15 +151,16 @@ class BuildReport:
             report.dependency_graph = ninja_build.build_dependency_graph()
             report.total_build_rules = len(ninja_build.build_statements)
 
-            # Analyze extension modules if we have both ninja_build and log data
-            if log_analysis and log_analysis.get("slowest_targets"):
-                from .analyzer import analyze_extension_modules
+        from .profiles import resolve_profile, project_extensions
+        from .native_targets import analyze_targets
 
-                # Reuse the same selected invocation as the scheduling analysis.
-                if log_df is not None:
-                    report.extension_modules = analyze_extension_modules(
-                        ninja_build, log_df, build_dir, metadata
-                    )
+        report.profile = resolve_profile(profile, metadata, ninja_build, wheel_path)
+        if metadata is not None:
+            report.native_analysis = analyze_targets(metadata, ninja_build, report.slowest_targets)
+        report.extension_modules = project_extensions(
+            metadata, report.native_analysis, ninja_build, log_df, build_dir, report.profile,
+            explicit_python=profile == "meson-python", wheel_contents=report.wheel_contents,
+        )
 
         if metadata is not None:
             report.meson_buildtype = metadata.configuration.get("buildtype")
@@ -171,13 +175,14 @@ class BuildReport:
 
         report.diagnostics = analyze_diagnostics(
             build_dir, ninja_build, (report.parallelism or {}).get("commands"),
-            report.wheel_contents, wheel_path,
+            report.wheel_contents, wheel_path, report.native_analysis, metadata,
         )
         from .header_exposure import analyze_headers
 
         if build_dir and (build_dir / "build.ninja").exists():
             report.header_exposure = analyze_headers(
-                build_dir, ninja_build, report.slowest_targets, report.extension_modules, metadata
+                build_dir, ninja_build, report.slowest_targets, report.extension_modules, metadata,
+                (report.native_analysis or {}).get("targets", []),
             )
         if build_dir and ninja_build is not None and (build_dir / "build.ninja").exists():
             from .impact import build_impact_index

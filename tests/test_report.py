@@ -37,9 +37,11 @@ def sample_log_analysis() -> dict:
 def sample_ninja_build():
     """Mock NinjaBuildFile object."""
 
+    from ninja_buildalyzer.ninja_parser import BuildStatement
+
     class MockNinjaBuild:
         compiler_deps = None
-        build_statements = [1, 2, 3, 4, 5]  # 5 statements
+        build_statements = [BuildStatement([f"out{i}"], "cc", []) for i in range(5)]
 
         def build_dependency_graph(self):
             return {

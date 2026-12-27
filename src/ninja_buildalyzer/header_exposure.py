@@ -147,7 +147,9 @@ def summarize_units(units: list[dict], ids: list[int]) -> dict:
     times = [units[u]["duration_s"] for u in ids if units[u]["duration_s"] is not None]
     cpus = [units[u]["cpu_s"] for u in ids if units[u]["cpu_s"] is not None]
     ext = set().union(*(set(units[u]["extensions"]) for u in ids))
+    targets = set().union(*(set(units[u].get("native_targets", [])) for u in ids))
     return dict(
+        native_targets=sorted(targets), native_target_count=len(targets),
         unit_ids=ids,
         compilation_units=len(ids),
         duration_s=sum(times) if times else None,
@@ -159,7 +161,7 @@ def summarize_units(units: list[dict], ids: list[int]) -> dict:
     )
 
 
-def analyze_headers(build_dir, build, measurements, extensions, metadata=None) -> dict | None:
+def analyze_headers(build_dir, build, measurements, extensions, metadata=None, native_targets=None) -> dict | None:
     """Compute invalidation reachability, counting each native command once.
 
     Explicit, implicit and discovered dependencies invalidate outputs. Order-only
@@ -255,6 +257,7 @@ def analyze_headers(build_dir, build, measurements, extensions, metadata=None) -
         coverage=coverage,
         units=units,
         extensions=extensions,
+        native_targets=[dict(id=t["id"], name=t["name"], outputs=t["outputs"]) for t in (native_targets or [])],
         headers=[],
         groups=[],
         notes=[],
@@ -275,6 +278,12 @@ def analyze_headers(build_dir, build, measurements, extensions, metadata=None) -
         return result
     unit_masks = [0] * len(statements)
     extension_masks = [0] * len(statements)
+    native_masks = [0] * len(statements)
+    for t, target in enumerate(native_targets or []):
+        for output in target["outputs"]:
+            node = owners.get(paths.absolute(output))
+            if node is not None:
+                native_masks[node] |= 1 << t
     for u, node in enumerate(unit_nodes):
         unit_masks[node] = 1 << u
     for e, extension in enumerate(extensions):
@@ -287,6 +296,7 @@ def analyze_headers(build_dir, build, measurements, extensions, metadata=None) -
         for parent in dependencies[node]:
             unit_masks[parent] |= unit_masks[node]
             extension_masks[parent] |= extension_masks[node]
+            native_masks[parent] |= native_masks[node]
     # Missing records for a generator/PCH upstream of a native unit also
     # weaken exposure coverage, even if the native unit's own record is valid.
     coverage = dependency_coverage(
@@ -295,6 +305,7 @@ def analyze_headers(build_dir, build, measurements, extensions, metadata=None) -
     result["coverage"] = coverage
     for u, node in enumerate(unit_nodes):
         units[u]["extensions"] = _ids(extension_masks[node])
+        units[u]["native_targets"] = _ids(native_masks[node])
 
     def totals(mask):
         return summarize_units(units, _ids(mask))

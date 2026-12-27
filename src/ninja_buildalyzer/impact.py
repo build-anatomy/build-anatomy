@@ -145,6 +145,7 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=
         source_inputs={k: sorted(v) for k, v in sorted(inputs.items())},
         definitions={k: sorted(v) for k, v in sorted(definitions.items())},
         extensions=[e["path"] for e in extensions],
+        native_targets=[dict(id=t.id, outputs=t.outputs, name=t.name) for t in metadata.targets],
         notes=notes,
         coverage=coverage,
         status="partial" if notes else "complete",

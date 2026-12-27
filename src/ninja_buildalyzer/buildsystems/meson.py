@@ -75,7 +75,7 @@ def read_metadata(build_dir: Path) -> BuildMetadata:
             installs.extend(data.installed[p] for p in outputs
                             if isinstance(data.installed.get(p), str) and data.installed[p] not in installs)
             data.targets.append(NativeTarget(
-                id=identity, name=raw.get("name", outputs[0] if outputs else identity),
+                id=identity, name=raw.get("name", data.paths.output(outputs[0]) if outputs else identity),
                 kind=raw.get("type", "unknown"),
                 outputs=[data.paths.output(p) for p in outputs],
                 compile_groups=compile_groups, link_groups=link_groups,

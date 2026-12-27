@@ -69,3 +69,32 @@ def test_shared_unowned_command_is_explicitly_ambiguous(tmp_path):
     assert len(result['ambiguous_commands']) == 2
     assert result['unassigned']['duration_s'] == 3
     assert [t['direct']['duration_s'] for t in result['targets']] == [5, 4]
+
+
+def test_native_plugin_and_python_projection(tmp_path):
+    from ninja_buildalyzer.report import BuildReport
+    data, build, measured = fixture(tmp_path)
+    data.build_system = 'meson'
+    data.targets[-1].installed = True
+    report = BuildReport.from_analysis(dict(slowest_targets=measured), build, metadata=data, profile='meson')
+    assert not report.extension_modules
+    assert len(report.native_analysis['targets']) == 3
+    report = BuildReport.from_analysis(dict(slowest_targets=measured), build, metadata=data, profile='meson-python')
+    assert report.extension_modules[0]['cumulative_time'] == 8
+    assert report.extension_modules[0]['native_target_id'] == 'plugin'
+    data.targets.append(NativeTarget('py', 'binding', 'shared module', ['binding.abi3.so'], installed=True))
+    report = BuildReport.from_analysis(dict(slowest_targets=measured), build, metadata=data)
+    assert [e['name'] for e in report.extension_modules] == ['binding']
+
+
+def test_native_header_consumers_exclude_order_only_edges(tmp_path):
+    from ninja_buildalyzer.header_exposure import analyze_headers
+    data, build, measured = fixture(tmp_path)
+    build.compiler_deps = {'inputs': {'a.o': ['shared.h']}, 'statuses': {'a.o': 'VALID'}}
+    build.build_statements[2].order_only_deps.append('order.h')
+    targets = analyze_targets(data, build, measured)['targets']
+    headers = analyze_headers(tmp_path, build, measured, [], data, targets)
+    header = next(h for h in headers['headers'] if h['path'] == 'shared.h')
+    assert header['native_target_count'] == 3
+    assert header['extension_count'] == 0
+    assert 'order.h' not in [h['path'] for h in headers['headers']]

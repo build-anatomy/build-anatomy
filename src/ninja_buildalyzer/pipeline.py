@@ -54,7 +54,7 @@ def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildRep
     report = BuildReport.from_analysis(
         log_analysis=snapshot.timing, ninja_build=snapshot.ninja,
         build_dir=inputs.build_dir, title=title, wheel_path=inputs.wheel,
-        ninja_jobs=inputs.ninja_jobs, log_df=snapshot.executions, metadata=snapshot.metadata,
+        ninja_jobs=inputs.ninja_jobs, log_df=snapshot.executions, metadata=snapshot.metadata, profile=inputs.profile,
     )
     if "headers" in inputs.settings:
         from .header_components import group_components
