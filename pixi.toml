@@ -17,6 +17,7 @@ ipython = "ipython"
 analyze = "ninja-buildalyzer analyze"
 graph = "ninja-buildalyzer graph"
 report = "ninja-buildalyzer report"
+native-smoke = { cmd = "pytest tests/test_native_driver.py -q", depends-on = ["build"] }
 
 [dependencies]
 python = ">=3.11"
@@ -43,9 +44,11 @@ ninja = "*"
 openblas = "*"
 pkg-config = "*"
 llvm-openmp = "*"
+meson = ">=1.13.1,<2"
 
 [environments]
 build-deps = { features = ["build-deps"], no-default-feature = true }
+native-build = { features = ["build-deps"] }
 workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
 browser-tests = { features = ["browser-tests"] }
 
