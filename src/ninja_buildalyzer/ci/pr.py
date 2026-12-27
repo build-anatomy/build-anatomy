@@ -224,6 +224,7 @@ def collect_data(output: Path, destination: Path) -> None:
     build = output / "build"
     for name in (
         ".ninja_log",
+        "compiler-deps.json",
         "build.ninja",
         "compile_commands.json",
         "meson-info",

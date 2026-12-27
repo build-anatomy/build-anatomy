@@ -90,10 +90,12 @@ def analyze_build_log(
     }
     if resources is not None:
         from .capture import attach_resources
+        from .parallelism import recorded_jobs
 
         results["resource_summary"] = attach_resources(
             slowest_targets, Path(log_path).parent, resources,
         )
+        results["ninja_jobs"] = recorded_jobs(resources)
     return results
 
 

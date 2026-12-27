@@ -54,7 +54,7 @@ def generate_zensical_config(
         f"{site_url}"
         "use_directory_urls = false\n"
         f"nav = [{', '.join(nav)}]\n"
-        'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/image-zoom.js"]\n'
+        'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/parallelism.js", "js/image-zoom.js"]\n'
         'extra_css = ["css/report.css"]\n'
         "\n[project.theme]\n"
         f"features = {json.dumps(features)}\n"
@@ -122,6 +122,8 @@ def generate_docs_directory(
         (docs_dir / "wheel-size.json").write_text(
             json.dumps(report.wheel_contents, indent=2) + "\n"
         )
+    if report.parallelism is not None:
+        (docs_dir / "parallelism.json").write_text(json.dumps(report.parallelism, indent=2) + "\n")
 
     # Add custom JS for double-click-to-open on images
     js_dir = docs_dir / "js"
@@ -135,6 +137,7 @@ def generate_docs_directory(
         js_dir / "tablesort-LICENSE.txt",
     )
     shutil.copy(package_dir / "assets" / "report-tables.js", js_dir)
+    shutil.copy(package_dir / "assets" / "parallelism.js", js_dir)
     css_dir = docs_dir / "css"
     css_dir.mkdir(exist_ok=True)
     shutil.copy(package_dir / "assets" / "report.css", css_dir)

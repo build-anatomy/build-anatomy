@@ -44,6 +44,7 @@ class BuildReport:
     total_targets: int = 0
     slowest_targets: list[dict[str, Any]] = field(default_factory=list)
     resource_summary: dict[str, int] | None = None
+    parallelism: dict[str, Any] | None = None
 
     # Dependency analysis (from build.ninja)
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
@@ -78,6 +79,7 @@ class BuildReport:
         build_dir: Path | None = None,
         title: str = "Build Report",
         wheel_path: Path | None = None,
+        ninja_jobs: int | None = None,
     ) -> "BuildReport":
         """Create a BuildReport from analysis results.
 
@@ -87,6 +89,7 @@ class BuildReport:
             build_dir: Path to build directory
             title: Report title
             wheel_path: Built wheel to inspect for download and installed sizes
+            ninja_jobs: Recorded job limit for the measured build; 0 means unlimited
 
         Returns:
             Populated BuildReport
@@ -103,6 +106,20 @@ class BuildReport:
             report.total_targets = log_analysis.get("total_targets", 0)
             report.slowest_targets = log_analysis.get("slowest_targets", [])
             report.resource_summary = log_analysis.get("resource_summary")
+
+        log_df = None
+        if build_dir and (build_dir / ".ninja_log").exists():
+            from .analyzer import parse_ninja_log
+            from .compiler_dependencies import load_dependencies
+            from .parallelism import analyze_parallelism
+
+            if ninja_build is not None:
+                load_dependencies(build_dir, ninja_build)
+            log_df = parse_ninja_log(build_dir / ".ninja_log")
+            report.parallelism = analyze_parallelism(
+                log_df, ninja_build,
+                jobs=ninja_jobs if ninja_jobs is not None else (log_analysis or {}).get("ninja_jobs"),
+            )
 
         if build_dir:
             # Commands can produce several outputs. Inspect each actual file in
@@ -122,16 +139,13 @@ class BuildReport:
 
             # Analyze extension modules if we have both ninja_build and log data
             if log_analysis and log_analysis.get("slowest_targets"):
-                from .analyzer import analyze_extension_modules, parse_ninja_log
+                from .analyzer import analyze_extension_modules
 
-                # We need the raw DataFrame, so re-parse if we have build_dir
-                if build_dir:
-                    log_path = build_dir / ".ninja_log"
-                    if log_path.exists():
-                        log_df = parse_ninja_log(log_path)
-                        report.extension_modules = analyze_extension_modules(
-                            ninja_build, log_df, build_dir
-                        )
+                # Reuse the same selected invocation as the scheduling analysis.
+                if log_df is not None:
+                    report.extension_modules = analyze_extension_modules(
+                        ninja_build, log_df, build_dir
+                    )
 
         # Read Meson build info if available
         if build_dir:
@@ -361,6 +375,7 @@ class SummarySection:
                 "- [Dependency Analysis](dependencies.html)",
                 "- [Extension Modules](extension_modules.html)",
                 "- [Package Size](package_size.html)",
+                "- [Critical Path and Parallelism](parallelism.html)",
             ]
         )
 
@@ -807,6 +822,22 @@ class PackageSizeSection:
         from .package_size import render_package_size
 
         return render_package_size(report.wheel_contents, build_type=report.meson_buildtype)
+
+
+@register_section
+class ParallelismSection:
+    @property
+    def name(self) -> str:
+        return "Critical path & parallelism"
+
+    @property
+    def filename(self) -> str:
+        return "parallelism"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        from .parallelism_page import render_parallelism
+
+        return render_parallelism(report.parallelism)
 
 
 def generate_all_sections(report: BuildReport) -> dict[str, str]:

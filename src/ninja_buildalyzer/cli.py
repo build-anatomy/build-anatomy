@@ -279,6 +279,7 @@ def graph(
     help="Built wheel to inspect for download and installed-size breakdowns.",
 )
 @click.option("--site-url", help="Published report URL; enables instant navigation.")
+@click.option("--ninja-jobs", type=click.IntRange(min=0), help="Job limit used for the measured build (0: unlimited). Annotates the report; does not run or configure Ninja.")
 def report(
     build_dir: str,
     output_dir: str,
@@ -289,6 +290,7 @@ def report(
     resources: Path | None,
     site_url: str | None,
     wheel: Path | None,
+    ninja_jobs: int | None,
 ) -> None:
     """Generate a Zensical website with build analysis.
 
@@ -332,6 +334,7 @@ def report(
         build_dir=build_path,
         title=title,
         wheel_path=wheel,
+        ninja_jobs=ninja_jobs,
     )
     build_report.site_url = site_url
 

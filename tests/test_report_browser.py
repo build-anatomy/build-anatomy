@@ -451,3 +451,44 @@ def test_package_size_distribution_sorting_and_navigation(browser, package_size_
         expect(page.locator('a[href="wheel-size.json"]')).to_be_visible()
     finally:
         page.close()
+
+
+@pytest.fixture(scope="module")
+def parallelism_site(tmp_path_factory):
+    from ninja_buildalyzer.parallelism import analyze_parallelism
+    from tests.test_parallelism import log, manifest
+
+    root = tmp_path_factory.mktemp("parallelism")
+    build = manifest(root, "build gen: generate\nbuild slow: cc gen\nbuild fast: cc gen\nbuild link: link slow fast\nbuild independent: cc\n")
+    frame = log(("gen", 0, 10), ("slow", 10, 50), ("fast", 10, 30), ("link", 50, 60), ("independent", 0, 50))
+    report = BuildReport(parallelism=analyze_parallelism(frame, build, jobs=4))
+    return generate_site(report, root / "report")
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
+def test_parallelism_inspection_and_critical_path_links(browser, parallelism_site, width):
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    try:
+        page.goto((parallelism_site / "parallelism.html").as_uri())
+        expect(page.locator(".parallelism-explorer")).to_have_attribute("data-ready", "true")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(page.locator(".parallelism-chart svg")).to_contain_text("Configured: 4 jobs")
+        slider = page.get_by_role("slider", name="Inspect build time")
+        slider.evaluate("node => { node.value = 15; node.dispatchEvent(new Event('input')); }")
+        expect(page.locator(".parallelism-readout")).to_contain_text("3 active jobs")
+        expect(page.locator(".parallelism-readout")).to_contain_text("Selected path: slow")
+        slider.focus()
+        slider.press("End")
+        expect(page.locator(".parallelism-readout")).to_contain_text("0 active jobs")
+        link = page.locator('svg a[href="#parallel-command-1"]')
+        link.focus()
+        link.press("Enter")
+        expect(page.locator("tr:target")).to_have_attribute("id", "parallel-command-1")
+        table = page.locator(".parallelism-table table")
+        table.get_by_role("columnheader", name="Model slack (s)", exact=False).click()
+        slack = table.locator("tbody tr td:nth-child(3)").all_text_contents()
+        assert [float(value) for value in slack] == sorted(float(value) for value in slack)
+        assert (parallelism_site / "parallelism.json").exists()
+    finally:
+        page.close()

@@ -19,6 +19,7 @@ import zipfile
 from packaging.version import Version, InvalidVersion
 
 from ninja_buildalyzer.capture import capture_build
+from ninja_buildalyzer.compiler_dependencies import capture_dependencies
 from .github import GitHub, sha
 from .wheel import verify_release
 
@@ -196,6 +197,8 @@ def build(output: Path, python: str) -> int:
     os.environ.update(CCACHE_DISABLE="1", SCCACHE_DISABLE="1", TMPDIR=str(temporary))
     try:
         status = capture_build(output / "resources", args, COMPILERS)
+        if (output / "build/build.ninja").exists():
+            capture_dependencies(output / "build")
         if status:
             raise RuntimeError(f"Wheel build exited with status {status}")
         metadata["flags"] = verify_release(output / "build")

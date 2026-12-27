@@ -23,6 +23,11 @@ class BuildStatement:
     order_only_deps: list[str] = field(default_factory=list)
     implicit_outputs: list[str] = field(default_factory=list)
     validations: list[str] = field(default_factory=list)
+    pool: str = ""
+    uses_lto: bool = False
+    deps: str = ""
+    depfile: str = ""
+    discovered_deps: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -32,6 +37,11 @@ class NinjaBuildFile:
     build_statements: list[BuildStatement] = field(default_factory=list)
     rules: dict[str, dict[str, str]] = field(default_factory=dict)
     variables: dict[str, str] = field(default_factory=dict)
+    pools: dict[str, int] = field(default_factory=lambda: {"console": 1})
+    loaded_dyndeps: list[str] = field(default_factory=list)
+    missing_dyndeps: list[str] = field(default_factory=list)
+    manifest_files: list[str] = field(default_factory=list)
+    compiler_deps: dict | None = None
 
     def get_dependencies(self, target: str) -> set[str]:
         """Get all direct dependencies for a target.
@@ -44,7 +54,12 @@ class NinjaBuildFile:
         """
         for stmt in self.build_statements:
             if target in stmt.outputs:
-                return set(stmt.inputs + stmt.implicit_deps + stmt.order_only_deps)
+                return set(
+                    stmt.inputs
+                    + stmt.implicit_deps
+                    + stmt.order_only_deps
+                    + stmt.discovered_deps
+                )
         return set()
 
     def get_all_dependencies(self, target: str) -> set[str]:
@@ -82,7 +97,12 @@ class NinjaBuildFile:
         """
         dependents: set[str] = set()
         for stmt in self.build_statements:
-            all_deps = set(stmt.inputs + stmt.implicit_deps + stmt.order_only_deps)
+            all_deps = set(
+                stmt.inputs
+                + stmt.implicit_deps
+                + stmt.order_only_deps
+                + stmt.discovered_deps
+            )
             if target in all_deps:
                 dependents.update(stmt.outputs)
         return dependents
@@ -95,7 +115,12 @@ class NinjaBuildFile:
         """
         graph: dict[str, set[str]] = {}
         for stmt in self.build_statements:
-            deps = set(stmt.inputs + stmt.implicit_deps + stmt.order_only_deps)
+            deps = set(
+                stmt.inputs
+                + stmt.implicit_deps
+                + stmt.order_only_deps
+                + stmt.discovered_deps
+            )
             for output in stmt.outputs:
                 graph[output] = deps
         return graph
@@ -238,6 +263,11 @@ def parse_ninja_file(path: str | Path) -> NinjaBuildFile:
         if filename in active:
             raise ValueError(f"Recursive Ninja include: {filename}")
         active.add(filename)
+        result.manifest_files.append(
+            str(filename.relative_to(root))
+            if filename.is_relative_to(root)
+            else str(filename)
+        )
         lines = list(_iter_logical_lines(filename.read_text()))
         i = 0
         while i < len(lines):
@@ -279,6 +309,8 @@ def parse_ninja_file(path: str | Path) -> NinjaBuildFile:
                 if kind == "rule":
                     rules[value] = bindings
                     result.rules.setdefault(value, bindings)
+                elif kind == "pool":
+                    result.pools[value] = int(bindings["depth"])
                 elif kind == "build":
                     edge_vars = variables.new_child(bindings)
                     stmt = _parse_build_line(stripped, edge_vars)
@@ -303,15 +335,30 @@ def parse_ninja_file(path: str | Path) -> NinjaBuildFile:
     }
     seen: set[Path] = set()
     for stmt, variables, rule in dynamic:
+        special = {
+            "in": " ".join(stmt.inputs),
+            "out": " ".join(o for o in stmt.outputs if o not in stmt.implicit_outputs),
+        }
+        for key in ("deps", "depfile"):
+            value = variables.maps[0].get(
+                key,
+                _expand(
+                    rule.get(key, variables.get(key, "")), ChainMap(special, variables)
+                ),
+            )
+            setattr(stmt, key, value)
+        # Pool bindings on an edge override its rule, including an explicit
+        # empty binding. Pools limit scheduling; they are not dependency edges.
+        stmt.pool = variables.maps[0].get(
+            "pool", _expand(rule.get("pool", variables.get("pool", "")), variables)
+        )
+        command = _expand(rule.get("command", ""), variables)
+        stmt.uses_lto = bool(
+            re.search(r"(?:^|\s)(?:-flto(?:=\S+)?|-ipo|/LTCG|/GL)(?:\s|$)", command)
+        )
         if "dyndep" in variables:
             name = variables["dyndep"]
         else:
-            special = {
-                "in": " ".join(stmt.inputs),
-                "out": " ".join(
-                    o for o in stmt.outputs if o not in stmt.implicit_outputs
-                ),
-            }
             name = _expand(rule.get("dyndep", ""), ChainMap(special, variables))
         if not name:
             continue
@@ -319,9 +366,16 @@ def parse_ninja_file(path: str | Path) -> NinjaBuildFile:
         if filename in seen:
             continue
         seen.add(filename)
+        result.manifest_files.append(
+            str(filename.relative_to(root))
+            if filename.is_relative_to(root)
+            else str(filename)
+        )
         if not filename.exists():
+            result.missing_dyndeps.append(str(filename))
             warnings.warn(f"Missing Ninja dyndep file: {filename}", stacklevel=2)
             continue
+        result.loaded_dyndeps.append(str(filename))
         for line in _iter_logical_lines(filename.read_text()):
             if not line.startswith("build "):
                 continue

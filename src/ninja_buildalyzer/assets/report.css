@@ -199,6 +199,23 @@ th[aria-sort] .report-sort-indicator { opacity: 1; }
 .size-share-bar { position: absolute; top: .3rem; bottom: .3rem; left: 0; opacity: .2; border-radius: .2rem; }
 .size-share span:last-child { position: relative; }
 
+.parallelism-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.parallelism-explorer { border: 1px solid var(--report-border); border-radius: .5rem; padding: .6rem; background: #fff; }
+.parallelism-chart { overflow-x: auto; }
+.parallelism-chart svg { display: block; min-width: 650px; width: 100%; }
+.parallelism-chart text { font-size: 12px; fill: #344663; }
+.parallelism-chart a:hover rect, .parallelism-chart a:focus-visible rect { stroke: #344663; stroke-width: 2; }
+.parallelism-slider { display: flex; align-items: center; gap: .6rem; font-size: .65rem; }
+.parallelism-slider input { flex: 1; min-width: 0; accent-color: #3854a6; }
+.parallelism-readout { font-size: .65rem; color: #526179; overflow-wrap: anywhere; min-height: 2.8em; }
+.parallelism-table { overflow-x: auto; }
+.parallelism-table table { min-width: 36rem; }
+.parallelism-table td:first-child { width: 55%; }
+.parallelism-table td:not(:first-child) { text-align: right; white-space: nowrap; }
+.parallelism-table small { display: block; color: #63718a; margin-top: .3rem; }
+.parallelism-table tr { scroll-margin-top: 5rem; }
+.md-typeset .parallelism-table tr:target td { background: #fff2dc; }
+
 @media (max-width: 76.25em) {
   .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

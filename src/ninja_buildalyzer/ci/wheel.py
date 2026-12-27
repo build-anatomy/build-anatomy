@@ -21,6 +21,7 @@ import time
 import tomllib
 
 from ninja_buildalyzer.capture import capture_build
+from ninja_buildalyzer.compiler_dependencies import capture_dependencies
 from .logs import run_logged
 
 
@@ -231,6 +232,10 @@ def run(source: Path, output: Path, *, repair: bool = True) -> int:
             os.environ.update(old_env)
             os.chdir(old_cwd)
         metadata["stages"]["wheel_backend"] = time.monotonic() - start
+        # Snapshot while objects and the container's Ninja still exist. Reports
+        # are generated on the host later, possibly after cleaning the objects.
+        if (build_dir / "build.ninja").exists():
+            capture_dependencies(build_dir)
         if status:
             raise RuntimeError(f"Wheel build exited with status {status}")
         metadata["flags"] = verify_release(build_dir)

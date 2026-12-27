@@ -161,10 +161,12 @@ def test_data_collection_excludes_objects_and_venv(tmp_path):
     work, data = tmp_path / "work", tmp_path / "data"
     (work / "build").mkdir(parents=True)
     (work / "build/.ninja_log").write_text("log")
+    (work / "build/compiler-deps.json").write_text('{"records": {}}')
     (work / "build/heavy.o").write_bytes(b"object")
     (work / "container.log").write_text("failure")
     collect_data(work, data)
     assert (data / "ninja-log.txt").read_text() == "log"
+    assert (data / "compiler-deps.json").read_text() == '{"records": {}}'
     assert (data / "container.log").read_text() == "failure"
     assert not (data / "heavy.o").exists()
 
