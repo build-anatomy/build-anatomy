@@ -32,7 +32,20 @@ def _explanation():
     ]
 
 
+def _consumer_view(data):
+    """Keep Python exports stable; select native consumer fields for native UI."""
+    if not data or data.get("extensions") or not data.get("native_targets"):
+        return data
+    def row(value):
+        return {**value, "extensions": value.get("native_targets", []),
+                "extension_count": value.get("native_target_count", 0)}
+    return {**data, "extensions": data["native_targets"], "consumer_label": "build targets",
+            **{key: [row(v) for v in data.get(key, [])] for key in ("headers", "groups", "components", "units")},
+            "summary": row(data.get("summary", {}))}
+
+
 def render_headers(data: dict | None) -> str:
+    data = _consumer_view(data)
     lines = ["# Header dependencies", "", *_explanation()]
     if data is None:
         return "\n".join(
@@ -73,7 +86,7 @@ def render_headers(data: dict | None) -> str:
             ]
         lines += [
             '<div class="size-table-scroll header-groups"><table><thead><tr>',
-            "<th>Component</th><th>Headers</th><th>Compilation units</th><th>Associated CPU (s)</th><th>Associated duration (s)</th><th>Extensions</th>",
+            f"<th>Component</th><th>Headers</th><th>Compilation units</th><th>Associated CPU (s)</th><th>Associated duration (s)</th><th>{data.get('consumer_label', 'extensions').capitalize()}</th>",
             "</tr></thead><tbody>",
         ]
         for c in components:
@@ -119,12 +132,12 @@ def _header_table(payload, show_dependency=False):
         ("compilation_units", "Compilation units"),
         ("cpu_s", "Associated CPU (s)"),
         ("duration_s", "Associated duration (s)"),
-        ("extension_count", "Extensions"),
+        ("extension_count", payload.get("consumer_label", "extensions").capitalize()),
     ]
     return [
         f'<div id="header-exposure" data-show-dependency="{str(show_dependency).lower()}">',
         '<div class="header-controls"><label>Search <input id="header-search" type="search" placeholder="Path or dependency"></label>',
-        '<label>Show <select id="header-filter"><option value="all">All component headers</option><option value="generated">Generated headers</option><option value="universal">At least 90% of extensions</option></select></label></div>',
+        f'<label>Show <select id="header-filter"><option value="all">All component headers</option><option value="generated">Generated headers</option><option value="universal">At least 90% of {payload.get("consumer_label", "extensions")}</option></select></label></div>',
         '<p id="header-count" aria-live="polite"></p>',
         '<div class="size-table-scroll"><table id="header-table" data-sortable-ready="true" data-report-table="true"><thead><tr>',
         *[
@@ -143,6 +156,8 @@ def _header_table(payload, show_dependency=False):
 
 
 def render_component(data: dict, component: dict) -> str:
+    data = _consumer_view(data)
+    component = next(c for c in data["components"] if c["filename"] == component["filename"])
     lines = [
         f"# {target_label(component['name'])}",
         "",
@@ -168,7 +183,7 @@ def render_component(data: dict, component: dict) -> str:
             "—" if component["cpu_s"] is None else f"{component['cpu_s']:.1f}s",
             f"{component['cpu_measured_units']}/{component['compilation_units']} measured",
         ),
-        ("Extensions", component["extension_count"], "Affected by these compilations"),
+        (data.get("consumer_label", "extensions").capitalize(), component["extension_count"], "Affected by these compilations"),
     ):
         lines.append(
             f'<div class="report-card report-card--time"><span class="report-card-label">{label}</span><strong class="report-card-value">{value}</strong><span class="report-card-context">{context}</span></div>'
@@ -177,7 +192,7 @@ def render_component(data: dict, component: dict) -> str:
         "</div>",
         "",
         "Search full paths, sort by affected work or fan-out, and select a header to inspect its compilation units. "
-        "The near-universal filter uses all extensions in the build. Missing measurements are unknown, not zero.",
+        f"The near-universal filter uses all {data.get('consumer_label', 'extensions')} in the build. Missing measurements are unknown, not zero.",
         "",
     ]
     if component["category"] == "other" and data["component_grouping"]["folded"]:

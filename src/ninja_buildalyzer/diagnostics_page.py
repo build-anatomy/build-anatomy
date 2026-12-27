@@ -19,7 +19,7 @@ def _notes(check: dict) -> list[str]:
     return [f"{target_label(note)}\n" for note in check["notes"]]
 
 
-def render_diagnostics(data: dict | None) -> str:
+def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
     lines = ["# Build diagnostics", ""]
     if data is None:
         return "\n".join(
@@ -62,6 +62,8 @@ def render_diagnostics(data: dict | None) -> str:
             "unexpected-installed-files",
         ),
     ):
+        if check is installation and not include_installation:
+            continue
         value = "—" if check["status"] == "unavailable" else str(count)
         lines.append(
             f'<a class="report-card report-card--time" href="#{anchor}"><span class="report-card-label">{label}</span>'
@@ -209,6 +211,8 @@ def render_diagnostics(data: dict | None) -> str:
                     "",
                 ]
             )
+    if not include_installation:
+        return "\n".join(lines + ["", "[Download all diagnostic evidence](diagnostics.json).", ""])
     lines.extend(["", "## Unexpected installed files", ""])
     lines += _notes(installation)
     if installation["status"] != "unavailable":

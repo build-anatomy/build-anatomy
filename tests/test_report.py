@@ -529,7 +529,8 @@ class TestGenerateAllSections:
         assert "index" in sections
         assert "timing" in sections
         assert "dependencies" in sections
-        assert "extension_modules" in sections
+        assert "extension_modules" not in sections
+        assert "package_size" not in sections
 
     def test_section_content_is_markdown(self, sample_log_analysis: dict) -> None:
         """Test that section content is valid markdown."""

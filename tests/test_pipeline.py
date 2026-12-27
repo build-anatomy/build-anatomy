@@ -10,7 +10,7 @@ def test_shared_analysis_and_multioutput_without_rendering(tmp_path, monkeypatch
     (root / ".ninja_log").write_text(
         "# ninja log v7\n0\t2000\t0\ta.o\tab\n0\t2000\t0\tb.o\tab\n"
     )
-    snapshot = read_inputs(BuildInputs(root))
+    snapshot = read_inputs(BuildInputs(root, profile="meson-python"))
     report = analyze(snapshot)
     expected = metrics(report)
     assert expected["duration"] == 2

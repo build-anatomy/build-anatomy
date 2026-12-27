@@ -4,6 +4,7 @@
 
   const numericHeaders = new Set([
     "Duration", "CPU Time", "Peak RSS (MiB)", "Cumulative Time",
+    "Direct work (s)", "Inclusive work (s)", "CPU (s)", "Output size (MiB)", "Build targets",
     "File Size (MiB)", "Dependencies", "Count", "Measured work", "Outputs", "Copies",
     "Installed (MB)", "Wheel (MB)", "Repeated installed (MB)", "Headers", "Compilation units", "Associated CPU (s)", "Associated duration (s)", "Extensions"
   ]);
@@ -28,6 +29,17 @@
   });
 
   function initializeTables() {
+    document.querySelectorAll("input[data-filter-table]").forEach(input => {
+      if (input.dataset.ready) return;
+      input.dataset.ready = "true";
+      input.addEventListener("input", () => {
+        const table = document.getElementById(input.dataset.filterTable);
+        if (!table) return;
+        for (const row of table.tBodies[0].rows) {
+          row.hidden = !row.textContent.toLowerCase().includes(input.value.toLowerCase());
+        }
+      });
+    });
     document.querySelectorAll("article table").forEach(table => {
       if (!table.tHead || table.dataset.sortableReady) return;
       table.dataset.sortableReady = "true";

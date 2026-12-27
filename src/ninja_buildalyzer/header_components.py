@@ -207,6 +207,7 @@ def component_payload(data: dict, component: dict) -> dict:
     return dict(
         units=[data["units"][i] for i in unit_ids],
         extensions=data["extensions"],
+        consumer_label=data.get("consumer_label", "extensions"),
         headers=[
             {
                 **data["headers"][i],

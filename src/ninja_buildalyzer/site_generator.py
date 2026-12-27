@@ -27,12 +27,12 @@ def generate_zensical_config(
     Returns:
         Path to generated zensical.toml
     """
-    from .report import get_registered_sections
+    from .report import selected_sections
 
     # JSON's quoted strings are also TOML basic strings. Serialize each dynamic
     # string rather than interpolating titles or section names into TOML syntax.
     nav = []
-    for section_class in get_registered_sections():
+    for section_class in selected_sections(report):
         section = section_class()
         nav.append(
             "{"
@@ -114,6 +114,45 @@ def generate_docs_directory(
                 trace_path, timeline_path, project_name=report.project_name
             )
             report.timeline_png_path = timeline_path
+
+    # Remove only files owned by disabled sections, including previous exports.
+    # This matters when reusing one report directory for different capabilities.
+    from .report import selected_sections, get_registered_sections
+    selected = {s().filename for s in selected_sections(report)}
+    for section in get_registered_sections():
+        if section().filename not in selected:
+            (docs_dir / (section().filename + ".md")).unlink(missing_ok=True)
+            (output_dir / "site" / (section().filename + ".html")).unlink(missing_ok=True)
+    for section, directory, export in [("extension_modules", "extensions", None),
+                                       ("build_targets", "targets", "native-targets.json"),
+                                       ("package_size", None, "wheel-size.json")]:
+        if section not in selected:
+            if directory:
+                shutil.rmtree(docs_dir / directory, ignore_errors=True)
+                shutil.rmtree(output_dir / "site" / directory, ignore_errors=True)
+            if export:
+                (docs_dir / export).unlink(missing_ok=True)
+                (output_dir / "site" / export).unlink(missing_ok=True)
+    if "build_targets" in selected:
+        from .native_page import render_target
+        from .target_settings import TargetSettings
+        settings = TargetSettings(report.build_dir, ninja_build, report.metadata)
+        directory = docs_dir / "targets"
+        directory.mkdir(exist_ok=True)
+        current = set()
+        for target in report.native_analysis["targets"]:
+            path = docs_dir / target["filename"]
+            data = settings.for_target(target["outputs"][0]) if target["outputs"] else {
+                "target": target, "dependencies": [], "notes": [],
+            }
+            for suffix in (".md", ".settings.json"):
+                current.add(path.name + suffix)
+            path.with_suffix(".md").write_text(render_target(target, report.native_analysis, data))
+            path.with_suffix(".settings.json").write_text(json.dumps(data, indent=2) + "\n")
+        for old in directory.iterdir():
+            if old.name not in current and re.fullmatch(r"[0-9a-f]{16}\.(md|settings\.json)", old.name):
+                old.unlink()
+        (docs_dir / "native-targets.json").write_text(json.dumps(report.native_analysis, indent=2) + "\n")
 
     # Generate all section markdown files
     sections = generate_all_sections(report)

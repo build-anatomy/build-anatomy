@@ -217,6 +217,21 @@ def get_registered_sections() -> list[type[ReportSection]]:
     return list(_section_registry)
 
 
+def selected_sections(report: BuildReport) -> list[type[ReportSection]]:
+    """One capability decision for navigation, index links and generated pages."""
+    enabled = {
+        "extension_modules": bool(report.extension_modules),
+        "package_size": report.wheel_contents is not None,
+        "build_targets": bool((report.native_analysis or {}).get("targets")),
+    }
+    sections = [s for s in _section_registry if enabled.get(s().filename, True)]
+    native = next((s for s in sections if s().filename == "build_targets"), None)
+    if native:
+        sections.remove(native)
+        sections.insert(3, native)
+    return sections
+
+
 def target_label(name: str, *, full_path: str | None = None) -> str:
     """Keep target identity intact in tables, with wrapping supplied by CSS.
 
@@ -301,6 +316,14 @@ class SummarySection:
              "Single file · before wheel packaging" if report.largest_output else "Not available",
              "#build-information"),
         ]
+        if not report.extension_modules:
+            cards[2] = ("size", "Build targets", str(len((report.native_analysis or {}).get("targets", []))),
+                        "Configured native targets", "build_targets.html" if (report.native_analysis or {}).get("targets") else "dependencies.html")
+        if report.wheel_contents is None:
+            cards[3] = ("time", "Total command work", f"{sum(durations):.1f}s",
+                        "Sum of command durations", "timing.html")
+        if report.profile != "meson-python":
+            cards[-1] = (*cards[-1][:3], "Single build-tree file" if report.largest_output else "Not available", cards[-1][-1])
         lines.extend(["## Key Metrics", "", '<div class="report-metrics">'])
         for metric, label, value, context, link in cards:
             lines.append(
@@ -349,6 +372,12 @@ class SummarySection:
             lines.extend(info_rows)
             lines.append("")
 
+        if report.metadata and report.metadata.notes:
+            lines.extend(['!!! warning "Partial build metadata"', ''])
+            lines.extend("    " + target_label(note) + "\n" for note in report.metadata.notes)
+        if report.metadata and not report.metadata.targets_available:
+            lines.extend(["Configured target metadata is unavailable; timing and Ninja graph analysis remain available.", ""])
+
         # Add Perfetto trace viewer button if trace exists
         if report.trace_json_path and report.trace_json_path.exists():
             trace_data = report.trace_json_path.read_text()
@@ -368,17 +397,9 @@ class SummarySection:
                 lines.append(f"| {name} | {target['duration']:.2f}s |")
             lines.append("")
 
-        lines.extend(
-            [
-                "## Report Sections",
-                "",
-                "- [Timing Analysis](timing.html)",
-                "- [Dependency Analysis](dependencies.html)",
-                "- [Extension Modules](extension_modules.html)",
-                "- [Package Size](package_size.html)",
-                "- [Critical Path and Parallelism](parallelism.html)",
-            ]
-        )
+        lines.extend(["## Report Sections", ""])
+        lines.extend(f"- [{section().name}]({section().filename}.html)"
+                     for section in selected_sections(report) if section().filename != "index")
 
         return "\n".join(lines)
 
@@ -878,7 +899,17 @@ class DiagnosticsSection:
     def generate_markdown(self, report: BuildReport) -> str:
         from .diagnostics_page import render_diagnostics
 
-        return render_diagnostics(report.diagnostics)
+        return render_diagnostics(report.diagnostics, include_installation=report.wheel_contents is not None)
+
+
+@register_section
+class BuildTargetsSection:
+    name = "Build targets"
+    filename = "build_targets"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        from .native_page import render_targets
+        return render_targets(report.native_analysis)
 
 
 def generate_all_sections(report: BuildReport) -> dict[str, str]:
@@ -891,7 +922,7 @@ def generate_all_sections(report: BuildReport) -> dict[str, str]:
         Dict mapping filename to markdown content
     """
     sections = {}
-    for section_class in _section_registry:
+    for section_class in selected_sections(report):
         section = section_class()
         content = section.generate_markdown(report)
         sections[section.filename] = content

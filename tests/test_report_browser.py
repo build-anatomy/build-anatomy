@@ -511,7 +511,7 @@ def diagnostics_site(tmp_path_factory):
     with zipfile.ZipFile(wheel, "w") as archive:
         archive.writestr("pkg/private.a", b"a" * 100)
         archive.writestr("pkg/larger.a", b"b" * 20_000)
-    report = BuildReport(diagnostics=analyze_diagnostics(root, ninja, [command(0, ["a.o"], 10), command(1, ["b.o"], 12), command(2, ["c.o"], 1), command(3, ["d.o"], 2)], analyze_wheel(wheel), wheel))
+    report = BuildReport(wheel_contents=analyze_wheel(wheel), wheel_path=wheel, diagnostics=analyze_diagnostics(root, ninja, [command(0, ["a.o"], 10), command(1, ["b.o"], 12), command(2, ["c.o"], 1), command(3, ["d.o"], 2)], analyze_wheel(wheel), wheel))
     return generate_site(report, root / "report")
 
 
@@ -712,3 +712,24 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
         expect(page.locator("#all-targets")).to_contain_text("unrelated.o")
     finally:
         page.close()
+
+
+def test_native_target_search_sort_and_details(browser, tmp_path):
+    from tests.test_native_reports import report_fixture
+    report = report_fixture(tmp_path)
+    site = generate_site(report, tmp_path / 'report')
+    page = browser.new_page()
+    page.goto((site / 'build_targets.html').as_uri())
+    table = page.locator('#native-targets')
+    expect(table.locator('tbody tr')).to_have_count(3)
+    search = page.get_by_role('searchbox', name='Search targets')
+    search.fill('plugin.so')
+    expect(table.locator('tbody tr:visible')).to_have_count(1)
+    search.fill('')
+    table.get_by_role('columnheader', name='Inclusive work (s)').click()
+    values = table.locator('tbody tr td:nth-child(5)').all_text_contents()
+    assert values in [['3.0', '7.0', '8.0'], ['8.0', '7.0', '3.0']]
+    table.locator('tbody a').first.click()
+    expect(page.get_by_role('heading', name='Measured work')).to_be_visible()
+    expect(page.get_by_role('heading', name='Outputs', exact=True)).to_be_visible()
+    page.close()

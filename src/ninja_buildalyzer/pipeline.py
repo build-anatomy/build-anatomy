@@ -89,6 +89,9 @@ def metrics(report: BuildReport) -> dict:
         "extensions": report.extension_modules,
         "header_exposure": comparison_summary(report.header_exposure),
         "impact_index": report.impact_index,
+        "profile": report.profile,
+        "build_system": report.metadata.build_system if report.metadata else None,
+        "native_targets": (report.native_analysis or {}).get("targets", []),
     }
 
 

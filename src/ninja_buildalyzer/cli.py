@@ -283,6 +283,8 @@ def graph(
     "--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="General report configuration. Defaults to ninja_buildalyzer.toml in the current directory, if present.",
 )
+@click.option("--profile", type=click.Choice(["auto", "meson", "meson-python"]), default="auto",
+              help="Analysis profile; automatic detection keeps ambiguous modules native.")
 def report(
     build_dir: str,
     output_dir: str,
@@ -295,6 +297,7 @@ def report(
     wheel: Path | None,
     ninja_jobs: int | None,
     config_path: Path | None,
+    profile: str,
 ) -> None:
     """Generate a Zensical website with build analysis.
 
@@ -314,7 +317,7 @@ def report(
 
     try:
         snapshot = read_inputs(BuildInputs(
-            build_path, resources, wheel, settings=settings, ninja_jobs=ninja_jobs,
+            build_path, resources, wheel, profile=profile, settings=settings, ninja_jobs=ninja_jobs,
         ))
         build_report = analyze(snapshot, title=title)
         site_path = render(snapshot, build_report, output_path,
