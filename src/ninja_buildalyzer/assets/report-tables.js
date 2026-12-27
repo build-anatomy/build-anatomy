@@ -14,6 +14,9 @@
     const parsed = Number.parseFloat(value);
     return Number.isNaN(parsed) ? -Infinity : parsed;
   };
+  // Size tables display rounded values (including "<0.1") but retain exact
+  // bytes in data-sort. Use the same values as Tablesort for missing detection.
+  const cellNumber = cell => number(cell.getAttribute("data-sort") ?? cell.textContent);
 
   // Force numeric sorting for metric columns: Tablesort's automatic detection
   // can otherwise select text sorting when its sample includes missing values.
@@ -42,9 +45,9 @@
         if (metric) {
           hasBars = true;
           const cells = rows.map(row => row.cells[index]).filter(Boolean);
-          const maximum = cells.reduce((max, cell) => Math.max(max, number(cell.textContent)), 0);
+          const maximum = cells.reduce((max, cell) => Math.max(max, cellNumber(cell)), 0);
           cells.forEach(cell => {
-            const value = number(cell.textContent);
+            const value = cellNumber(cell);
             cell.classList.add("report-metric", `report-metric--${metric}`);
             if (value === -Infinity) {
               cell.classList.add("report-missing");
@@ -96,7 +99,7 @@
         if (index < 0 || headers[index].dataset.sortMethod !== "report-number") return;
         Array.from(table.tBodies).forEach(body => {
           Array.from(body.rows).forEach(row => {
-            if (number(row.cells[index].textContent) === -Infinity) body.appendChild(row);
+            if (cellNumber(row.cells[index]) === -Infinity) body.appendChild(row);
           });
         });
       });

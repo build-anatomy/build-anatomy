@@ -11,6 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
 import re
+import zipfile
 from threading import Thread
 
 import pytest
@@ -394,5 +395,59 @@ def test_version_comparison_initial_order_and_sorting(browser, tmp_path, width):
         assert row_names(table) == ["decrease.o", "increase.o"]
         table.get_by_role("columnheader", name="CPU (s): Dev", exact=False).click()
         assert row_names(table)[-1] == "decrease.o"  # unknown stays last
+    finally:
+        page.close()
+
+
+@pytest.fixture(scope="module")
+def package_size_site(tmp_path_factory):
+    root = tmp_path_factory.mktemp("package-size")
+    wheel = root / "example-1-cp315-cp315-linux_aarch64.whl"
+    with zipfile.ZipFile(wheel, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("example/large.cpython-315-aarch64-linux-gnu.so", b"a" * 500_000)
+        archive.writestr("example.libs/libblas.so.0", b"b" * 200_000, compress_type=zipfile.ZIP_STORED)
+        archive.writestr("example/tests/data/fixture.dat", b"c" * 15_000)
+        archive.writestr("example/core.py", "# Python\n" * 300)
+        archive.writestr("example/resources/table.dat", b"d" * 1_000)
+        archive.writestr("example-1.dist-info/METADATA", "Name: example\n")
+    report = BuildReport.from_analysis(wheel_path=wheel)
+    return generate_site(report, root / "report"), report.wheel_contents
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
+def test_package_size_distribution_sorting_and_navigation(browser, package_size_site, width):
+    site, data = package_size_site
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    try:
+        page.goto((site / "index.html").as_uri())
+        page.locator('.report-card[href="package_size.html"]').click()
+        expect(page.get_by_role("heading", name="Package Size", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        panels = page.locator(".size-panel")
+        expect(panels).to_have_count(2)
+        for i, key in enumerate(("wheel_bytes", "installed_bytes")):
+            segments = panels.nth(i).locator(".size-segment")
+            widths = segments.evaluate_all("nodes => nodes.map(n => parseFloat(n.style.flexBasis))")
+            expected = [100 * group[key] / data[key] for group in data["groups"] if group[key]]
+            assert widths == pytest.approx(expected, abs=1e-4)
+            assert sum(widths) == pytest.approx(100)
+        table = page.locator("article table")
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        def ids():
+            return table.locator("tbody tr").evaluate_all("rows => rows.map(r => r.id)")
+        assert ids() == [f"size-{group['id']}" for group in data["groups"]]
+        # Small nonzero sizes display as <0.1, yet still sort by exact bytes.
+        table.get_by_role("columnheader", name="Wheel (MB)", exact=False).click()
+        expected = sorted(data["groups"], key=lambda group: group["wheel_bytes"])
+        assert ids() == [f"size-{group['id']}" for group in expected]
+        table.get_by_role("columnheader", name="Wheel (MB)", exact=False).click()
+        assert ids() == [f"size-{group['id']}" for group in reversed(expected)]
+        segment = panels.nth(1).locator('a[href="#size-tests"]')
+        segment.focus()
+        segment.press("Enter")
+        expect(page).to_have_url(re.compile(r"#size-tests$"))
+        expect(page.locator("tr:target")).to_have_attribute("id", "size-tests")
+        expect(page.locator('a[href="wheel-size.json"]')).to_be_visible()
     finally:
         page.close()

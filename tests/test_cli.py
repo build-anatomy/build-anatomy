@@ -176,8 +176,11 @@ class TestMainGroup:
 
 
 def test_report_passes_wheel_size(sample_build_dir: Path, monkeypatch) -> None:
+    import zipfile
+
     wheel = sample_build_dir / "example.whl"
-    wheel.write_bytes(b"wheel contents")
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("example/__init__.py", "# wheel contents\n")
     reports = []
 
     def generate(report, output, **kwargs):

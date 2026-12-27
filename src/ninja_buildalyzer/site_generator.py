@@ -118,6 +118,10 @@ def generate_docs_directory(
     for filename, content in sections.items():
         md_file = docs_dir / f"{filename}.md"
         md_file.write_text(content)
+    if report.wheel_contents is not None:
+        (docs_dir / "wheel-size.json").write_text(
+            json.dumps(report.wheel_contents, indent=2) + "\n"
+        )
 
     # Add custom JS for double-click-to-open on images
     js_dir = docs_dir / "js"

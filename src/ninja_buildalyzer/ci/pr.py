@@ -195,6 +195,9 @@ def analyze(
             default=None,
         ),
         "wheel_size_bytes": report.wheel_size_bytes,
+        "installed_size_bytes": (
+            report.wheel_contents["installed_bytes"] if report.wheel_contents else None
+        ),
         "targets": targets,
         "extensions": report.extension_modules,
     }

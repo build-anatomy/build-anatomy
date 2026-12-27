@@ -276,7 +276,7 @@ def graph(
 )
 @click.option(
     "--wheel", type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Built wheel to measure (compressed file size).",
+    help="Built wheel to inspect for download and installed-size breakdowns.",
 )
 @click.option("--site-url", help="Published report URL; enables instant navigation.")
 def report(

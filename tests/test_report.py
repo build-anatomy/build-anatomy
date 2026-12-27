@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from html import unescape
+import zipfile
 
 import pytest
 
@@ -65,7 +66,8 @@ class TestBuildReport:
 
     def test_artifact_sizes_include_all_command_outputs(self, tmp_path: Path) -> None:
         wheel = tmp_path / "example.whl"
-        wheel.write_bytes(b"w" * 1_000_000)
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr("example/data.bin", b"w" * 1_000_000)
         (tmp_path / "small.o").write_bytes(b"o" * 10)
         (tmp_path / "large.a").write_bytes(b"a" * 2**20)
         report = BuildReport.from_analysis(
@@ -78,7 +80,8 @@ class TestBuildReport:
             build_dir=tmp_path,
             wheel_path=wheel,
         )
-        assert report.wheel_size_bytes == 1_000_000
+        assert report.wheel_size_bytes == wheel.stat().st_size
+        assert report.wheel_contents["installed_bytes"] == 1_000_000
         assert report.largest_output == {"name": "large.a", "size_bytes": 2**20}
         markdown = SummarySection().generate_markdown(report)
         assert "1.00 MB" in markdown

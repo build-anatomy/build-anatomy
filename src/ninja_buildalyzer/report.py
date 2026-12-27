@@ -52,6 +52,7 @@ class BuildReport:
     # Artifact sizes are measured on disk, not estimated from extension modules.
     wheel_path: Path | None = None
     wheel_size_bytes: int | None = None
+    wheel_contents: dict[str, Any] | None = None
     largest_output: dict[str, Any] | None = None
 
     # Extension module analysis
@@ -85,14 +86,17 @@ class BuildReport:
             ninja_build: Parsed NinjaBuildFile object
             build_dir: Path to build directory
             title: Report title
-            wheel_path: Built wheel whose compressed file size should be reported
+            wheel_path: Built wheel to inspect for download and installed sizes
 
         Returns:
             Populated BuildReport
         """
         report = cls(title=title, build_dir=build_dir, wheel_path=wheel_path)
         if wheel_path is not None:
-            report.wheel_size_bytes = wheel_path.stat().st_size
+            from .wheel_size import analyze_wheel
+
+            report.wheel_contents = analyze_wheel(wheel_path)
+            report.wheel_size_bytes = report.wheel_contents["wheel_bytes"]
 
         if log_analysis:
             report.total_build_time = log_analysis.get("total_time", 0.0)
@@ -271,7 +275,7 @@ class SummarySection:
              "Time and binary size", "extension_modules.html"),
             ("size", "Wheel size", wheel_text,
              "Compressed wheel" if report.wheel_size_bytes is not None
-             else "Supply --wheel to measure", "#build-information"),
+             else "Supply --wheel to measure", "package_size.html"),
             ("time", "Slowest target", f"{max(durations):.2f}s" if durations else "—",
              "Longest command elapsed time", "timing.html"),
             ("time", "Highest CPU time", f"{max(cpu_times):.2f}s" if cpu_times else "—",
@@ -356,6 +360,7 @@ class SummarySection:
                 "- [Timing Analysis](timing.html)",
                 "- [Dependency Analysis](dependencies.html)",
                 "- [Extension Modules](extension_modules.html)",
+                "- [Package Size](package_size.html)",
             ]
         )
 
@@ -784,6 +789,24 @@ def generate_extension_module_page(
         )
 
     return "\n".join(lines)
+
+
+@register_section
+class PackageSizeSection:
+    """Wheel contents, grouped to make package-size reduction actionable."""
+
+    @property
+    def name(self) -> str:
+        return "Package Size"
+
+    @property
+    def filename(self) -> str:
+        return "package_size"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        from .package_size import render_package_size
+
+        return render_package_size(report.wheel_contents, build_type=report.meson_buildtype)
 
 
 def generate_all_sections(report: BuildReport) -> dict[str, str]:
