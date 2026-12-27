@@ -76,3 +76,5 @@ pre { padding: 17px; margin: 20px 0; background: #eef3fa; border: 1px solid #dce
 .version-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #edf1f7; text-decoration: none; font-size: 12px; }
 .version-link strong { font-weight: 650; }.version-id { display: block; color: var(--muted); font: 11px ui-monospace, monospace; overflow-wrap: anywhere; margin-top: 3px; }
 .version-date { color: var(--muted); font-size: 10px; white-space: nowrap; }.version-link:hover strong { text-decoration: underline; }.version-link.missing { font-size: 11px; color: var(--muted); }.legacy-link { margin-top: 10px; font-size: 12px; }
+
+.compare-link { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 3px; font-size: 12px; text-decoration: none; }.compare-link span { font-size: 10px; color: var(--muted); }.compare-link:hover strong { text-decoration: underline; }

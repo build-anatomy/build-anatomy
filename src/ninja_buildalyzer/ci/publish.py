@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
@@ -17,6 +18,7 @@ import zipfile
 
 from .github import GitHub, repository_name, sha
 from .landing import PROJECTS, write_landing
+from .version_compare import publish_comparisons
 
 PACKAGES = set(PROJECTS)
 MAX_SITE_BYTES = 900 * 1024**2  # Leave headroom under GitHub Pages' 1 GB limit.
@@ -106,9 +108,25 @@ def package_entry(manifest: dict, package: str, channel: str, run: dict) -> dict
     }
 
 
-def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
+def publish(
+    client: GitHub,
+    destination: Path,
+    keep: int = 10,
+    *,
+    minimum_duration: float = 5,
+    change_threshold: float = 20,
+) -> None:
     if keep < 1:
         raise ValueError("At least one PR report must be retained")
+    if (
+        not math.isfinite(minimum_duration)
+        or minimum_duration < 0
+        or not math.isfinite(change_threshold)
+        or change_threshold <= 0
+    ):
+        raise ValueError(
+            "Minimum duration must be nonnegative and change threshold positive"
+        )
     destination.mkdir(parents=True, exist_ok=False)
     branch = client.repo_get("")["default_branch"]
     reports, seen_packages, seen_prs = [], set(), set()
@@ -208,7 +226,10 @@ def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
                 f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={channel}/index.html">'
                 f'<a href="{channel}/index.html">Open {package} report</a>'
             )
-    write_landing(destination, reports, client.repository)
+    comparisons = publish_comparisons(
+        destination, reports, minimum=minimum_duration, threshold=change_threshold
+    )
+    write_landing(destination, reports, client.repository, comparisons=comparisons)
 
 
 def main():
@@ -216,8 +237,26 @@ def main():
     parser.add_argument("--repository", required=True, type=repository_name)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--keep", type=int, default=10)
+    parser.add_argument(
+        "--minimum-duration",
+        type=float,
+        default=5,
+        help="Minimum target duration in either build (seconds)",
+    )
+    parser.add_argument(
+        "--change-threshold",
+        type=float,
+        default=20,
+        help="Relative change to flag for review (percent)",
+    )
     args = parser.parse_args()
-    publish(GitHub(args.repository), args.output, args.keep)
+    publish(
+        GitHub(args.repository),
+        args.output,
+        args.keep,
+        minimum_duration=args.minimum_duration,
+        change_threshold=args.change_threshold,
+    )
 
 
 if __name__ == "__main__":

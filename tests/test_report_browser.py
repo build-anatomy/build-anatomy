@@ -370,3 +370,27 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
         expect(page.get_by_role("heading", level=1)).to_have_text("SciPy build report")
     finally:
         page.close()
+
+
+@pytest.mark.parametrize("width", [390, 1440], ids=["mobile", "desktop"])
+def test_version_comparison_initial_order_and_sorting(browser, tmp_path, width):
+    from ninja_buildalyzer.ci.version_compare import write_version_comparison
+    from tests.test_version_compare import documents
+
+    base, dev = documents()
+    write_version_comparison(tmp_path, base, dev)
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    try:
+        page.goto((tmp_path / "index.html").as_uri())
+        table = page.locator("article table").nth(1)
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        assert row_names(table) == ["increase.o", "decrease.o"]
+        expect(table.locator(".change-increase")).to_have_count(3)
+        expect(table.locator(".change-decrease")).to_have_count(1)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        table.get_by_role("columnheader", name="Duration (s): Change", exact=False).click()
+        assert row_names(table) == ["decrease.o", "increase.o"]
+        table.get_by_role("columnheader", name="CPU (s): Dev", exact=False).click()
+        assert row_names(table)[-1] == "decrease.o"  # unknown stays last
+    finally:
+        page.close()

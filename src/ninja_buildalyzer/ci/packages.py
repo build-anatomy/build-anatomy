@@ -143,6 +143,25 @@ def build(output: Path, python: str) -> int:
         source = Path("/proc") / filename
         if source.exists():
             (output / f"{filename}.txt").write_text(source.read_text())
+    cpuinfo = output / "cpuinfo.txt"
+    if cpuinfo.exists():
+        metadata["environment"]["cpu_model"] = sorted(
+            {
+                line.strip()
+                for line in cpuinfo.read_text().splitlines()
+                if line.startswith(
+                    (
+                        "model name",
+                        "CPU implementer",
+                        "CPU architecture",
+                        "CPU variant",
+                        "CPU part",
+                        "CPU revision",
+                        "Hardware",
+                    )
+                )
+            }
+        )
     temporary = output / "pip-temp"
     temporary.mkdir()
     args = [

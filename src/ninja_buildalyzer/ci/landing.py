@@ -69,7 +69,9 @@ def report_date(value: str | None) -> str:
     return f'<time datetime="{date.isoformat()}">{date.strftime("%d %b %Y")}</time>'
 
 
-def project_card(package: str, reports: list[dict]) -> str:
+def project_card(
+    package: str, reports: list[dict], comparison: dict | None = None
+) -> str:
     name, initials, category, description, color = PROJECTS[package]
     content = (
         f'<div class="project-heading"><span class="monogram {color}" aria-hidden="true">{initials}</span>'
@@ -95,6 +97,13 @@ def project_card(package: str, reports: list[dict]) -> str:
             content += f'<div class="version-link missing"><span>{label}</span><span>Not yet available</span></div>'
     if not any(c in versions for c in ("release", "dev")) and "legacy" in versions:
         content += f'<a class="legacy-link" href="{quote(versions["legacy"]["path"], safe="/")}/index.html">Previous report ↗</a>'
+    if comparison:
+        note = (
+            f"{comparison['flagged_targets']} targets flagged"
+            if comparison["flags_enabled"]
+            else "Context differs · flags off"
+        )
+        content += f'<a class="compare-link" href="{quote(comparison["path"], safe="/")}/index.html"><strong>Compare release &amp; dev →</strong><span>{escape(note)}</span></a>'
     unavailable = " unavailable" if not reports else ""
     return f'<div class="project-card{unavailable}">{content}</div>'
 
@@ -119,7 +128,13 @@ def pr_card(report: dict) -> str:
     )
 
 
-def write_landing(destination: Path, reports: list[dict], repository: str) -> None:
+def write_landing(
+    destination: Path,
+    reports: list[dict],
+    repository: str,
+    *,
+    comparisons: dict | None = None,
+) -> None:
     assets = Path(__file__).resolve().parents[1] / "assets"
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "assets").mkdir(exist_ok=True)
@@ -136,7 +151,9 @@ def write_landing(destination: Path, reports: list[dict], repository: str) -> No
     # A self-contained CSS/SVG page also works from downloaded artifacts or file://.
     template = Template((assets / "landing.html").read_text())
     html = template.substitute(
-        project_cards="\n".join(project_card(p, packages[p]) for p in PROJECTS),
+        project_cards="\n".join(
+            project_card(p, packages[p], (comparisons or {}).get(p)) for p in PROJECTS
+        ),
         package_count=package_count,
         pr_cards="\n".join(pr_card(r) for r in prs)
         if prs

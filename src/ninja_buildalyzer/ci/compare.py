@@ -25,11 +25,11 @@ code { overflow-wrap: anywhere; white-space: normal; }
 """
 
 
-def page(title: str, body: str) -> str:
+def page(title: str, body: str, *, extra_css: str = "") -> str:
     return (
         f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{escape(title)}</title><style>{STYLE}</style></head>"
+        f"<title>{escape(title)}</title><style>{STYLE}{extra_css}</style></head>"
         f"<body><article><h1>{escape(title)}</h1>{body}</article>"
         '<script src="assets/tablesort.js"></script>'
         '<script src="assets/report-tables.js"></script></body></html>'
@@ -61,16 +61,27 @@ def table(headers: list[str], rows: list[str]) -> str:
     return f'<div class="scroll"><table><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 
-def metric_table(base: dict, head: dict, fields: list[tuple]) -> str:
+def metric_table(
+    base: dict,
+    head: dict,
+    fields: list[tuple],
+    *,
+    labels: tuple[str, str] = ("Base", "Head"),
+) -> str:
     rows = [
         f"<tr><td>{escape(label)}</td>{cells(base.get(key), head.get(key), scale)}</tr>"
         for key, label, scale in fields
     ]
-    return table(["Base", "Head", "Change"], rows)
+    return table([*labels, "Change"], rows)
 
 
 def target_table(
-    base: list[dict], head: list[dict], fields: list[tuple], key: str
+    base: list[dict],
+    head: list[dict],
+    fields: list[tuple],
+    key: str,
+    *,
+    labels: tuple[str, str] = ("Base", "Head"),
 ) -> str:
     # Match exact build-relative paths. A renamed or newly split target is shown
     # as removed/added, never matched by a potentially ambiguous basename.
@@ -93,7 +104,7 @@ def target_table(
         [
             f"{label}: {revision}"
             for _, label, _ in fields
-            for revision in ("Base", "Head", "Change")
+            for revision in (*labels, "Change")
         ],
         rows,
     )
