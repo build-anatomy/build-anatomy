@@ -75,6 +75,31 @@ only towards the wheel's remainder. These measurements describe the supplied
 wheel, including any bundled libraries after repair. CI wheel reports include
 the new page automatically.
 
+## Build diagnostics
+
+The **Build diagnostics** page checks three common sources of trouble:
+
+- **Repeated compilation:** uses `compile_commands.json` to group the same source
+  across distinct output commands. It compares ordered compiler arguments and
+  working directories, ignoring only output/dependency destinations. Includes,
+  defines and ABI flags remain significant; opaque response-file commands are
+  marked unknown. Each finding shows consumers, settings and measured work.
+- **Missing generated-file ordering:** compares valid compiler-discovered inputs
+  against the declared graph, including transitive paths, phony aliases,
+  multi-output producers and available dyndep information. A discovered edge
+  cannot satisfy its own declaration check. Missing coverage is shown explicitly.
+- **Unexpected installed files:** checks the wheel for objects, static/import
+  libraries, debug symbols, build intermediates, development caches and bytecode.
+  It also checks candidate duplicate binaries by streaming their contents through
+  SHA-256, after filtering on ZIP size and CRC. Nothing is extracted or executed.
+
+Findings are prompts for review, not CI failures. Separate module state, compiler
+variants and downstream development files may justify apparent duplication.
+Repeated work is measured command time, not predicted elapsed-build savings.
+Missing inputs are shown as unavailable or partial checks, never as a clean
+result. Tables are sortable, detailed compilation evidence is expandable, and
+`diagnostics.json` preserves the full findings in the report artifact.
+
 ## Critical path and parallelism
 
 The **Critical path & parallelism** page combines two distinct analyses:

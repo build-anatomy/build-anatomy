@@ -38,6 +38,7 @@ def sample_ninja_build():
     """Mock NinjaBuildFile object."""
 
     class MockNinjaBuild:
+        compiler_deps = None
         build_statements = [1, 2, 3, 4, 5]  # 5 statements
 
         def build_dependency_graph(self):

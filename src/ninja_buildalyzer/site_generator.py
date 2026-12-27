@@ -124,6 +124,8 @@ def generate_docs_directory(
         )
     if report.parallelism is not None:
         (docs_dir / "parallelism.json").write_text(json.dumps(report.parallelism, indent=2) + "\n")
+    if report.diagnostics is not None:
+        (docs_dir / "diagnostics.json").write_text(json.dumps(report.diagnostics, indent=2) + "\n")
 
     # Add custom JS for double-click-to-open on images
     js_dir = docs_dir / "js"

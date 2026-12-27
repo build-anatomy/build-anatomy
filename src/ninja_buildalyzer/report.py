@@ -45,6 +45,7 @@ class BuildReport:
     slowest_targets: list[dict[str, Any]] = field(default_factory=list)
     resource_summary: dict[str, int] | None = None
     parallelism: dict[str, Any] | None = None
+    diagnostics: dict[str, Any] | None = None
 
     # Dependency analysis (from build.ninja)
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
@@ -107,14 +108,16 @@ class BuildReport:
             report.slowest_targets = log_analysis.get("slowest_targets", [])
             report.resource_summary = log_analysis.get("resource_summary")
 
+        if build_dir and ninja_build is not None and (build_dir / "build.ninja").exists():
+            from .compiler_dependencies import load_dependencies
+
+            load_dependencies(build_dir, ninja_build)
+
         log_df = None
         if build_dir and (build_dir / ".ninja_log").exists():
             from .analyzer import parse_ninja_log
-            from .compiler_dependencies import load_dependencies
             from .parallelism import analyze_parallelism
 
-            if ninja_build is not None:
-                load_dependencies(build_dir, ninja_build)
             log_df = parse_ninja_log(build_dir / ".ninja_log")
             report.parallelism = analyze_parallelism(
                 log_df, ninja_build,
@@ -187,6 +190,12 @@ class BuildReport:
                 except (json.JSONDecodeError, KeyError):
                     pass
 
+        from .diagnostics import analyze_diagnostics
+
+        report.diagnostics = analyze_diagnostics(
+            build_dir, ninja_build, (report.parallelism or {}).get("commands"),
+            report.wheel_contents, wheel_path,
+        )
         return report
 
 
@@ -838,6 +847,22 @@ class ParallelismSection:
         from .parallelism_page import render_parallelism
 
         return render_parallelism(report.parallelism)
+
+
+@register_section
+class DiagnosticsSection:
+    @property
+    def name(self) -> str:
+        return "Build diagnostics"
+
+    @property
+    def filename(self) -> str:
+        return "diagnostics"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        from .diagnostics_page import render_diagnostics
+
+        return render_diagnostics(report.diagnostics)
 
 
 def generate_all_sections(report: BuildReport) -> dict[str, str]:

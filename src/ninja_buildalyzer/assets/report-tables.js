@@ -4,7 +4,8 @@
 
   const numericHeaders = new Set([
     "Duration", "CPU Time", "Peak RSS (MiB)", "Cumulative Time",
-    "File Size (MiB)", "Dependencies", "Count"
+    "File Size (MiB)", "Dependencies", "Count", "Measured work", "Outputs", "Copies",
+    "Installed (MB)", "Wheel (MB)", "Repeated installed (MB)"
   ]);
   const metricHeaders = new Map([
     ["Duration", "time"], ["CPU Time", "time"], ["Cumulative Time", "time"],

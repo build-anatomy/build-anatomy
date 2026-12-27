@@ -465,6 +465,55 @@ def parallelism_site(tmp_path_factory):
     return generate_site(report, root / "report")
 
 
+@pytest.fixture(scope="module")
+def diagnostics_site(tmp_path_factory):
+    from ninja_buildalyzer.diagnostics import analyze_diagnostics
+    from tests.test_diagnostics import compdb, ordering_build, command
+    from ninja_buildalyzer.wheel_size import analyze_wheel
+
+    root = tmp_path_factory.mktemp("diagnostics")
+    ninja = ordering_build(root)
+    compdb(root, [("shared.cpp", "a.o", ["-O3"]), ("shared.cpp", "b.o", ["-O3"]), ("small.cpp", "c.o", []), ("small.cpp", "d.o", [])])
+    wheel = root / "test.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("pkg/private.a", b"a" * 100)
+        archive.writestr("pkg/larger.a", b"b" * 20_000)
+    report = BuildReport(diagnostics=analyze_diagnostics(root, ninja, [command(0, ["a.o"], 10), command(1, ["b.o"], 12), command(2, ["c.o"], 1), command(3, ["d.o"], 2)], analyze_wheel(wheel), wheel))
+    return generate_site(report, root / "report")
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
+def test_diagnostics_navigation_sorting_and_evidence(browser, diagnostics_site, width):
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    try:
+        page.goto((diagnostics_site / "diagnostics.html").as_uri())
+        expect(page.get_by_role("heading", name="Build diagnostics", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        table = page.locator("article table").first
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        table.get_by_role("columnheader", name="Measured work", exact=False).click()
+        assert table.locator("tbody tr td:first-child").all_text_contents() == ["small.cpp", "shared.cpp"]
+        table.locator('a[href="#repeated-0"]').click()
+        expect(page).to_have_url(re.compile(r"#repeated-0$"))
+        outer = page.locator("article details").first
+        expect(outer).to_have_attribute("open", "")
+        details = outer.locator("details").first
+        details.locator("summary").click()
+        expect(details).to_have_attribute("open", "")
+        expect(details).to_contain_text("Compared arguments:")
+        expect(page.locator("article .admonition.warning")).to_contain_text("clean parallel build can race")
+        expect(page.locator('a[href="diagnostics.json"]')).to_be_visible()
+        installed = page.locator("article table").last
+        installed.get_by_role("columnheader", name="Installed (MB)", exact=False).click()
+        # Both display as <0.1 MB; exact byte counts still determine sorting.
+        assert installed.locator("tbody tr td:first-child").all_text_contents() == ["pkg/private.a", "pkg/larger.a"]
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert (diagnostics_site / "diagnostics.json").exists()
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
 def test_parallelism_inspection_and_critical_path_links(browser, parallelism_site, width):
     page = browser.new_page(viewport={"width": width, "height": 1000})
