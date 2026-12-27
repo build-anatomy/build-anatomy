@@ -129,6 +129,7 @@ def run(source: Path, output: Path, *, repair: bool = True) -> int:
         "requirements": requirements,
         "setup_args": options,
         "blas_profile": blas,
+        "wheel_repaired": repair,
         "status": "failed",
         "stages": {},
     }

@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from .github import GitHub, repository_name, sha
 from .logs import run_logged
+from .baseline import default_site_url, published_baseline
 
 # From pypa/cibuildwheel's pinned_docker_images.cfg, 2026.12.19-1.
 # Pin the compiler/sysroot as well as Python's ABI; never silently use :latest.
@@ -234,7 +235,13 @@ def collect_data(output: Path, destination: Path) -> None:
 
 
 def run(
-    repository: str, number: int, architecture: str, compare: bool, output: Path
+    repository: str,
+    number: int,
+    architecture: str,
+    compare: bool,
+    output: Path,
+    *,
+    reports_url: str | None = None,
 ) -> int:
     from .compare import write_comparison
 
@@ -260,6 +267,28 @@ def run(
         else ""
     )
     results = {}
+    metadata["merge_base_sha"] = metadata["baseline_sha"]
+    if not compare:
+        # Snapshot the published baseline before starting the long build. Keep
+        # it in comparison.json so later site deployments cannot silently swap
+        # in a different main revision. A cache miss never triggers extra work.
+        try:
+            results["base"] = published_baseline(
+                metadata["repository"],
+                architecture,
+                reports_url or default_site_url(workflow_repo),
+                now=datetime.fromisoformat(metadata["generated_at"]),
+            )
+            metadata["baseline_sha"] = results["base"]["sha"]
+            print(
+                f"base: reusing published development build at {metadata['baseline_sha']}",
+                flush=True,
+            )
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            metadata["baseline_note"] = (
+                f"Published development baseline unavailable: {exc}. Only head measurements are shown."
+            )
+            print(metadata["baseline_note"], flush=True)
     revisions = ([("base", metadata["baseline_sha"])] if compare else []) + [
         ("head", metadata["head_sha"])
     ]
@@ -331,7 +360,16 @@ def main():
     parser.add_argument("--repository", default="scipy/scipy", type=repository_name)
     parser.add_argument("--pr", required=True, type=int)
     parser.add_argument("--architecture", choices=IMAGES, default="aarch64")
-    parser.add_argument("--no-baseline", action="store_true")
+    parser.add_argument(
+        "--no-baseline",
+        action="store_true",
+        help="Reuse a recent published development build instead of rebuilding the merge-base",
+    )
+    parser.add_argument(
+        "--reports-url",
+        default=os.environ.get("REPORT_SITE_URL"),
+        help="Published report site (defaults to this repository's GitHub Pages URL)",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     raise SystemExit(
@@ -341,6 +379,7 @@ def main():
             args.architecture,
             not args.no_baseline,
             args.output,
+            reports_url=args.reports_url,
         )
     )
 

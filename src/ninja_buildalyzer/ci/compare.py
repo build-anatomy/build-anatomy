@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from datetime import datetime, timezone
 from html import escape
 import json
 from pathlib import Path
+import re
 import shutil
 
 from ninja_buildalyzer.report import target_label
@@ -17,11 +20,12 @@ article { background: white; border: 1px solid #dce4ec; border-radius: 12px; pad
 .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 th, td { padding: .6rem; border-bottom: 1px solid #e3eaf0; text-align: right; }
 th:first-child, td:first-child { text-align: left; min-width: 18rem; }
-th { background: #eaf1f8; cursor: pointer; white-space: nowrap; }
+th { background: #eaf1f8; cursor: pointer; white-space: normal; }
 code { overflow-wrap: anywhere; white-space: normal; }
 .note { border-left: 4px solid #2687b5; background: #edf7fc; padding: .8rem 1rem; }
 .warning { border-color: #b66e00; background: #fff6e5; }
 .report-sort-indicator { margin-left: .4rem; }
+.fine-print { color: #52647e; font-size: .85rem; }
 """
 
 
@@ -42,9 +46,11 @@ def number(value: float | None, metric: str = "") -> str:
     return "—" if value is None else f"{value:.{precision}f}"
 
 
-def cells(base, head, scale=1, *, metric="") -> str:
+def cells(base, head, scale=1, *, metric="", show_change=True) -> str:
     delta = (
-        (head / base - 1) * 100 if base not in (0, None) and head is not None else None
+        (head / base - 1) * 100
+        if show_change and base not in (0, None) and head is not None
+        else None
     )
     return "".join(
         f"<td>{value}</td>"
@@ -69,9 +75,10 @@ def metric_table(
     fields: list[tuple],
     *,
     labels: tuple[str, str] = ("Base", "Head"),
+    omit_changes: tuple[str, ...] = (),
 ) -> str:
     rows = [
-        f"<tr><td>{escape(label)}</td>{cells(base.get(key), head.get(key), scale, metric=key)}</tr>"
+        f"<tr><td>{escape(label)}</td>{cells(base.get(key), head.get(key), scale, metric=key, show_change=key not in omit_changes)}</tr>"
         for key, label, scale in fields
     ]
     return table([*labels, "Change"], rows)
@@ -84,12 +91,52 @@ def target_table(
     key: str,
     *,
     labels: tuple[str, str] = ("Base", "Head"),
+    order_by: str | None = None,
+    minimum: float = 0,
+    match_python_versions: bool = False,
 ) -> str:
-    # Match exact build-relative paths. A renamed or newly split target is shown
-    # as removed/added, never matched by a potentially ambiguous basename.
-    left, right = ({r[key]: r for r in records} for records in (base, head))
+    def identity(name):
+        # Cached dev reports can use a different CPython version. Ignore only
+        # that version tag, retaining the module, source, platform and ABI flags.
+        # Genuine source moves/splits are still separate added/removed targets.
+        return (
+            re.sub(r"\.cpython-\d+(?=-)", ".cpython", name)
+            if match_python_versions
+            else name
+        )
+
+    # Never collapse two targets within a build onto the same normalized name.
+    ambiguous = {
+        name
+        for records in (base, head)
+        for name, count in Counter(identity(r[key]) for r in records).items()
+        if count > 1
+    }
+    left, right = (
+        {
+            identity(r[key]) if identity(r[key]) not in ambiguous else r[key]: r
+            for r in records
+        }
+        for records in (base, head)
+    )
+
+    def largest(name):
+        return max(
+            left.get(name, {}).get(order_by) or 0,
+            right.get(name, {}).get(order_by) or 0,
+        )
+
+    names = left.keys() | right.keys()
+    if order_by:
+        # Include a target that is slow on either side, including removals and
+        # improvements that bring its duration below the display threshold.
+        names = sorted(
+            (n for n in names if largest(n) >= minimum), key=lambda n: (-largest(n), n)
+        )
+    else:
+        names = sorted(names)
     rows = []
-    for name in sorted(left.keys() | right.keys()):
+    for name in names:
         status = (
             " (added)"
             if name not in left
@@ -106,7 +153,11 @@ def target_table(
             )
             for field, _, scale in fields
         )
-        rows.append(f"<tr><td>{target_label(name)}{status}</td>{values}</tr>")
+        a, b = left.get(name, {}).get(key), right.get(name, {}).get(key)
+        tooltip = f"{labels[0]}: {a}\n{labels[1]}: {b}" if a and b and a != b else None
+        rows.append(
+            f"<tr><td>{target_label(b or a, full_path=tooltip)}{status}</td>{values}</tr>"
+        )
     return table(
         [
             f"{label}: {revision}"
@@ -129,21 +180,44 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     copy_assets(destination)
     title = f"{metadata['repository']} #{metadata['pr']} · {metadata['architecture']}"
+    origin = results.get("base", {}).get("origin", {})
+    reused = origin.get("kind") == "published-dev"
+    labels = (f"{origin['branch']} (cached)", "Head") if reused else ("Base", "Head")
     body = f'<p>{escape(metadata["title"])}</p><p><a href="{escape(metadata["pr_url"], quote=True)}">Pull request</a>'
     if metadata.get("run_url"):
         body += f' · <a href="{escape(metadata["run_url"], quote=True)}">Workflow and downloadable artifacts</a>'
-    body += "</p><p>CPython 3.13 · manylinux_2_28 · release (-O3, no debug) · default Ninja parallelism</p>"
+    body += "</p><p>PR build: CPython 3.13 · manylinux_2_28 · release (-O3, no debug) · default Ninja parallelism</p>"
     body += "<ul>"
     for label, result in results.items():
-        body += f"<li>{label}: <code>{escape(result['sha'])}</code> — {escape(result['status'])}"
-        if result.get("report"):
+        display_label = labels[0] if label == "base" else "Head"
+        body += f"<li>{escape(display_label)}: <code>{escape(result['sha'])}</code> — {escape(result['status'])}"
+        if label == "base" and reused:
+            body += f' · <a href="{escape(origin["report_url"], quote=True)}">Latest development report</a>'
+        elif result.get("report"):
             body += (
                 f' · <a href="{label}/index.html">Full report and Perfetto trace</a>'
             )
         if result.get("error"):
             body += f" · {escape(result['error'])}"
         body += "</li>"
-    body += '</ul><p class="note">Base is the merge-base with the PR target branch. Both builds run sequentially on the same runner. '
+    body += "</ul>"
+    if reused:
+        resolved_at = (
+            datetime.fromisoformat(origin["resolved_at"])
+            .astimezone(timezone.utc)
+            .strftime("%Y-%m-%d %H:%M UTC")
+        )
+        body += f'<p class="note warning">Baseline reuses the published <strong>{escape(origin["branch"])}</strong> build resolved at {resolved_at}; it is not the PR merge-base. '
+        body += "No baseline was rebuilt. This is an approximate comparison: separate runs can differ in Python/compiler versions, dependencies, runner hardware, and intervening branch changes (recorded environments below). The baseline snapshot is preserved in the JSON.</p>"
+    elif "base" in results:
+        body += '<p class="note">Base is the merge-base with the PR target branch. Both builds run sequentially on the same runner.</p>'
+    else:
+        message = metadata.get(
+            "baseline_note",
+            "No baseline measurements are available. Only head measurements are shown.",
+        )
+        body += f'<p class="note">{escape(message)}</p>'
+    body += '<p class="fine-print">'
     body += "One measurement per revision: small differences may be noise. Positive changes mean an increase.</p>"
     complete = all(r["status"] == "success" for r in results.values())
     if not complete:
@@ -151,8 +225,12 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
     else:
         base = results.get("base", {}).get("metrics", {})
         head = results.get("head", {}).get("metrics", {})
-        if "base" not in results:
-            body += '<p class="note">Baseline disabled. Only head measurements are available.</p>'
+        # Published package wheels have not passed through auditwheel, unlike
+        # the PR wheel. Keep both sizes visible but do not imply a size change.
+        different_wheels = reused and (
+            results["base"]["metadata"].get("wheel_repaired", False)
+            != results["head"].get("wheel_repaired", True)
+        )
         body += "<h2>Key metrics</h2>" + metric_table(
             base,
             head,
@@ -165,12 +243,19 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
                     "Largest per-command peak process RSS (MiB)",
                     1024**2,
                 ),
-                ("wheel_size_bytes", "Repaired wheel (MB)", 1_000_000),
+                ("wheel_size_bytes", "Wheel size (MB)", 1_000_000),
             ],
+            labels=labels,
+            omit_changes=("wheel_size_bytes",) if different_wheels else (),
         )
         body += "<p>CPU includes measured compiler/linker invocations only. RSS is the largest process peak within a command, "
-        body += "not simultaneous memory use. Extension sizes are build-tree files; wheel size includes repair and compression.</p>"
-        body += "<h2>Targets</h2>" + target_table(
+        body += "not simultaneous memory use. Extension sizes are build-tree files.</p>"
+        if different_wheels:
+            body += '<p class="fine-print">The cached wheel size is before repair; the PR wheel size includes auditwheel repair and bundled libraries. Their percentage change is omitted.</p>'
+        body += '<h2>Targets</h2><p class="fine-print">Showing targets taking at least 1 second in either build, ordered by largest duration across the two builds. All targets remain in the full reports and JSON.</p>'
+        if reused:
+            body += '<p class="fine-print">Targets and extension modules are matched by build-relative path, ignoring only the CPython version tag. Hover over a matched name to see both original paths.</p>'
+        body += target_table(
             base.get("targets", []),
             head.get("targets", []),
             [
@@ -179,6 +264,10 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
                 ("peak_process_rss_bytes", "RSS (MiB)", 1024**2),
             ],
             "name",
+            labels=labels,
+            order_by="duration",
+            minimum=1,
+            match_python_versions=reused,
         )
         body += "<h2>Extension modules</h2><p>Cumulative time sums the module’s dependencies; shared dependencies appear in multiple modules. Do not sum this column across modules.</p>"
         body += target_table(
@@ -189,6 +278,9 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
                 ("file_size_mb", "File size (MiB)", 1),
             ],
             "path",
+            labels=labels,
+            order_by="cumulative_time",
+            match_python_versions=reused,
         )
     if "base" in results and results["base"].get("dependencies") != results["head"].get(
         "dependencies"
@@ -196,6 +288,26 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
         body += '<p class="note warning">Resolved dependency versions differ. Inspect the dependency lists before attributing changes solely to the PR.</p>'
     body += '<h2>Build environment</h2><p><a href="comparison.json">Complete measurements and environment metadata (JSON)</a></p>'
     body += f"<p>Container: <code>{escape(metadata['image'])}</code></p>"
+    if reused:
+        base_env = results["base"]["metadata"]["environment"]
+        head_env = results.get("head", {})
+        rows = []
+        for key, label in (
+            ("python", "Python"),
+            ("compilers", "Compilers"),
+            ("cpu_count", "CPU count"),
+            ("setup_args", "Meson options"),
+        ):
+            values = [
+                json.dumps(env.get(key, "Unknown"), ensure_ascii=False)
+                for env in (base_env, head_env)
+            ]
+            rows.append(
+                f"<tr><td>{label}</td>"
+                + "".join(f"<td>{escape(v)}</td>" for v in values)
+                + "</tr>"
+            )
+        body += table(list(labels), rows)
     (destination / "index.html").write_text(page(title, body))
     (destination / "report-manifest.json").write_text(
         json.dumps(metadata, indent=2) + "\n"
