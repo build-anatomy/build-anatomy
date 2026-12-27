@@ -45,8 +45,14 @@ def execute(config: dict) -> int:
     # timing-only run, explicit compiler selections override that environment.
     if not config['capture']:
         env.update({k: v for k, v in config['compilers'].items() if v is not None})
+    # Keep configuration and report overhead separate from the Ninja build:
+    # catalog refresh costs include all three, while command metrics do not.
+    timings = {}
     for stage in ('setup', 'compile'):
+        started = time.monotonic()
         status = run_logged(config[stage], root / f'{stage}.log', env=env)
+        timings[stage] = time.monotonic() - started
+        (root / 'stage-timings.json').write_text(json.dumps(timings) + '\n')
         if status:
             return status
     return 0
@@ -54,7 +60,7 @@ def execute(config: dict) -> int:
 
 def run_native(source: Path, build_dir: Path, output: Path, *, setup_args=(),
                targets=(), jobs=None, capture=False, compilers=None,
-               settings=None, site_url=None, include_graph=True) -> int:
+               settings=None, site_url=None, include_graph=True, title=None) -> int:
     source, build_dir, output = source.resolve(), build_dir.resolve(), output.resolve()
     if not (source / 'meson.build').is_file():
         raise ValueError(f'No meson.build in {source}')
@@ -111,11 +117,14 @@ def run_native(source: Path, build_dir: Path, output: Path, *, setup_args=(),
             capture_dependencies(build_dir)
         if status:
             raise RuntimeError(f'Native build exited with status {status}')
+        report_started = time.monotonic()
         from ..pipeline import BuildInputs, read_inputs, analyze, metrics, render
         snapshot = read_inputs(BuildInputs(build_dir, output / 'resources' if capture else None,
                                            profile='meson', settings=settings or {}, ninja_jobs=jobs))
-        report = analyze(snapshot, title=f'{snapshot.metadata.project_name or source.name} · native build')
+        report = analyze(snapshot, title=title or f'{snapshot.metadata.project_name or source.name} · native build')
         site = render(snapshot, report, output / 'report', site_url=site_url, include_graph=include_graph)
+        metadata['timings_s'] = json.loads((output / 'stage-timings.json').read_text())
+        metadata['timings_s']['report'] = time.monotonic() - report_started
         metadata['status'] = 'success'
         metadata['ended_ns'] = time.time_ns()
         result = dict(schema_version=1, metadata=metadata, metrics=metrics(report))

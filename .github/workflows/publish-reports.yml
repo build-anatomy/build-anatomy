@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  assemble:
     if: >-
       github.ref_name == github.event.repository.default_branch &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -23,11 +23,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       # Always execute the trusted publisher, never scripts from a PR/artifact.
       - uses: actions/checkout@v7.0.1
@@ -49,10 +46,31 @@ jobs:
           pixi run python -m ninja_buildalyzer.ci.publish \
             --repository "$REPORT_REPOSITORY" --output combined-site --keep 10 \
             --current-run "$REPORT_RUN_ID"
-      - uses: actions/configure-pages@v6.0.0
       - uses: actions/upload-pages-artifact@v5.0.1
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: combined-site/
+
+  publish:
+    # A same-job lookup immediately after upload can miss the new artifact:
+    # https://github.com/actions/deploy-pages/issues/451. A dependent job also
+    # lets a failed deployment be retried without reassembling/reuploading.
+    needs: assemble
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6.0.0
       - name: Deploy reports
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+        with:
+          # Use the uploading job's attempt, including when only this job is
+          # retried. Full reruns upload a new name, avoiding duplicate matches.
+          artifact_name: ${{ needs.assemble.outputs.artifact_name }}

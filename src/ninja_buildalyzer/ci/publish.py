@@ -18,7 +18,8 @@ import tempfile
 import zipfile
 
 from .github import GitHub, repository_name, sha
-from .landing import PROJECTS, write_landing
+from .landing import PROJECTS, NATIVE_PROJECTS, write_landing
+from .native import recipes
 from .version_compare import publish_comparisons
 
 PACKAGES = set(PROJECTS)
@@ -125,6 +126,73 @@ def package_entry(manifest: dict, package: str, channel: str, run: dict) -> dict
     }
 
 
+def native_artifact(name: str) -> tuple[str, str] | None:
+    for project in NATIVE_PROJECTS:
+        for channel in ("release", "dev"):
+            if name == f"native-{project}-{channel}-report":
+                return project, channel
+    return None
+
+
+def native_entry(manifest: dict, project: str, channel: str, run: dict) -> dict:
+    """Validate identity, not current pins: older successful snapshots are valid.
+
+    This allowlist is separate from the Python recipe registry. Never infer a
+    native site from a generic '-report' suffix or publish its raw evidence.
+    """
+    from datetime import datetime
+
+    if not isinstance(manifest, dict):
+        raise ValueError("Native manifest must be an object")
+    if (
+        manifest.get("schema_version") != 1
+        or manifest.get("kind") != "native"
+        or manifest.get("project") != project
+        or manifest.get("channel") != channel
+        or manifest.get("profile") != "meson"
+        or manifest.get("repository") != recipes()[project]["repository"]
+        or manifest.get("status") != "success"
+        or not isinstance(manifest.get("version"), str)
+        or not manifest["version"]
+        or int(manifest.get("run_id", 0)) != run["id"]
+        or not 1 <= int(manifest.get("run_attempt", 0)) <= run["run_attempt"]
+    ):
+        raise ValueError("Native manifest does not match its artifact/run")
+    origin = manifest["source"]
+    if not isinstance(origin, dict):
+        raise ValueError("Native source identity must be an object")
+    sha(origin["sha"])
+    datetime.fromisoformat(origin["committed_at"])
+    if origin["version"] != manifest["version"] or origin.get("kind") != "git":
+        raise ValueError("Inconsistent native source identity")
+    if channel == "release":
+        if not isinstance(origin.get("tag"), str) or not origin["tag"]:
+            raise ValueError("Missing release tag")
+        datetime.fromisoformat(origin["released_at"])
+    elif not isinstance(origin.get("branch"), str) or not origin["branch"]:
+        raise ValueError("Missing development branch")
+    environment = manifest["environment"]
+    if not isinstance(environment, dict):
+        raise ValueError("Native build context must be an object")
+    if (
+        environment["architecture"] != "aarch64"
+        or environment["system"] != "Linux"
+        or not environment["compilers"]
+        or not environment["setup_args"]
+    ):
+        raise ValueError("Missing or unsupported native build context")
+    return {
+        "kind": "native",
+        "project": project,
+        "channel": channel,
+        "path": f"native/{project}/{channel}",
+        "version": manifest["version"],
+        "source": origin,
+        "run_id": run["id"],
+        "run_attempt": int(manifest["run_attempt"]),
+    }
+
+
 def publish(
     client: GitHub,
     destination: Path,
@@ -149,7 +217,7 @@ def publish(
         )
     destination.mkdir(parents=True, exist_ok=False)
     branch = client.repo_get("")["default_branch"]
-    reports, seen_packages, seen_prs = [], set(), set()
+    reports, seen_packages, seen_prs, seen_native = [], set(), set(), set()
     budget = MAX_SITE_BYTES
     # Artifacts are newest first. Query their originating runs rather than
     # trusting artifact names or workflow_run's user-controlled payload alone.
@@ -158,11 +226,15 @@ def publish(
         name = artifact["name"]
         package_key = package_artifact(name)
         is_package = package_key is not None
+        native_key = native_artifact(name)
+        is_native = native_key is not None
         is_pr = name.startswith("pr-report-")
-        if artifact["expired"] or not (is_package or is_pr):
+        if artifact["expired"] or not (is_package or is_native or is_pr):
             continue
-        if (is_package and package_key in seen_packages) or (
-            is_pr and len(seen_prs) >= keep
+        if (
+            (is_native and native_key in seen_native)
+            or (is_package and package_key in seen_packages)
+            or (is_pr and len(seen_prs) >= keep)
         ):
             continue
         run_id = artifact["workflow_run"]["id"]
@@ -173,7 +245,7 @@ def publish(
             run,
             client.repository,
             branch,
-            "build-reports.yml" if is_package else "pr-reports.yml",
+            "build-reports.yml" if is_package or is_native else "pr-reports.yml",
             current_run_id=current_run_id,
         ):
             continue
@@ -208,6 +280,12 @@ def publish(
                         },
                         "run_id": run_id,
                     }
+                elif is_native:
+                    manifest = json.loads(
+                        (extracted / "report-manifest.json").read_text()
+                    )
+                    entry = native_entry(manifest, *native_key, run)
+                    path = entry["path"]
                 else:
                     package, channel = package_key
                     if channel == "legacy":
@@ -223,7 +301,13 @@ def publish(
                         )
                         entry = package_entry(manifest, package, channel, run)
                     path = entry["path"]
-            except (ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                OSError,
+                zipfile.BadZipFile,
+            ) as exc:
                 print(f"Skipping artifact {artifact['id']}: {exc}")
                 continue
             shutil.copytree(extracted, destination / path)
@@ -232,6 +316,8 @@ def publish(
             reports.append(entry)
             if is_pr:
                 seen_prs.add(path)
+            elif is_native:
+                seen_native.add(native_key)
             else:
                 seen_packages.add(package_key)
     if not reports:

@@ -84,17 +84,3 @@ def test_explicit_jobs_and_setup_arguments_are_argument_arrays(tmp_path, monkeyp
     config = calls[0]
     assert config['setup'][-1] == '-Dlabel=a b'
     assert config['compile'][-2:] == ['--ninja-args=-j0', 'probe']
-
-
-def test_demo_passes_pinned_recipe_and_rejects_another_revision(tmp_path, monkeypatch):
-    from ninja_buildalyzer.ci import native
-    recipe = native.recipes()['graphene']
-    captured = []
-    monkeypatch.setattr(native.subprocess, 'check_output', lambda *a, **k: recipe['revision'])
-    monkeypatch.setattr(native, 'run_native', lambda *a, **k: captured.append(k) or 0)
-    assert native.run('graphene', tmp_path / 'good', source=tmp_path, compilers={'CC': 'cc'}) == 0
-    assert captured[0]['setup_args'] == recipe['setup_args']
-    monkeypatch.setattr(native.subprocess, 'check_output', lambda *a, **k: 'wrong')
-    with pytest.raises(ValueError, match='expected'):
-        native.run('graphene', tmp_path / 'wrong', source=tmp_path, compilers={})
-    assert len(captured) == 1

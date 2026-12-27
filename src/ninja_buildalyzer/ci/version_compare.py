@@ -123,13 +123,14 @@ def context(base: dict, dev: dict) -> tuple[bool, list[str]]:
     fields = (
         "architecture",
         "system",
-        "python",
         "compilers",
         "setup_args",
         "cpu_count",
         "cpu_model",
         "profile",
     )
+    if base.get("kind") != "native":
+        fields += ("python",)
     a, b = base.get("environment", {}), dev.get("environment", {})
     differences = [
         key for key in fields if not a.get(key) or not b.get(key) or a[key] != b[key]
@@ -189,19 +190,21 @@ def write_version_comparison(
     threshold: float = 20,
 ) -> dict:
     a, b = release["metadata"], dev["metadata"]
+    native = a.get("kind") == "native"
+    identity = "project" if native else "package"
     if (
         release.get("schema_version") != 1
         or dev.get("schema_version") != 1
-        or a.get("kind") != "package"
-        or b.get("kind") != "package"
-        or a["package"] != b["package"]
+        or a.get("kind") not in ("package", "native")
+        or b.get("kind") != a.get("kind")
+        or a[identity] != b[identity]
         or a.get("channel") != "release"
         or b.get("channel") != "dev"
         or a.get("status") != "success"
         or b.get("status") != "success"
     ):
         raise ValueError(
-            "Expected successful release/dev measurements for the same package"
+            "Expected successful release/dev measurements for the same project"
         )
     comparable, notes = context(a, b)
     am, bm = release["metrics"], dev["metrics"]
@@ -217,12 +220,13 @@ def write_version_comparison(
         "flagged_targets": flagged,
         "unmatched_targets": len(unmatched),
     }
-    title = f"{a['package']} · Release vs development"
-    body = '<p><a href="../../index.html">← All projects</a></p><div class="revision-grid">'
+    title = f"{a[identity]} · Release vs development"
+    home = "../../../index.html" if native else "../../index.html"
+    body = f'<p><a href="{home}">← All projects</a></p><div class="revision-grid">'
     for label, metadata in (("Release", a), ("Development", b)):
         origin = metadata["source"]
         revision = (
-            metadata["version"]
+            origin.get("tag", metadata["version"])
             if label == "Release"
             else f"{origin['branch']} @ {origin['sha'][:10]}"
         )
@@ -234,7 +238,7 @@ def write_version_comparison(
             date_label = "Report artifact created"
         body += (
             f'<section class="revision"><h2>{label}</h2><p><strong>{escape(revision)}</strong><br>'
-            f"Wheel version: {escape(metadata['version'])}<br>Run {escape(str(metadata['run_id']))}/{escape(str(metadata['run_attempt']))}"
+            f"{'Source version' if native else 'Wheel version'}: {escape(metadata['version'])}<br>Run {escape(str(metadata['run_id']))}/{escape(str(metadata['run_attempt']))}"
             + (f"<br>{date_label}: {generated}" if generated else "")
             + "</p>"
             f'<a href="../{channel}/index.html">Full report and trace ↗</a></section>'
@@ -253,7 +257,11 @@ def write_version_comparison(
                 "Largest per-command process peak (MiB)",
                 1024**2,
             ),
-            ("wheel_size_bytes", "Wheel size (MB, before repair)", 1_000_000),
+            *(
+                []
+                if native
+                else [("wheel_size_bytes", "Wheel size (MB, before repair)", 1_000_000)]
+            ),
         ],
         labels=("Release", "Dev"),
     )
@@ -270,17 +278,18 @@ def write_version_comparison(
             "<h2>Added or removed targets</h2><p>Exact build-relative paths are matched. Renamed or split targets appear here; absent targets are not treated as zero-cost builds.</p>"
             + review_table(unmatched, unmatched=True)
         )
-    body += "<h2>Extension modules</h2><p>File sizes are uncompressed build-tree files. Cumulative durations include shared dependencies; do not sum them across modules.</p>"
-    body += target_table(
-        am.get("extensions", []),
-        bm.get("extensions", []),
-        [
-            ("cumulative_time", "Cumulative time (s)", 1),
-            ("file_size_mb", "File size (MiB)", 1),
-        ],
-        "path",
-        labels=("Release", "Dev"),
-    )
+    if not native:
+        body += "<h2>Extension modules</h2><p>File sizes are uncompressed build-tree files. Cumulative durations include shared dependencies; do not sum them across modules.</p>"
+        body += target_table(
+            am.get("extensions", []),
+            bm.get("extensions", []),
+            [
+                ("cumulative_time", "Cumulative time (s)", 1),
+                ("file_size_mb", "File size (MiB)", 1),
+            ],
+            "path",
+            labels=("Release", "Dev"),
+        )
     body += '<p>CPU time covers measured compiler/linker invocations only. Peak RSS is a per-process high-water mark, not simultaneous memory use.</p><p><a href="comparison.json">Download comparison data and build context (JSON)</a></p>'
     destination.mkdir(parents=True, exist_ok=True)
     copy_assets(destination)
@@ -308,8 +317,16 @@ def publish_comparisons(
 ) -> dict:
     versions = {}
     for report in reports:
-        if report["kind"] == "package" and report.get("channel") in ("release", "dev"):
-            versions.setdefault(report["package"], {})[report["channel"]] = report
+        if report["kind"] in ("package", "native") and report.get("channel") in (
+            "release",
+            "dev",
+        ):
+            key = (
+                f"native/{report['project']}"
+                if report["kind"] == "native"
+                else report["package"]
+            )
+            versions.setdefault(key, {})[report["channel"]] = report
     comparisons = {}
     for package, channels in versions.items():
         if set(channels) != {"release", "dev"}:
@@ -328,7 +345,8 @@ def publish_comparisons(
                     any(
                         str(metadata.get(k)) != str(report.get(k))
                         for k in (
-                            "package",
+                            "project" if report["kind"] == "native" else "package",
+                            "kind",
                             "channel",
                             "version",
                             "run_id",

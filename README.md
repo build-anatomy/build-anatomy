@@ -154,24 +154,72 @@ Run the small offline integration fixture with:
 pixi run -e native-build native-smoke
 ```
 
-### Pinned native demonstrations
+### Published showcase snapshots
 
-HarfBuzz (C++) and Graphene (C) have checked-in immutable revisions and setup options
-in `src/ninja_buildalyzer/ci/native_projects.toml`. Optional integrations, tests and
-documentation are disabled; the native-build environment supplies the required
-compilers, pkg-config and Python. HarfBuzz retains its main and subsetting libraries.
-Update a source revision and its verified setup options together.
+The catalog presents four **Meson** projects first (Git, Cairo, HarfBuzz and
+FreeType), followed by four **meson-python** projects (NumPy, SciPy, scikit-learn
+and Matplotlib). Each has separate release and development reports, plus a
+comparison when both reports contain compatible measurements. Native comparisons
+show command duration, compiler CPU and peak RSS; wheel and extension-module
+metrics apply only to Python projects.
+
+**Build Reports** runs 16 fresh Linux ARM64 builds on default-branch pushes and
+full manual dispatches. Select **native_demos** for an eight-job native-only
+refresh. External builds are skipped on pull requests; the offline native fixture
+is tested in the regular CI workflow. Publication waits for both matrices and
+retains each project's latest successful artifacts, including after partial
+failures or native-only refreshes. The separate PR comparison workflow remains
+**meson-python only**.
+
+Native reports publish at `native/{project}/{release,dev}/`; Python URLs remain
+`{package}/{release,dev}/`. PyWavelets and scikit-image are paused and hidden from
+the showcase, but their recipes and retained report URLs remain available. Native
+report artifacts contain the static site and compact measurements. The separate
+`native-{project}-{channel}-data` artifact contains logs, source/build metadata and
+raw measurement evidence, including on failure.
+
+Native source snapshots are pinned in
+[`native_projects.toml`](src/ninja_buildalyzer/ci/native_projects.toml). They are
+samples of release tags and default branches, not automatically updated upstream
+heads. Cards show source dates; comparison pages label report-generation dates
+separately. Both channels share Meson options:
+
+- Git keeps its executables, static libraries and generated headers. Rust,
+  tests, documentation, GUI tools and optional integrations are disabled.
+- Cairo retains Pixman, PNG, image, PDF and SVG support. Display/font backends,
+  tests, benchmarks and documentation are disabled.
+- HarfBuzz builds its core and subset libraries without optional integrations,
+  utilities, tests or documentation.
+- FreeType builds with Pixi's PNG/zlib, generated headers and no HarfBuzz, Brotli,
+  bzip2 or tests. Its `zlib=system` option selects Pixi's library;
+  `zlib=external` would instead build a source subproject.
+
+All builds use release settings, explicit compilers, compiler resource capture,
+Ninja's default parallelism and no compiler cache. `--wrap-mode=nodownload`
+prevents dependency downloads. External libraries and tools are locked in the
+`native-build` Pixi environment, separately from Python wheel dependencies.
 
 ```bash
 pixi run -e native-build python -m ninja_buildalyzer.ci.native \
-  --project graphene --output /tmp/graphene-report --cc cc --cxx c++
+  --project freetype --channel release --output /tmp/freetype-report \
+  --cc cc --cxx c++
 ```
 
-Use `--project harfbuzz` for the C++ example. `--source PATH` can reuse a checkout
-at the exact pinned revision. These source builds are outside routine unit tests.
-In GitHub Actions, dispatch **Build Reports** with **native_demos** enabled to build
-both projects instead of the Python release/dev matrix. Download the report and
-measurement artifacts; these demos do not publish to the Python Pages catalog.
+Omitting `--channel` selects the pinned development snapshot. `--source PATH`
+uses an existing clean checkout offline; its SHA and source date must match the
+recipe, and a release checkout must also contain the matching tag. Set
+`--site-url` when preparing a report for a nested deployment URL.
+
+To refresh pins, fetch the upstream stable tag and default branch into a scratch
+checkout. Record the full peeled commit SHA (`git rev-parse TAG^{commit}`), source
+commit date (`git show -s --format=%cI SHA`), release tag date
+(`git for-each-ref --format='%(taggerdate:iso-strict)' refs/tags/TAG`), branch name
+and source version. Verify Meson options at **both** revisions, update the pins
+and options together, and build both channels. Update native dependencies with
+Pixi and commit `pixi.lock` when needed. Never replace a failed fetch with a
+moving branch or an unverified archive. Cairo's canonical fetch URL is
+`https://gitlab.freedesktop.org/cairo/cairo.git`; a clean checkout supplied through
+`--source` is useful when that host is unavailable locally.
 
 ### Analysis architecture
 
@@ -492,13 +540,14 @@ so table sorting does not need a CDN connection and works after instant navigati
 
 ## Release and development reports
 
-**Build Reports** rebuilds all six projects in two channels on every run: twelve
-independent jobs, each with a fresh build directory and compiler capture. The
-`release` channel resolves the latest stable, non-yanked source release on PyPI
-and pins its sdist URL/hash. The `dev` channel resolves the upstream default
-branch (currently `main` for all six projects) to an immutable Git commit and
-builds directly from that checkout, including submodules. Neither channel uses
-a prebuilt package wheel or cached compilation results.
+**Build Reports** refreshes the [eight-project showcase](#published-showcase-snapshots)
+in two channels: sixteen independent jobs with fresh build directories and
+compiler capture. Native projects use checked-in release/dev pins.
+
+For the four meson-python projects, `release` resolves the latest stable,
+non-yanked source release on PyPI and pins its sdist URL/hash. `dev` resolves the
+upstream default branch to an immutable Git commit and builds that checkout,
+including submodules. Neither channel uses a prebuilt wheel or cached compilation.
 
 Both channels use the same locked conda-forge compiler/Python environment,
 `-O3` with debug disabled, and default Ninja parallelism. These package wheels
@@ -512,13 +561,14 @@ and `PACKAGE/dev/`, with both links on each project card. A failed build does
 not replace the last successful report. Original `PACKAGE/` bookmarks point to
 the available release (or development report if no release exists). Older
 unversioned artifacts remain accessible during the transition. Artifacts have
-90-day retention; rerunning **Build Reports** refreshes all twelve reports.
+90-day retention; a full **Build Reports** run refreshes all sixteen reports.
 
 ### Comparing release and development
 
 When both versioned reports contain measurements, the publisher adds a
 **Compare release & dev** link to the project card. The comparison puts versions,
-source revisions, overall measurements, and extension sizes side by side.
+source revisions and overall measurements side by side, with extension sizes
+included for meson-python reports.
 
 The target table includes targets taking **at least 5 seconds in either build**,
 initially ordered by the **largest absolute percentage change in duration**.

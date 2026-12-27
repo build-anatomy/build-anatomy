@@ -48,12 +48,20 @@ meson = ">=1.13.1,<2"
 
 [environments]
 build-deps = { features = ["build-deps"], no-default-feature = true }
-native-build = { features = ["build-deps"] }
+native-build = { features = ["build-deps", "native-deps"] }
 workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
 browser-tests = { features = ["browser-tests"] }
 
 [feature.browser-tests.dependencies]
 playwright-python = ">=1.56"
+
+# Native showcase dependencies are locked separately from Python wheel builds.
+[feature.native-deps.dependencies]
+git = "*"
+perl = "*"
+pixman = "*"
+libpng = "*"
+zlib = "*"
 
 [feature.browser-tests.tasks]
 install-browser = "python -m playwright install chromium"

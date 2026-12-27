@@ -364,7 +364,7 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
         expect(page.locator("a.version-link")).to_have_count(1)
         expect(page.locator("a.version-link time")).to_have_text("01 Dec 2026")
         assert page.locator(".brand img").evaluate("node => node.complete && node.naturalWidth > 0")
-        expect(page.locator(".project-card.unavailable")).to_have_count(5)
+        expect(page.locator(".project-card.unavailable")).to_have_count(3)
         expect(page.locator(".pr-card p")).to_have_text(title)
         assert page.locator(".pr-card img").count() == 0
         expect(page.locator(".badge")).to_have_text("Incomplete")
@@ -763,3 +763,82 @@ def test_native_target_search_sort_and_details(browser, tmp_path, width):
     expect(page.get_by_role('heading', name='Measured work')).to_be_visible()
     expect(page.get_by_role('heading', name='Outputs', exact=True)).to_be_visible()
     page.close()
+
+
+@pytest.mark.parametrize(
+    "width,columns",
+    [(375, 1), (649, 1), (650, 2), (1024, 2), (1199, 2), (1200, 4), (1440, 4)],
+)
+def test_two_group_showcase_layout(browser, tmp_path, width, columns):
+    from ninja_buildalyzer.ci.landing import write_landing
+    from tests.test_native_catalog import catalog_entries
+
+    reports = catalog_entries()
+    comparisons = {}
+    for r in reports:
+        path = tmp_path / r["path"]
+        path.mkdir(parents=True)
+        (path / "index.html").write_text("<h1>Snapshot report</h1>")
+        key = f"native/{r['project']}" if r["kind"] == "native" else r["package"]
+        comparisons[key] = {
+            "path": key + "/compare",
+            "flagged_targets": 2,
+            "flags_enabled": True,
+        }
+        comparison = tmp_path / key / "compare"
+        comparison.mkdir(exist_ok=True)
+        (comparison / "index.html").write_text("<h1>Comparison</h1>")
+    write_landing(tmp_path, reports, "me/reports", comparisons=comparisons)
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    try:
+        page.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if route.request.url.startswith("file:")
+                else route.abort()
+            ),
+        )
+        page.goto((tmp_path / "index.html").as_uri())
+        expect(page.locator(".section-count")).to_have_text("16 reports available")
+        expect(page.locator("a.version-link")).to_have_count(16)
+        expect(page.locator(".compare-link")).to_have_count(8)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        for selector in ("#native-projects", "#python-projects"):
+            grid = page.locator(selector)
+            assert (
+                grid.evaluate(
+                    "e => getComputedStyle(e).gridTemplateColumns.split(' ').length"
+                )
+                == columns
+            )
+            cards = grid.locator(".project-card")
+            expect(cards).to_have_count(4)
+            for i in range(4):
+                assert cards.nth(i).evaluate("e => e.scrollWidth <= e.clientWidth")
+            # Equal link baselines within each visual row, even when dates wrap.
+            for start in range(0, 4, columns):
+                tops = [
+                    cards.nth(i).locator(".compare-link").bounding_box()["y"]
+                    for i in range(start, start + columns)
+                ]
+                assert max(tops) - min(tops) < 1
+        assert (
+            page.locator("#native-projects").bounding_box()["y"]
+            < page.locator("#python-projects").bounding_box()["y"]
+        )
+        for href in page.locator("#reports a").evaluate_all(
+            '(links) => links.map(a => a.getAttribute("href"))'
+        ):
+            assert (tmp_path / href).is_file()
+        page.locator("#native-projects a.version-link").first.focus()
+        assert (
+            page.locator("#native-projects a.version-link").first.evaluate(
+                "e => getComputedStyle(e).outlineStyle"
+            )
+            != "none"
+        )
+        page.locator("#native-projects a.version-link").first.click()
+        expect(page.get_by_role("heading", level=1)).to_have_text("Snapshot report")
+    finally:
+        page.close()

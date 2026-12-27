@@ -73,5 +73,8 @@ Managed via pixi.toml. Key dependencies:
   header/PR invalidation must still exclude order-only scheduling edges.
 - Use `selected_sections` for capability-based navigation and page generation.
   Preserve existing Python metrics and extension URLs when adding native features.
-- Native demo recipes pin source SHAs and setup options together. Their manual
-  workflow uploads artifacts without changing Python catalog/publication behavior.
+- Native showcase recipes pin release/dev SHAs, source dates and setup options
+  together. They publish under native/{project}/{channel}/ through the same
+  trusted artifact publisher as Python reports; raw evidence is never published.
+- Keep native and Python catalog selection separate from retained recipe registries.
+  Partial refreshes must preserve older successful reports and existing URLs.

@@ -59,6 +59,41 @@ PROJECTS = {
 }
 
 
+# Active display order is independent of the retained Python recipe registry:
+# inactive projects keep their old URLs while artifacts remain available.
+PYTHON_SHOWCASE = ("numpy", "scipy", "scikit-learn", "matplotlib")
+NATIVE_PROJECTS = {
+    "git": (
+        "Git",
+        "git",
+        "Version control",
+        "Follow generated headers and static libraries into Git’s executables.",
+        "orange",
+    ),
+    "cairo": (
+        "Cairo",
+        "cr",
+        "2D graphics",
+        "Explore the compilation cost of Cairo’s rendering backends.",
+        "blue",
+    ),
+    "harfbuzz": (
+        "HarfBuzz",
+        "hb",
+        "Text shaping",
+        "Compare the C++ work behind font shaping and subsetting.",
+        "purple",
+    ),
+    "freetype": (
+        "FreeType",
+        "ft",
+        "Font rendering",
+        "Trace generated headers through the font rendering library.",
+        "teal",
+    ),
+}
+
+
 def report_date(value: str | None) -> str:
     if not value:
         return ""
@@ -72,7 +107,9 @@ def report_date(value: str | None) -> str:
 def project_card(
     package: str, reports: list[dict], comparison: dict | None = None
 ) -> str:
-    name, initials, category, description, color = PROJECTS[package]
+    name, initials, category, description, color = (
+        NATIVE_PROJECTS if package in NATIVE_PROJECTS else PROJECTS
+    )[package]
     content = (
         f'<div class="project-heading"><span class="monogram {color}" aria-hidden="true">{initials}</span>'
         f'<div><h3>{name}</h3><p class="category">{escape(category)}</p></div></div>'
@@ -83,8 +120,12 @@ def project_card(
     # longer an anchor, so links never nest and keyboard navigation stays natural.
     for channel, label in (("release", "Latest release"), ("dev", "Development")):
         report = versions.get(channel)
+        if package in NATIVE_PROJECTS:
+            label = (
+                "Release snapshot" if channel == "release" else "Development snapshot"
+            )
         if report:
-            version = report["version"]
+            version = report.get("source", {}).get("tag", report["version"])
             source = report.get("source", {})
             date = report_date(
                 source.get("released_at" if channel == "release" else "committed_at")
@@ -148,17 +189,42 @@ def write_landing(
         p: [r for r in reports if r["kind"] == "package" and r["package"] == p]
         for p in PROJECTS
     }
-    package_count = sum(
-        r.get("channel") != "legacy" for r in reports if r["kind"] == "package"
+    natives = {
+        p: [r for r in reports if r["kind"] == "native" and r["project"] == p]
+        for p in NATIVE_PROJECTS
+    }
+    package_count = len(
+        {
+            (r["kind"], r.get("project", r.get("package")), r["channel"])
+            for r in reports
+            if r.get("channel") in ("release", "dev")
+            and (
+                (r["kind"] == "native" and r.get("project") in NATIVE_PROJECTS)
+                or (r["kind"] == "package" and r.get("package") in PYTHON_SHOWCASE)
+            )
+        }
     )
+    native_section = ""
+    if any(natives.values()):
+        cards = "\n".join(
+            project_card(p, natives[p], (comparisons or {}).get(f"native/{p}"))
+            for p in NATIVE_PROJECTS
+        )
+        native_section = (
+            '<h3 class="group-title">Meson</h3><div class="project-grid" id="native-projects">'
+            + cards
+            + "</div>"
+        )
     prs = [r for r in reports if r["kind"] == "pr"]
     # Keep prose/templates out of the publisher's artifact selection logic.
     # A self-contained CSS/SVG page also works from downloaded artifacts or file://.
     template = Template((assets / "landing.html").read_text())
     html = template.substitute(
         project_cards="\n".join(
-            project_card(p, packages[p], (comparisons or {}).get(p)) for p in PROJECTS
+            project_card(p, packages[p], (comparisons or {}).get(p))
+            for p in PYTHON_SHOWCASE
         ),
+        native_section=native_section,
         package_count=package_count,
         pr_cards="\n".join(pr_card(r) for r in prs)
         if prs

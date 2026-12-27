@@ -1,21 +1,86 @@
-# Source revisions and setup options travel together: never track moving HEADs.
-# Recipes require only the Pixi native-build toolchain, pkg-config and Python.
-[graphene]
-repository = "https://github.com/ebassi/graphene.git"
-revision = "98173e59a3d80d3dd5ad6e4eaab919b4649ac7e5"
+# Immutable showcase snapshots, refreshed together with their Meson options.
+# Dates are source/tag dates, not report generation dates. Dev pins are samples
+# of the named branch, not a promise to follow its current HEAD.
+[git]
+name = "Git"
+repository = "https://github.com/git/git.git"
 setup_args = [
-  "--wrap-mode=nofallback", "-Dgobject_types=false", "-Dintrospection=disabled",
-  "-Dgtk_doc=false", "-Dtests=false", "-Dinstalled_tests=false",
+  "--wrap-mode=nodownload", "-Dauto_features=disabled", "-Drust=disabled",
+  "-Dtests=false", "-Dgit_gui=disabled", "-Dgitk=disabled", "-Ddocs=[]",
+  "-Dcurl=disabled", "-Dexpat=disabled", "-Dzlib_backend=zlib",
 ]
+[git.release]
+tag = "v2.56.1"
+version = "2.56.1"
+revision = "03b41523c576f26ad34085378717a0c1b287470f"
+committed_at = "2026-10-23T09:18:14+02:00"
+released_at = "2026-10-26T10:48:42-07:00"
+[git.dev]
+branch = "master"
+version = "2.98.GIT"
+revision = "b8df996a24bc06948c56486b388fbc1434fcb18b"
+committed_at = "2026-12-24T18:02:56-08:00"
 
 [harfbuzz]
+name = "HarfBuzz"
 repository = "https://github.com/harfbuzz/harfbuzz.git"
-revision = "0ec1143cc0dcfc386d10632ca05abb32f5ed5df7"
-# Retain the main and subsetting libraries. Disable optional third-party
-# integrations, rendering libraries, documentation, tests and utility programs.
+# Retain the core and subset libraries; build independently of FreeType/Cairo.
 setup_args = [
-  "--wrap-mode=nofallback", "-Dauto_features=disabled", "-Dtests=disabled",
+  "--wrap-mode=nodownload", "-Dauto_features=disabled", "-Dtests=disabled",
   "-Dutilities=disabled", "-Ddocs=disabled", "-Dintrospection=disabled",
   "-Dbenchmark=disabled", "-Draster=disabled", "-Dvector=disabled",
   "-Dgpu=disabled", "-Dgpu_demo=disabled", "-Dsubset=enabled",
 ]
+[harfbuzz.release]
+tag = "15.2.0"
+version = "15.2.0"
+revision = "ed51d202cfd0c29372d3ee056eb0dc715688a410"
+committed_at = "2026-11-19T17:05:21-06:00"
+released_at = "2026-11-19T17:06:32-06:00"
+[harfbuzz.dev]
+branch = "main"
+version = "15.2.0"
+revision = "0ec1143cc0dcfc386d10632ca05abb32f5ed5df7"
+committed_at = "2026-12-26T15:55:26-06:00"
+
+[freetype]
+name = "FreeType"
+repository = "https://github.com/freetype/freetype.git"
+# PNG/zlib come from Pixi. Avoid implicit optional libraries and font shaping.
+setup_args = [
+  "--wrap-mode=nodownload", "-Dauto_features=disabled", "-Dtests=disabled",
+  "-Dharfbuzz=disabled", "-Dzlib=system", "-Dpng=enabled",
+  "-Dbrotli=disabled", "-Dbzip2=disabled", "-Dmmap=enabled",
+]
+[freetype.release]
+tag = "VER-2-15-0"
+version = "2.15.0"
+revision = "37515cf56ba3349656049edbed89ffc6f6466f2d"
+committed_at = "2026-10-11T22:46:16+02:00"
+released_at = "2026-10-11T22:46:32+02:00"
+[freetype.dev]
+branch = "master"
+version = "2.15.0"
+revision = "7f8530a61d4619cccd20009ad41bcd578703d71f"
+committed_at = "2026-12-26T06:11:52+00:00"
+
+[cairo]
+name = "Cairo"
+repository = "https://gitlab.freedesktop.org/cairo/cairo.git"
+# Image/PDF/SVG backends use Pixi's Pixman, PNG and zlib. Disable display/font
+# integrations, tests, perf tools and docs through explicit/auto feature flags.
+setup_args = [
+  "--wrap-mode=nodownload", "-Dauto_features=disabled", "-Dpng=enabled",
+  "-Dzlib=enabled", "-Dtests=disabled", "-Dgtk_doc=false",
+]
+[cairo.release]
+tag = "1.18.6"
+version = "1.18.6"
+revision = "018b3424a10ecd37450360f21454ecf0f3007e17"
+committed_at = "2026-09-20T17:42:13+01:00"
+released_at = "2026-09-23T08:38:42+01:00"
+[cairo.dev]
+branch = "master"
+version = "1.18.7"
+revision = "2b02ee86bd1595c1a354ec676324f7a323189fd3"
+committed_at = "2026-11-28T12:47:25+00:00"
