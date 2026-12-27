@@ -21,6 +21,7 @@ import time
 import tomllib
 
 from ninja_buildalyzer.capture import capture_build
+from .logs import run_logged
 
 
 def group_requirements(groups: dict, name: str, parents: tuple = ()) -> list[str]:
@@ -144,12 +145,10 @@ def run(source: Path, output: Path, *, repair: bool = True) -> int:
 
     def command(args, stage, *, env=None, cwd=source):
         start = time.monotonic()
-        with (output / f"{stage}.log").open("w") as stream:
-            proc = subprocess.run(
-                args, cwd=cwd, env=env, stdout=stream, stderr=subprocess.STDOUT
-            )
+        status = run_logged(args, output / f"{stage}.log", cwd=cwd, env=env)
         metadata["stages"][stage] = time.monotonic() - start
-        proc.check_returncode()
+        if status:
+            raise subprocess.CalledProcessError(status, args)
 
     try:
         command(

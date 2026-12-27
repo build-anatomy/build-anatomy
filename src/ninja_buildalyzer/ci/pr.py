@@ -13,6 +13,7 @@ import sys
 from datetime import datetime, timezone
 
 from .github import GitHub, repository_name, sha
+from .logs import run_logged
 
 # From pypa/cibuildwheel's pinned_docker_images.cfg, 2026.12.19-1.
 # Pin the compiler/sysroot as well as Python's ABI; never silently use :latest.
@@ -121,6 +122,8 @@ def container_command(
         str(source),
         "--env",
         f"PYTHONPATH={analyzer / 'src'}",
+        "--env",
+        "PYTHONUNBUFFERED=1",
         IMAGES[architecture],
         "bash",
         "-euc",
@@ -271,21 +274,19 @@ def run(
         try:
             checkout(metadata["repository"], revision, source)
             print(
-                f"{label}: building wheel; output goes to {work / 'container.log'}",
+                f"{label}: building wheel; log also saved to {work / 'container.log'}",
                 flush=True,
             )
-            with (work / "container.log").open("w") as stream:
-                proc = subprocess.run(
-                    container_command(source, work, analyzer, architecture),
-                    stdout=stream,
-                    stderr=subprocess.STDOUT,
-                )
+            status = run_logged(
+                container_command(source, work, analyzer, architecture),
+                work / "container.log",
+            )
             if (work / "metadata.json").exists():
                 result.update(json.loads((work / "metadata.json").read_text()))
-            if proc.returncode:
+            if status:
                 result.update(
                     status="failed",
-                    error=f"Container exited with status {proc.returncode}; see container.log",
+                    error=f"Container exited with status {status}; see container.log",
                 )
             if (work / "build/.ninja_log").exists():
                 print(f"{label}: generating report", flush=True)

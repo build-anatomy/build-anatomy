@@ -128,6 +128,7 @@ def test_container_boundary(tmp_path):
     assert any("@sha256:" in arg for arg in cmd)
     assert "--no-new-privileges" not in cmd  # It is a security-opt, not a Docker flag.
     assert "--security-opt=no-new-privileges" in cmd
+    assert "PYTHONUNBUFFERED=1" in cmd
 
 
 def test_resolve_uses_immutable_shas_and_merge_base(tmp_path, monkeypatch):
@@ -335,7 +336,12 @@ def test_failed_container_keeps_diagnostics_and_runs_head(tmp_path, monkeypatch)
         calls.append(command)
         return subprocess.CompletedProcess(command, 0 if command[1] == "pull" else 1)
 
+    def logged_docker(command, log):
+        log.write_text("Container build failed\n")
+        return docker(command).returncode
+
     monkeypatch.setattr(controller.subprocess, "run", docker)
+    monkeypatch.setattr(controller, "run_logged", logged_docker)
     assert controller.run("scipy", 123, "aarch64", True, tmp_path / "run") == 1
     assert len(calls) == 3
     assert (tmp_path / "run/data/base/container.log").exists()
