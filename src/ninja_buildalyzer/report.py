@@ -486,7 +486,7 @@ class TimingSection:
 
     @property
     def name(self) -> str:
-        return "Timing"
+        return "Command timings"
 
     @property
     def filename(self) -> str:
@@ -494,19 +494,26 @@ class TimingSection:
 
     def generate_markdown(self, report: BuildReport) -> str:
         lines = [
-            "# Timing Analysis",
+            "# Command timings",
             "",
             f"Total build time: **{report.total_build_time:.2f}s**",
             "",
-            f"Total targets: **{report.total_targets}**",
+            f"Total commands: **{report.total_targets}**",
             "",
         ]
+
+        lines += [
+            "Each row is one Ninja command, such as a compilation, code generator or link step. "
+            "Commands producing several outputs count once.", "",
+        ]
+        if (report.native_analysis or {}).get("targets"):
+            lines += ["For work grouped by library, executable or module, use [Build targets](build_targets.html).", ""]
 
         if report.resource_summary is not None:
             summary = report.resource_summary
             lines.extend([
                 f"Resource measurements matched: **{summary['matched']} / "
-                f"{report.total_targets}** targets.",
+                f"{report.total_targets}** commands.",
                 "",
                 '!!! info "Reading time and memory"',
                 "",
@@ -536,11 +543,11 @@ class TimingSection:
         if report.slowest_targets:
             lines.extend(
                 [
-                    "## Targets",
+                    "## Commands",
                     "",
                     "Click a column heading to sort. Initially ordered by duration.",
                     "",
-                    "| Target | Duration | CPU Time | Peak RSS (MiB) |",
+                    "| Command | Duration | CPU Time | Peak RSS (MiB) |",
                     "|--------|---------:|---------:|---------------:|",
                 ]
             )

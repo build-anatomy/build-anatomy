@@ -245,12 +245,37 @@ th[aria-sort] .report-sort-indicator { opacity: 1; }
 .md-typeset #header-table th, .md-typeset #header-table td,
 .md-typeset .header-groups table[data-report-table] th, .md-typeset .header-groups td { padding: .6rem .5rem; }
 
-/* Native targets have several metrics. Keep names readable and scroll the
-   table horizontally instead of squeezing full paths into letter-wide cells. */
-.md-typeset #native-targets { min-width: 62rem; }
-.md-typeset #native-targets th { white-space: normal; }
-.md-typeset #native-targets th:first-child,
-.md-typeset #native-targets td:first-child { min-width: 18rem; width: 30%; }
-.md-typeset #native-targets td:nth-child(2),
-.md-typeset #native-targets td:nth-child(3) { text-align: left; white-space: normal; min-width: 5rem; }
-.md-typeset #native-targets small { display: block; color: #63718a; margin-top: .3rem; }
+/* Five columns compare logical artifacts; identity metadata shares one cell.
+   Fixed column widths prevent long ABI names from pushing metrics off-screen. */
+.native-target-scroll { overflow-x: auto; }
+.native-target-panel[hidden] { display: none; }
+.md-typeset table[data-native-targets] {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+.md-typeset table[data-native-targets] th,
+.md-typeset table[data-native-targets] td { padding: .6rem .45rem; }
+.md-typeset table[data-native-targets] th { white-space: normal; }
+.md-typeset table[data-native-targets] th:first-child,
+.md-typeset table[data-native-targets] td:first-child { width: 40%; }
+.md-typeset table[data-native-targets] td:not(:first-child) { text-align: right; }
+.md-typeset table[data-native-targets] small {
+  display: block;
+  color: #63718a;
+  margin-top: .3rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.md-typeset .native-target-directory { font-size: .55rem; }
+.native-target-controls input { width: 15rem; }
+@media (max-width: 40em) {
+  .md-typeset table[data-native-targets] { min-width: 30rem; }
+  .native-target-controls label { flex-wrap: wrap; }
+  .native-target-controls input { width: 100%; }
+}
+/* The theme adds a second scroll wrapper with negative margins. Inside this
+   bounded table those margins create overflow even when all columns fit. */
+.native-target-scroll .md-typeset__scrollwrap { margin: .75rem 0; }
+.native-target-scroll .md-typeset__table { display: block; padding: 0; }

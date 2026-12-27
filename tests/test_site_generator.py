@@ -173,7 +173,7 @@ class TestGenerateDocsDirectory:
         assert timing_file.exists()
 
         content = timing_file.read_text()
-        assert "Timing Analysis" in content
+        assert "Command timings" in content
 
     def test_creates_dependencies_md(
         self, sample_report: BuildReport, tmp_path: Path

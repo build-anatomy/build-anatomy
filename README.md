@@ -95,7 +95,11 @@ extension. Explicit `meson` mode keeps all modules native; explicit
 system are separate: neither override configures Meson or runs a Python backend.
 
 **Build targets** lists executables, static/shared libraries, modules and custom
-outputs, including uninstalled targets. Each detail page includes compiler/linker
+outputs, including uninstalled targets. Its compact table shows work, CPU, peak RSS and
+output size together, with kind and subproject under the target name. The work
+scope selector defaults to **Own work**; **Including prerequisites** switches all
+work/resource columns together. Output size always covers the target’s own files.
+Use **Command timings** for individual Ninja commands. Each detail page includes compiler/linker
 settings, outputs, prerequisites and consumers. Direct work belongs to the target;
 inclusive work is the union of measured commands in its Ninja prerequisite closure,
 including order-only prerequisites. **Inclusive totals overlap and must not be

@@ -4,13 +4,15 @@
 
   const numericHeaders = new Set([
     "Duration", "CPU Time", "Peak RSS (MiB)", "Cumulative Time",
-    "Direct work (s)", "Inclusive work (s)", "CPU (s)", "Output size (MiB)", "Build targets",
+    "Work (s)", "Direct work (s)", "Inclusive work (s)", "CPU (s)", "Output size (MiB)", "Build targets",
     "File Size (MiB)", "Dependencies", "Count", "Measured work", "Outputs", "Copies",
     "Installed (MB)", "Wheel (MB)", "Repeated installed (MB)", "Headers", "Compilation units", "Associated CPU (s)", "Associated duration (s)", "Extensions"
   ]);
   const metricHeaders = new Map([
     ["Duration", "time"], ["CPU Time", "time"], ["Cumulative Time", "time"],
-    ["Peak RSS (MiB)", "memory"], ["File Size (MiB)", "size"]
+    ["Peak RSS (MiB)", "memory"], ["File Size (MiB)", "size"],
+    ["Work (s)", "time"], ["CPU (s)", "time"], ["Output size (MiB)", "size"],
+    ["Direct work (s)", "time"], ["Inclusive work (s)", "time"]
   ]);
   const number = value => {
     const parsed = Number.parseFloat(value);
@@ -29,16 +31,29 @@
   });
 
   function initializeTables() {
-    document.querySelectorAll("input[data-filter-table]").forEach(input => {
+    document.querySelectorAll("input[data-filter-table], input[data-filter-tables]").forEach(input => {
       if (input.dataset.ready) return;
       input.dataset.ready = "true";
       input.addEventListener("input", () => {
-        const table = document.getElementById(input.dataset.filterTable);
-        if (!table) return;
-        for (const row of table.tBodies[0].rows) {
-          row.hidden = !row.textContent.toLowerCase().includes(input.value.toLowerCase());
+        const ids = (input.dataset.filterTables || input.dataset.filterTable).split(" ");
+        for (const id of ids) {
+          const table = document.getElementById(id);
+          if (!table) continue;
+          for (const row of table.tBodies[0].rows) {
+            const searchable = row.textContent + " " + (row.dataset.search || "");
+            row.hidden = !searchable.toLowerCase().includes(input.value.toLowerCase());
+          }
         }
       });
+    });
+    document.querySelectorAll("select[data-target-scope]").forEach(select => {
+      if (select.dataset.ready) return;
+      select.dataset.ready = "true";
+      const update = () => document.querySelectorAll("[data-work-scope]").forEach(panel => {
+        panel.hidden = panel.dataset.workScope !== select.value;
+      });
+      select.addEventListener("change", update);
+      update();
     });
     document.querySelectorAll("article table").forEach(table => {
       if (!table.tHead || table.dataset.sortableReady) return;

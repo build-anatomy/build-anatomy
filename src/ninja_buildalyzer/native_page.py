@@ -11,27 +11,77 @@ def _cell(value, scale=1, digits=1):
     return '<td data-sort="">—</td>' if value is None else f'<td data-sort="{value}">{value / scale:.{digits}f}</td>'
 
 
+def _target_table(targets, scope):
+    """One aggregation scope at a time keeps every metric visible on desktop.
+
+    Render both views for offline use. Each keeps its own sort order and column
+    scales; switching scope must not mix direct CPU with inclusive duration.
+    """
+    table_id = "native-targets" if scope == "direct" else "native-targets-inclusive"
+    lines = [
+        f'<div class="native-target-panel" data-work-scope="{scope}"' + (' hidden' if scope != 'direct' else '') + '>',
+        ('<p>Work and resource measurements cover <strong>this target’s own commands</strong>.</p>'
+         if scope == 'direct' else
+         '<p>Work and resource measurements <strong>include prerequisite commands</strong>. '
+         'Shared prerequisites appear in several rows; do not add these totals.</p>'),
+        '<div class="native-target-scroll">',
+        f'<table id="{table_id}" data-native-targets="true"><thead><tr>',
+        '<th>Target</th><th>Work (s)</th><th>CPU (s)</th><th>Peak RSS (MiB)</th><th>Output size (MiB)</th>',
+        '</tr></thead><tbody>',
+    ]
+    for t in sorted(targets, key=lambda t: (-t[scope]['duration_s'], t['outputs'], t['id'])):
+        work = t[scope]
+        # Full paths remain searchable even when not repeated underneath a long
+        # name. Show the owning directory so same-name targets remain distinct.
+        directories = sorted({o.rsplit('/', 1)[0] for o in t['outputs'] if '/' in o})
+        context = t['kind'] + (' · ' + t['subproject'] if t['subproject'] else '')
+        search = escape(' '.join(t['outputs']), quote=True)
+        cpu = _cell(work['cpu_s'])
+        if work['cpu_s'] is not None and work['cpu_measured'] < work['commands']:
+            cpu = cpu.replace('</td>', f'<small>{work["cpu_measured"]}/{work["commands"]} measured</small></td>')
+        memory = _cell(work['peak_process_rss_bytes'], 2**20, 0).replace(
+            '<td ', f'<td title="Peak of {work["rss_measured"]}/{work["commands"]} measured commands" ',
+        )
+        lines.append(
+            f'<tr data-search="{search}"><td><a href="{t["filename"]}.html">'
+            f'{target_label(t["name"], full_path=", ".join(t["outputs"]))}</a>'
+            f'<small>{escape(context)}</small>'
+            + (f'<small class="native-target-directory">{escape(", ".join(directories))}</small>' if directories else '')
+            + '</td>' + _cell(work['duration_s']) + cpu + memory + _cell(t['size_bytes'], 2**20)
+            + '</tr>'
+        )
+    return lines + ['</tbody></table></div></div>', '']
+
+
 def render_targets(analysis):
-    lines = ['# Build targets', '',
-             '!!! info "Command work, not elapsed build time"',
-             '    Direct work belongs to this target. Inclusive work includes its Ninja prerequisites, including ordering dependencies. '
-             'Shared prerequisites appear in several inclusive totals: **do not add those totals**. Only commands in the selected build are measured.', '',
-             'Compiler CPU and process peak RSS below cover inclusive work. Missing resource measurements and cleaned outputs are unknown. '
-             'Output size describes build artifacts, not installed package size.', '',
-             '<div class="header-controls"><label>Search targets <input type="search" data-filter-table="native-targets" placeholder="Name, kind, subproject or output"></label></div>',
-             '<div class="size-table-scroll"><table id="native-targets"><thead><tr>',
-             '<th>Target</th><th>Kind</th><th>Subproject</th><th>Direct work (s)</th><th>Inclusive work (s)</th><th>CPU (s)</th><th>Peak RSS (MiB)</th><th>Output size (MiB)</th>',
-             '</tr></thead><tbody>']
-    for t in (analysis or {}).get('targets', []):
-        inc = t['inclusive']
-        lines.append(f'<tr><td><a href="{t["filename"]}.html">{target_label(t["name"], full_path=", ".join(t["outputs"]))}</a>'
-                     f'<small>{"<br>".join(target_label(o) for o in t["outputs"])}</small></td>'
-                     f'<td>{escape(t["kind"])}</td><td>{escape(t["subproject"] or "—")}</td>'
-                     + _cell(t['direct']['duration_s']) + _cell(inc['duration_s'])
-                     + _cell(inc['cpu_s']).replace('</td>', f'<small>{inc["cpu_measured"]}/{inc["commands"]} measured</small></td>')
-                     + _cell(inc['peak_process_rss_bytes'], 2**20, 0) + _cell(t['size_bytes'], 2**20))
-        lines.append('</tr>')
-    lines += ['</tbody></table></div>', '']
+    lines = [
+        '# Build targets', '',
+        'Compare the work and output size of **libraries, executables, modules and generated targets**. '
+        'For individual compilation and linking steps, use [Command timings](timing.html). '
+        'Select a target for its sources, compiler settings and dependencies.', '',
+        '<div class="header-controls native-target-controls">'
+        '<label>Search targets <input type="search" data-filter-tables="native-targets native-targets-inclusive" '
+        'placeholder="Name, kind, subproject or path"></label>'
+        '<label>Work scope <select data-target-scope="true">'
+        '<option value="direct">Own work</option>'
+        '<option value="inclusive">Including prerequisites</option>'
+        '</select></label></div>', '',
+    ]
+    targets = (analysis or {}).get('targets', [])
+    for scope in ('direct', 'inclusive'):
+        lines += _target_table(targets, scope)
+    lines += [
+        '??? info "How to interpret these metrics"', '',
+        '    **Work** sums command durations; it is not elapsed build time or compiler CPU. '
+        '**Own work** excludes other targets’ prerequisites; ambiguous ownership is left unassigned. '
+        '**Including prerequisites** includes shared libraries, generators and ordering dependencies. '
+        'Only commands in the selected build contribute measurements.', '',
+        '    **CPU** sums matched compiler measurements. **Peak RSS** is the largest measured process peak, '
+        'not a sum or simultaneous memory use. Missing measurements are unknown; partial CPU coverage is shown in the cell '
+        'and RSS coverage in its tooltip.', '',
+        '    **Output size** always describes this target’s build-tree outputs, regardless of work scope. '
+        'It does not include prerequisite artifacts or estimate installed package size. Cleaned files have unknown sizes.', '',
+    ]
     if analysis:
         lines += [f'**{analysis["unassigned"]["commands"]} measured commands** have no unique logical owner. '
                   'Their work remains in build-wide totals and applicable inclusive totals.', '']

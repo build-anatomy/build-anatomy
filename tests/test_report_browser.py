@@ -184,7 +184,7 @@ def test_sorting_numeric_metrics_and_missing_values(
             .evaluate("bar => Number(bar.style.getPropertyValue('--bar-ratio'))")
             == 1
         )
-        table.get_by_role("columnheader", name="Target", exact=True).click()
+        table.get_by_role("columnheader", name="Command", exact=True).click()
         assert row_names(table) == ["fast.o", "medium.o", "missing.o", "slow.o"]
     finally:
         page.close()
@@ -300,7 +300,7 @@ def test_full_target_paths_wrap_and_sort(browser, long_path_site, width):
         assert table.locator("tbody tr").first.locator("td").count() == 4
         assert labels.first.evaluate("node => node.scrollWidth <= node.clientWidth")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        table.get_by_role("columnheader", name="Target", exact=True).click()
+        table.get_by_role("columnheader", name="Command", exact=True).click()
         assert row_names(table) == sorted(names)
     finally:
         page.close()
@@ -714,21 +714,51 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
         page.close()
 
 
-def test_native_target_search_sort_and_details(browser, tmp_path):
+@pytest.mark.parametrize("width", [1200, 1440, 390], ids=["desktop", "wide", "mobile"])
+def test_native_target_search_sort_and_details(browser, tmp_path, width):
     from tests.test_native_reports import report_fixture
+    # Output sizes exercise the fourth bar column, including numeric sorting.
+    for name, size in [("lib.a", 100), ("app", 1000), ("plugin.so", 500)]:
+        (tmp_path / name).write_bytes(b"x" * size)
     report = report_fixture(tmp_path)
     site = generate_site(report, tmp_path / 'report')
-    page = browser.new_page()
+    page = browser.new_page(viewport={"width": width, "height": 1000})
     page.goto((site / 'build_targets.html').as_uri())
     table = page.locator('#native-targets')
+    inclusive = page.locator('#native-targets-inclusive')
     expect(table.locator('tbody tr')).to_have_count(3)
+    expect(inclusive).not_to_be_visible()
+    assert table.locator('th').count() == 5
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if width >= 1200:
+        assert table.evaluate('t => t.getBoundingClientRect().right <= t.closest("article").getBoundingClientRect().right + 1')
+        assert table.locator('th').last.evaluate('t => t.getBoundingClientRect().right <= innerWidth')
+        assert page.locator('.native-target-scroll').first.evaluate('t => t.scrollWidth <= t.clientWidth + 1')
+    for column in range(2, 6):
+        cells = table.locator(f'tbody td:nth-child({column})')
+        assert cells.locator('.report-cell-bar').count() >= 1
+        assert all('report-metric' in cells.nth(i).get_attribute('class') for i in range(3))
     search = page.get_by_role('searchbox', name='Search targets')
-    search.fill('plugin.so')
+    search.fill('plugin.so')  # Full output path is searchable without a second column.
     expect(table.locator('tbody tr:visible')).to_have_count(1)
+    own = table.locator('tbody tr:visible')
+    assert own.locator('td').nth(2).get_attribute('data-sort') == '3'
+    assert own.locator('td').nth(3).get_attribute('data-sort') == ''
+    assert own.locator('td').nth(4).get_attribute('data-sort') == '500'
+    page.get_by_label('Work scope').select_option('inclusive')
+    expect(table).not_to_be_visible()
+    expect(inclusive.locator('tbody tr:visible')).to_have_count(1)
+    combined = inclusive.locator('tbody tr:visible')
+    assert combined.locator('td').nth(2).get_attribute('data-sort') == '4.8'
+    assert combined.locator('td').nth(3).get_attribute('data-sort') == '100'
+    assert combined.locator('td').nth(4).get_attribute('data-sort') == '500'
     search.fill('')
-    table.get_by_role('columnheader', name='Inclusive work (s)').click()
-    values = table.locator('tbody tr td:nth-child(5)').all_text_contents()
+    inclusive.get_by_role('columnheader', name='Work (s)').click()
+    values = inclusive.locator('tbody tr td:nth-child(2)').all_text_contents()
     assert values in [['3.0', '7.0', '8.0'], ['8.0', '7.0', '3.0']]
+    page.get_by_label('Work scope').select_option('direct')
+    values = table.locator('tbody tr td:nth-child(2)').all_text_contents()
+    assert values == ['5.0', '4.0', '3.0']
     table.locator('tbody a').first.click()
     expect(page.get_by_role('heading', name='Measured work')).to_be_visible()
     expect(page.get_by_role('heading', name='Outputs', exact=True)).to_be_visible()

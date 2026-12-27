@@ -201,10 +201,10 @@ def test_capture_to_report_and_multioutput(captured_build: tuple[Path, Path]) ->
     assert target["peak_process_rss_bytes"] > 0
     report = BuildReport.from_analysis(analysis, build_dir=build_dir)
     markdown = TimingSection().generate_markdown(report)
-    assert "| Target | Duration | CPU Time | Peak RSS (MiB) |" in markdown
+    assert "| Command | Duration | CPU Time | Peak RSS (MiB) |" in markdown
     assert "unmeasured.o</code> | 0.03s | — | — |" in markdown
-    assert "**1 / 2** targets" in markdown
-    assert markdown.count("| Target | Duration | CPU Time | Peak RSS (MiB) |") == 1
+    assert "**1 / 2** commands" in markdown
+    assert markdown.count("| Command | Duration | CPU Time | Peak RSS (MiB) |") == 1
 
 
 def test_rebuilt_outputs_do_not_get_stale_metrics(

@@ -305,7 +305,7 @@ class TestTimingSection:
     def test_properties(self) -> None:
         """Test section properties."""
         section = TimingSection()
-        assert section.name == "Timing"
+        assert section.name == "Command timings"
         assert section.filename == "timing"
 
     def test_generate_markdown(self, sample_log_analysis: dict) -> None:
@@ -315,9 +315,9 @@ class TestTimingSection:
 
         markdown = section.generate_markdown(report)
 
-        assert "# Timing Analysis" in markdown
+        assert "# Command timings" in markdown
         assert "45.50s" in markdown
-        assert "## Targets" in markdown
+        assert "## Commands" in markdown
         assert "slow_target.o" in unescape(markdown)
         assert "Timing Distribution" in markdown
 
@@ -356,7 +356,7 @@ class TestTimingSection:
         ] + [{"name": "large.o", "duration": 0.1,
               "peak_process_rss_bytes": 3 * 2**30, "cpu_s": 0.05}])
         markdown = TimingSection().generate_markdown(report)
-        assert markdown.count("| Target | Duration |") == 1
+        assert markdown.count("| Command | Duration |") == 1
         assert 'large.o</code> | 0.10s | 0.05s | 3072.0 |' in markdown
 
 
@@ -512,7 +512,7 @@ class TestSectionRegistry:
 
         section_names = [s().name for s in sections]
         assert "Summary" in section_names
-        assert "Timing" in section_names
+        assert "Command timings" in section_names
         assert "Dependencies" in section_names
         assert "Extension modules" in section_names
 
