@@ -1,8 +1,9 @@
 """Rebuild the Pages catalog from retained artifacts, without executing them.
 
-The publisher runs on the default branch and only accepts artifacts from our
-own default-branch push/manual workflows. PR code runs in the separate build
-job, which has neither Pages permissions nor access to publication credentials.
+The publisher is a dependent job in the build workflow. It only accepts
+artifacts from our own default-branch push/manual workflows. PR code runs in
+the separate build job, which has neither Pages permissions nor access to
+publication credentials.
 """
 
 from __future__ import annotations
@@ -42,14 +43,30 @@ def extract(archive: Path, destination: Path, budget: int) -> int:
     return size
 
 
-def trusted_run(run: dict, repository: str, branch: str, workflow: str) -> bool:
+def trusted_run(
+    run: dict,
+    repository: str,
+    branch: str,
+    workflow: str,
+    *,
+    current_run_id: int | None = None,
+) -> bool:
+    # The current run cannot finish until this deployment job finishes. Its
+    # build jobs have already uploaded their artifacts (enforced by `needs`).
+    # Other runs must still be completed: never publish a partially built matrix
+    # from an unrelated run that happens to be uploading at the same time.
+    ready = run.get("status") == "completed" or (
+        current_run_id is not None
+        and run.get("id") == current_run_id
+        and run.get("status") == "in_progress"
+    )
     return (
-        run.get("head_repository", {}).get("full_name", "").lower()
+        (run.get("head_repository") or {}).get("full_name", "").lower()
         == repository.lower()
         and run.get("head_branch") == branch
         and run.get("event") in ("push", "workflow_dispatch")
         and run.get("path") == f".github/workflows/{workflow}"
-        and run.get("status") == "completed"
+        and ready
     )
 
 
@@ -115,7 +132,10 @@ def publish(
     *,
     minimum_duration: float = 5,
     change_threshold: float = 20,
+    current_run_id: int | None = None,
 ) -> None:
+    if current_run_id is not None and current_run_id < 1:
+        raise ValueError("Current workflow run ID must be positive")
     if keep < 1:
         raise ValueError("At least one PR report must be retained")
     if (
@@ -154,6 +174,7 @@ def publish(
             client.repository,
             branch,
             "build-reports.yml" if is_package else "pr-reports.yml",
+            current_run_id=current_run_id,
         ):
             continue
         with tempfile.TemporaryDirectory() as temporary:
@@ -249,6 +270,11 @@ def main():
         default=20,
         help="Relative change to flag for review (percent)",
     )
+    parser.add_argument(
+        "--current-run",
+        type=int,
+        help="Current workflow run, whose build jobs have completed before this deployment job",
+    )
     args = parser.parse_args()
     publish(
         GitHub(args.repository),
@@ -256,6 +282,7 @@ def main():
         args.keep,
         minimum_duration=args.minimum_duration,
         change_threshold=args.change_threshold,
+        current_run_id=args.current_run,
     )
 
 

@@ -270,19 +270,32 @@ def test_manifest_must_match_artifact_run():
         report_path(changed, workflow_run())
 
 
-def test_catalog_preserves_packages_and_prs(tmp_path):
+@pytest.mark.parametrize("current_run_id", [None, 42, 43])
+def test_catalog_preserves_packages_and_prs(tmp_path, current_run_id):
     class Client:
         repository = "me/reports"
 
         def repo_get(self, path):
             if not path:
                 return {"default_branch": "main"}
+            run_id = int(path.split("/")[-1])
             return workflow_run(
-                "build-reports.yml" if path.endswith("43") else "pr-reports.yml"
-            ) | {"id": int(path.split("/")[-1])}
+                "build-reports.yml" if run_id in (43, 44) else "pr-reports.yml"
+            ) | {
+                "id": run_id,
+                "status": "in_progress"
+                if run_id in (current_run_id, 44)
+                else "completed",
+            }
 
         def pages(self, *args):
             return [
+                {
+                    "name": "numpy-report",
+                    "id": 3,
+                    "expired": False,
+                    "workflow_run": {"id": 44},
+                },
                 {
                     "name": "pr-report-42-1-aarch64",
                     "id": 1,
@@ -298,12 +311,13 @@ def test_catalog_preserves_packages_and_prs(tmp_path):
             ]
 
         def download_artifact(self, artifact_id, destination):
+            assert artifact_id != 3, "Another in-progress run must not be published"
             with zipfile.ZipFile(destination, "w") as z:
                 z.writestr("index.html", "report")
                 if artifact_id == 1:
                     z.writestr("report-manifest.json", json.dumps(manifest()))
 
-    publish(Client(), tmp_path / "site")
+    publish(Client(), tmp_path / "site", current_run_id=current_run_id)
     assert (tmp_path / "site/scipy/index.html").exists()
     assert (tmp_path / "site/prs/scipy/scipy/123/42-1/aarch64/index.html").exists()
     assert "scipy/scipy #123" in (tmp_path / "site/index.html").read_text()
@@ -357,3 +371,42 @@ def test_artifact_redirect_does_not_forward_token(tmp_path, monkeypatch):
     GitHub("me/reports").download_artifact(123, tmp_path / "artifact.zip")
     assert requests == ["https://storage.example/signed"]
     assert (tmp_path / "artifact.zip").read_bytes() == b"archive"
+
+
+def test_repository_api_root_has_no_trailing_slash(monkeypatch):
+    import io
+    import ninja_buildalyzer.ci.github as github
+
+    urls = []
+
+    def response(request, timeout):
+        urls.append(request.full_url)
+        return io.BytesIO(b'{"default_branch": "main"}')
+
+    monkeypatch.setattr(github, "urlopen", response)
+    client = GitHub("rgommers/ninja-buildalyzer")
+    assert client.repo_get("")["default_branch"] == "main"
+    client.repo_get("actions/runs/42")
+    assert urls == [
+        "https://api.github.com/repos/rgommers/ninja-buildalyzer",
+        "https://api.github.com/repos/rgommers/ninja-buildalyzer/actions/runs/42",
+    ]
+
+
+def test_only_current_in_progress_run_is_eligible():
+    run = workflow_run() | {"status": "in_progress"}
+    assert not trusted_run(run, "me/reports", "main", "pr-reports.yml")
+    assert not trusted_run(
+        run, "me/reports", "main", "pr-reports.yml", current_run_id=43
+    )
+    assert trusted_run(run, "me/reports", "main", "pr-reports.yml", current_run_id=42)
+    for update in (
+        {"event": "pull_request"},
+        {"head_branch": "feature"},
+        {"head_repository": {"full_name": "other/reports"}},
+        {"head_repository": None},
+        {"status": "queued"},
+    ):
+        assert not trusted_run(
+            run | update, "me/reports", "main", "pr-reports.yml", current_run_id=42
+        )

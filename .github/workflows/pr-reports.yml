@@ -73,3 +73,19 @@ jobs:
           path: ${{ runner.temp }}/pr-report/data/
           if-no-files-found: warn
           retention-days: 90
+
+  deploy:
+    # Wait for all builds/uploads, including partial failures. PR validation
+    # runs and cancelled/skipped builds must never publish to Pages.
+    needs: build
+    if: >-
+      !cancelled() && needs.build.result != 'skipped' &&
+      github.ref_name == github.event.repository.default_branch &&
+      github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    # Same-commit reference; pinned actionlint does not yet support $/ syntax.
+    uses: ./.github/workflows/publish-reports.yml  # zizmor: ignore[self-repository]

@@ -50,7 +50,10 @@ class GitHub:
             return json.load(response)
 
     def repo_get(self, path: str):
-        return self.get(f"/repos/{self.repository}/{path}")
+        # GitHub's repository endpoint returns 404 with a trailing slash.
+        # Subresources need the separator; the repository root does not.
+        suffix = f"/{path}" if path else ""
+        return self.get(f"/repos/{self.repository}{suffix}")
 
     def pages(self, path: str, key: str, max_pages: int = 10):
         for page in range(1, max_pages + 1):

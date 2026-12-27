@@ -258,10 +258,12 @@ and any partial report, but do not produce a misleading performance comparison.
 
 ### Hosting and downloads
 
-The **Publish Reports** workflow is the shared GitHub Pages publisher. Configure
-this repository's Pages source as **GitHub Actions** once. It reconstructs the
-site from retained artifacts, keeping the latest report for each package and up
-to ten recent PR reports, under:
+Both **Build Reports** and **PR Build Report** have a `deploy` job with an explicit
+`needs` dependency on their build jobs. They call the reusable **Publish Reports**
+workflow within the same workflow run; there is no separate `workflow_run`
+trigger. Configure this repository's Pages source as **GitHub Actions** once.
+The publisher reconstructs the site from retained artifacts, keeping the latest
+release/dev reports for each package and up to ten recent PR reports, under:
 
 ```text
 prs/OWNER/REPOSITORY/PR/RUN_ID-ATTEMPT/ARCHITECTURE/
@@ -273,7 +275,11 @@ Pages size limit. Reports disappear from the catalog after their underlying
 artifacts expire and the next publication runs. The publisher checks the
 originating repository, default branch, event, and workflow for every artifact;
 it extracts static files and never executes artifact scripts or PR code.
-The build job has read-only permissions; only the separate publisher can deploy.
+The build jobs have read-only permissions; only the dependent deployment job
+can deploy. Deployment runs only for default-branch push/manual builds, including
+partial build failures, and is skipped for pull-request validation and cancelled
+runs. The publisher accepts completed historical runs and the explicitly supplied
+current run, whose build jobs have finished but whose deployment is still active.
 
 Each manual run uploads two artifacts with 90-day retention:
 
