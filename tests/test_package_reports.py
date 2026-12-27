@@ -58,12 +58,51 @@ def test_development_resolution_uses_commit_not_moving_branch(tmp_path, monkeypa
 
     def get(self, path):
         requests.append(path)
-        return {"default_branch": "main"} if not path else {"sha": "b" * 40}
+        return (
+            {"default_branch": "main"}
+            if not path
+            else {
+                "sha": "b" * 40,
+                "commit": {"committer": {"date": "2026-12-20T13:00:00Z"}},
+            }
+        )
 
     monkeypatch.setattr(packages.GitHub, "repo_get", get)
     result = packages.resolve("scipy", "dev", tmp_path / "dev")
     assert requests == ["", "commits/main"]
     assert result["requirement"] == "git+https://github.com/scipy/scipy.git@" + "b" * 40
+    assert result["source"]["committed_at"] == "2026-12-20T13:00:00Z"
+
+
+def test_release_date_is_first_distribution_upload(tmp_path, monkeypatch):
+    files = [
+        sdist() | {"upload_time_iso_8601": "2026-12-02T10:00:00Z"},
+        {"packagetype": "bdist_wheel", "upload_time_iso_8601": "2026-12-01T22:00:00Z"},
+    ]
+    monkeypatch.setattr(
+        packages,
+        "urlopen",
+        lambda *a, **k: io.BytesIO(json.dumps({"releases": {"1.0": files}}).encode()),
+    )
+    result = packages.resolve("scipy", "release", tmp_path / "release")
+    assert result["source"]["released_at"] == "2026-12-01T22:00:00+00:00"
+
+
+def test_catalog_uses_source_dates_and_omits_unknown_dates():
+    from ninja_buildalyzer.ci.landing import project_card
+
+    release = {
+        "channel": "release",
+        "version": "1.0",
+        "path": "scipy/release",
+        "created_at": "2026-12-27T00:00:00Z",
+        "source": {"released_at": "2026-12-01T22:00:00Z"},
+    }
+    html = project_card("scipy", [release])
+    assert 'Released <time datetime="2026-12-01"' in html
+    assert "27 Dec" not in html
+    release["source"] = {}
+    assert "<time" not in project_card("scipy", [release])
 
 
 def test_wheel_version_comes_from_metadata(tmp_path):

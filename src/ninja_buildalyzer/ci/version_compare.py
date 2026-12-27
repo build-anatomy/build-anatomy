@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ninja_buildalyzer.report import target_label
 from .compare import copy_assets, page, number, table, metric_table, target_table
+from .landing import report_date
 
 FIELDS = [
     ("duration", "Duration (s)", 1),
@@ -226,9 +227,16 @@ def write_version_comparison(
             else f"{origin['branch']} @ {origin['sha'][:10]}"
         )
         channel = metadata["channel"]
+        generated = report_date(metadata.get("generated_at"))
+        date_label = "Report generated"
+        if not generated:
+            generated = report_date(metadata.get("artifact_created_at"))
+            date_label = "Report artifact created"
         body += (
             f'<section class="revision"><h2>{label}</h2><p><strong>{escape(revision)}</strong><br>'
-            f"Wheel version: {escape(metadata['version'])}<br>Run {escape(str(metadata['run_id']))}/{escape(str(metadata['run_attempt']))}</p>"
+            f"Wheel version: {escape(metadata['version'])}<br>Run {escape(str(metadata['run_id']))}/{escape(str(metadata['run_attempt']))}"
+            + (f"<br>{date_label}: {generated}" if generated else "")
+            + "</p>"
             f'<a href="../{channel}/index.html">Full report and trace ↗</a></section>'
         )
     body += '</div><p class="note">One build per version, on separate CI runners. These are attention flags, not statistical significance tests. Repeat a measurement before drawing conclusions from small differences.</p>'
@@ -330,6 +338,9 @@ def publish_comparisons(
                     or metadata["source"] != report["source"]
                 ):
                     raise ValueError("Measurements do not match the published report")
+                # Older reports lack a generation timestamp. Keep the artifact
+                # date available here with its own label, never as a release date.
+                metadata["artifact_created_at"] = report.get("created_at")
                 documents.append(document)
             path = f"{package}/compare"
             summary = write_version_comparison(

@@ -163,10 +163,14 @@ def test_flags_require_matching_context_but_dependencies_are_explained():
 
 def test_comparison_has_labeled_versions_flags_and_no_small_targets(tmp_path):
     base, dev = documents()
+    base["metadata"]["generated_at"] = "2026-12-26T14:00:00Z"
+    dev["metadata"]["artifact_created_at"] = "2026-12-27T15:00:00Z"
     summary = write_version_comparison(tmp_path, base, dev)
     assert summary["matched_targets"] == 2
     assert summary["flagged_targets"] == 2
     html = (tmp_path / "index.html").read_text()
+    assert 'Report generated: <time datetime="2026-12-26"' in html
+    assert 'Report artifact created: <time datetime="2026-12-27"' in html
     assert "short.o" not in html
     assert "change-increase" in html and "change-decrease" in html
     assert 'href="../release/index.html"' in html and 'href="../dev/index.html"' in html

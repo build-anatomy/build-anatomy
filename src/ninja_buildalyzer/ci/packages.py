@@ -72,7 +72,8 @@ def resolve(package: str, channel: str, output: Path) -> dict:
     repository = REPOSITORIES[package]
     if channel == "release":
         with urlopen(f"https://pypi.org/pypi/{package}/json", timeout=60) as response:
-            version, source = latest_release(json.load(response))
+            data = json.load(response)
+            version, source = latest_release(data)
         url = source["url"]
         if (
             urlparse(url).scheme != "https"
@@ -82,14 +83,26 @@ def resolve(package: str, channel: str, output: Path) -> dict:
         digest = source["digests"]["sha256"]
         requirement = f"{url}#sha256={digest}"
         origin = {"kind": "pypi", "version": version, "url": url, "sha256": digest}
+        # A release first becomes available when its first distribution is
+        # uploaded, not when this report or a later wheel is built.
+        uploaded = [
+            datetime.fromisoformat(file["upload_time_iso_8601"].replace("Z", "+00:00"))
+            for file in data["releases"][version]
+            if file.get("upload_time_iso_8601")
+        ]
+        if uploaded:
+            origin["released_at"] = min(uploaded).isoformat()
     elif channel == "dev":
         client = GitHub(repository)
         branch = client.repo_get("")["default_branch"]
-        revision = sha(client.repo_get(f"commits/{quote(branch, safe='')}")["sha"])
+        commit = client.repo_get(f"commits/{quote(branch, safe='')}")
+        revision = sha(commit["sha"])
         # pip clones this exact commit, including recorded git submodules. Never
         # install a nightly wheel or a moving archive URL for a development build.
         requirement = f"git+https://github.com/{repository}.git@{revision}"
         origin = {"kind": "git", "branch": branch, "sha": revision}
+        if date := commit.get("commit", {}).get("committer", {}).get("date"):
+            origin["committed_at"] = date
     else:
         raise ValueError(f"Unknown channel: {channel}")
     output.mkdir(parents=True, exist_ok=False)
@@ -242,6 +255,8 @@ def report(output: Path, site_url: str | None = None) -> None:
     )
     title = f"{metadata['package']} · {metadata['channel']} · {label}"
     metrics = analyze(output, output / "report", title, site_url=site_url)
+    metadata["generated_at"] = datetime.now(timezone.utc).isoformat()
+    (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     site = output / "report/site"
     (site / "report-manifest.json").write_text(json.dumps(metadata, indent=2) + "\n")
     (site / "metrics.json").write_text(

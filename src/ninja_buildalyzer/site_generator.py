@@ -57,6 +57,7 @@ def generate_zensical_config(
         'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/parallelism.js", "js/image-zoom.js"]\n'
         'extra_css = ["css/report.css"]\n'
         "\n[project.theme]\n"
+        'logo = "assets/logo.svg"\n'
         f"features = {json.dumps(features)}\n"
         # Use system fonts, keeping downloaded reports independent of a CDN.
         "font = false\n"
@@ -131,6 +132,8 @@ def generate_docs_directory(
     js_dir = docs_dir / "js"
     js_dir.mkdir(exist_ok=True)
     package_dir = Path(__file__).parent
+    (docs_dir / "assets").mkdir(exist_ok=True)
+    shutil.copy(package_dir / "assets" / "logo.svg", docs_dir / "assets/logo.svg")
     # Ship the pinned sorter and its license with each report. A CDN reference
     # would make an otherwise self-contained CI artifact depend on the network.
     shutil.copy(package_dir / "_vendor" / "tablesort" / "tablesort.js", js_dir)

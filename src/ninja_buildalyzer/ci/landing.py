@@ -85,13 +85,17 @@ def project_card(
         report = versions.get(channel)
         if report:
             version = report["version"]
+            source = report.get("source", {})
+            date = report_date(
+                source.get("released_at" if channel == "release" else "committed_at")
+            )
+            date_label = "Released" if channel == "release" else "Commit"
             if channel == "dev":
-                source = report["source"]
                 version = f"{source['branch']} · {source['sha'][:10]}"
             content += (
                 f'<a class="version-link" href="{quote(report["path"], safe="/")}/index.html">'
                 f'<span><strong>{label}</strong><span class="version-id">{escape(version)}</span></span>'
-                f'<span class="version-date">{report_date(report.get("created_at"))}<span aria-hidden="true"> ↗</span></span></a>'
+                f'<span class="version-date">{date_label + " " + date if date else ""}<span aria-hidden="true"> ↗</span></span></a>'
             )
         else:
             content += f'<div class="version-link missing"><span>{label}</span><span>Not yet available</span></div>'
@@ -139,6 +143,7 @@ def write_landing(
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "assets").mkdir(exist_ok=True)
     shutil.copy2(assets / "landing.css", destination / "assets/landing.css")
+    shutil.copy2(assets / "logo.svg", destination / "assets/logo.svg")
     packages = {
         p: [r for r in reports if r["kind"] == "package" and r["package"] == p]
         for p in PROJECTS
