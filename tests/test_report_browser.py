@@ -338,3 +338,35 @@ def test_pr_comparison_sorting_offline(browser, tmp_path):
         assert row_names(table) == ["b.o", "a.o", "c.o"]
     finally:
         page.close()
+
+
+@pytest.mark.parametrize("width", [390, 1440], ids=["mobile", "desktop"])
+def test_landing_catalog_layout_and_links(browser, tmp_path, width):
+    from ninja_buildalyzer.ci.landing import write_landing
+
+    title = '<img src=x onerror="window.injected=true"> A build change'
+    write_landing(tmp_path, [
+        {"kind": "package", "package": "scipy", "path": "scipy", "created_at": "2026-12-27T00:00:00Z"},
+        {"kind": "pr", "path": "prs/scipy/scipy/123/42-1/aarch64", "repository": "scipy/scipy",
+         "pr": 123, "title": title, "architecture": "aarch64", "status": "failed", "run_id": 42, "run_attempt": 1},
+    ], "owner/reports")
+    (tmp_path / "scipy").mkdir()
+    (tmp_path / "scipy/index.html").write_text("<h1>SciPy build report</h1>")
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    try:
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+        page.goto((tmp_path / "index.html").as_uri())
+        expect(page.get_by_role("heading", level=1)).to_have_text("Understand your build.")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(page.locator("a.project-card")).to_have_count(1)
+        expect(page.locator(".project-card.unavailable")).to_have_count(5)
+        expect(page.locator(".pr-card p")).to_have_text(title)
+        assert page.locator(".pr-card img").count() == 0
+        expect(page.locator(".badge")).to_have_text("Incomplete")
+        expect(page.get_by_role("link", name="Report workflows")).to_have_attribute("href", "https://github.com/owner/reports/actions")
+        page.get_by_role("link", name="Get started", exact=True).click()
+        assert page.url.endswith("#setup")
+        page.locator("a.project-card").click()
+        expect(page.get_by_role("heading", level=1)).to_have_text("SciPy build report")
+    finally:
+        page.close()

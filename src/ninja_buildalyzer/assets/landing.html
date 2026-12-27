@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Understand where your Python extension builds spend time and memory. Explore Ninja build reports, compare pull requests, and generate your own reports with ninja-buildalyzer.">
+  <title>ninja-buildalyzer · Understand your build</title>
+  <link rel="stylesheet" href="assets/landing.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header shell">
+    <a class="brand" href="./" aria-label="ninja-buildalyzer home">
+      <svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><rect width="32" height="32" rx="8" fill="#2459ce"/><path d="M8 10h10M8 16h16M8 22h7" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>
+      ninja-buildalyzer
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#reports">Reports</a><a href="#setup">Get started</a><a href="https://github.com/rgommers/ninja-buildalyzer">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main id="main" class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">A closer look at your build</p>
+        <h1 id="hero-title">Understand<br> your build.</h1>
+        <p class="lead">Find the slow targets. See the memory costs.<br class="wide-only"> Know what changed.</p>
+        <p class="hero-description">ninja-buildalyzer turns Meson and Ninja build data into interactive reports for Python projects with compiled extensions.</p>
+        <div class="hero-actions"><a class="button primary" href="#reports">Explore the reports <span aria-hidden="true">↓</span></a><a class="button secondary" href="#setup">Analyze your build</a></div>
+        <p class="hero-caption">Open source · Static HTML reports · Works locally and in CI</p>
+      </div>
+      <figure class="build-illustration">
+        <div class="illustration-heading"><span class="status-dot" aria-hidden="true"></span>Inside a parallel build <span class="illustration-tag">Ninja</span></div>
+        <svg viewBox="0 0 480 258" role="img" aria-labelledby="build-title build-description">
+          <title id="build-title">A build, broken down</title>
+          <desc id="build-description">An illustrative timeline with overlapping compilation tasks on four workers, converging on a link step. This is a schematic, not measured build data.</desc>
+          <g stroke="#e1e8f3" stroke-dasharray="3 5"><path d="M94 30v180M174 30v180M254 30v180M334 30v180M414 30v180"/></g>
+          <g fill="#69788e" font-size="11" font-family="monospace"><text x="12" y="61">worker 1</text><text x="12" y="104">worker 2</text><text x="12" y="147">worker 3</text><text x="12" y="190">worker 4</text></g>
+          <g fill="#4275dc"><rect x="94" y="42" width="75" height="28" rx="5"/><rect x="176" y="42" width="132" height="28" rx="5"/></g>
+          <g fill="#31978a"><rect x="94" y="85" width="122" height="28" rx="5"/><rect x="223" y="85" width="62" height="28" rx="5"/></g>
+          <g fill="#8970cb"><rect x="94" y="128" width="55" height="28" rx="5"/><rect x="156" y="128" width="175" height="28" rx="5"/></g>
+          <g fill="#4275dc"><rect x="94" y="171" width="100" height="28" rx="5"/><rect x="201" y="171" width="74" height="28" rx="5"/></g>
+          <g fill="white" font-size="11" font-family="monospace"><text x="106" y="60">parse.c</text><text x="188" y="60">transform.cpp</text><text x="106" y="103">kernels.cpp</text><text x="168" y="146">solver.cpp</text><text x="106" y="189">module.c</text></g>
+          <path d="M315 56h35v64m-58-21h58m-12 43h12v-22m-68 65h68v-65m0 0h18" fill="none" stroke="#9caec8" stroke-width="1.5"/>
+          <rect x="368" y="105" width="87" height="30" rx="6" fill="#213f70"/><text x="411" y="124" text-anchor="middle" fill="white" font-size="12" font-family="monospace">link .so</text>
+          <path d="M94 222h361" stroke="#c5d1e2"/><g fill="#69788e" font-size="11" font-family="system-ui, sans-serif"><text x="94" y="242">Build start</text><text x="455" y="242" text-anchor="end">Elapsed time →</text></g>
+        </svg>
+        <figcaption><span><i class="legend blue"></i>Compile</span><span><i class="legend dependency"></i>Dependencies</span><span><i class="legend link"></i>Link</span><small>Illustrative build</small></figcaption>
+      </figure>
+    </section>
+
+    <section class="capabilities" aria-label="What you can learn">
+      <div><span class="capability-number">01 / Time</span><h2>Find the expensive work</h2><p>Sort targets by duration and compiler CPU time. Follow dependencies and explore the timeline in Perfetto.</p></div>
+      <div><span class="capability-number">02 / Memory</span><h2>Spot heavy compilations</h2><p>With compiler capture enabled, inspect per-target peak RSS to find the files that put pressure on your build.</p></div>
+      <div><span class="capability-number">03 / Size</span><h2>See what ships</h2><p>Inspect extension sizes and wheel size. Compare PR builds to understand the cost of a change.</p></div>
+    </section>
+
+    <section id="reports" class="section" aria-labelledby="reports-title">
+      <div class="section-heading"><div><p class="eyebrow">Scientific Python, under the hood</p><h2 id="reports-title">Explore the build reports</h2></div><span class="section-count">$package_count reports available</span></div>
+      <p class="section-intro">A closer look at the compiled code behind familiar projects. Each report includes sortable target tables, dependency graphs, and a build timeline.</p>
+      <div class="project-grid">$project_cards</div>
+      <p class="quiet-note">These are individual build snapshots, not a ranking of projects. Compare results with their compiler, build options, and runner in mind.</p>
+    </section>
+
+    <section id="comparisons" class="section" aria-labelledby="comparisons-title">
+      <div class="section-heading"><div><p class="eyebrow">Before & after</p><h2 id="comparisons-title">Pull request comparisons</h2></div></div>
+      <p class="section-intro">Base and head, built on the same runner with release settings. Explore changes in target duration, CPU time, memory, and repaired wheel size.</p>
+      <div class="pr-list">$pr_cards</div>
+    </section>
+
+    <section id="setup" class="section setup-section" aria-labelledby="setup-title">
+      <p class="eyebrow">Bring your own build</p><h2 id="setup-title">Make the next report yours.</h2>
+      <p class="section-intro">Start with an existing build directory, or use a workflow to measure a pull request. The reports are static files you can open, share, or host yourself.</p>
+      <div class="setup-grid">
+        <div class="setup-panel"><span class="setup-label">On your machine</span><h3>Analyze a Meson/Ninja build</h3>
+          <p>Install <a href="https://pixi.sh/">Pixi</a>, then point the report command at a build directory containing <code>build.ninja</code> and <code>.ninja_log</code>.</p>
+          <pre><code>git clone https://github.com/rgommers/ninja-buildalyzer.git
+cd ninja-buildalyzer
+pixi run build
+pixi run report /path/to/builddir -o build-report</code></pre>
+          <p>Open <code>build-report/site/index.html</code>. For a full-build profile, start from a clean build directory.</p>
+          <p class="setup-tip"><strong>Want memory and CPU measurements?</strong> Wrap the build with <code>ninja-buildalyzer capture</code> on Linux. <a href="https://github.com/rgommers/ninja-buildalyzer#measuring-compiler-memory-and-cpu-time">See compiler setup and examples ↗</a></p>
+        </div>
+        <div class="setup-panel" id="ci-setup"><span class="setup-label">In GitHub Actions</span><h3>Compare a pull request</h3>
+          <ol class="setup-steps">
+            <li><strong>Fork the repository and enable Actions.</strong> The manual workflow runs from your fork’s default branch.</li>
+            <li><strong>Run “PR Build Report”.</strong> Choose a repository (<code>scipy</code>, <code>numpy</code>, or <code>owner/repo</code>), PR number, and native Linux architecture. Keep the baseline enabled for a comparison.</li>
+            <li><strong>Download or publish.</strong> Download the report artifact and open <code>index.html</code>. For hosting, set Pages → Source to “GitHub Actions”; the shared publisher assembles your report catalog.</li>
+          </ol>
+          <p class="setup-tip">The workflow supports <strong>Meson-Python projects</strong>, with wheel profiles for SciPy and NumPy. Projects with additional build requirements may need a custom profile.</p>
+          <a class="text-link" href="https://github.com/rgommers/ninja-buildalyzer#comparing-a-pull-request-in-ci">Workflow setup and build details <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+    <aside class="project-note"><strong>A small tool for making builds easier to understand.</strong><p>ninja-buildalyzer is experimental and open source. Feedback, fixes, and reports from other projects are welcome. <a href="https://github.com/rgommers/ninja-buildalyzer/issues">Join the discussion ↗</a></p></aside>
+  </main>
+  <footer class="site-footer shell"><div><strong>ninja-buildalyzer</strong><p>Build less blindly.</p></div><div class="footer-links"><a href="https://github.com/rgommers/ninja-buildalyzer">Source & documentation</a><a href="$host_url/actions">Report workflows</a></div><p class="retention-note">This catalog shows retained report artifacts. Older reports disappear after their artifacts expire and the site is next published.</p></footer>
+</body>
+</html>

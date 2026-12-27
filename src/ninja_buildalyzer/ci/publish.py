@@ -8,26 +8,17 @@ job, which has neither Pages permissions nor access to publication credentials.
 from __future__ import annotations
 
 import argparse
-from html import escape
 import json
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
 import tempfile
-from urllib.parse import quote
 import zipfile
 
 from .github import GitHub, repository_name, sha
-from .compare import copy_assets, page
+from .landing import PROJECTS, write_landing
 
-PACKAGES = {
-    "numpy",
-    "pywavelets",
-    "scipy",
-    "matplotlib",
-    "scikit-learn",
-    "scikit-image",
-}
+PACKAGES = set(PROJECTS)
 MAX_SITE_BYTES = 900 * 1024**2  # Leave headroom under GitHub Pages' 1 GB limit.
 
 
@@ -81,7 +72,7 @@ def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
         raise ValueError("At least one PR report must be retained")
     destination.mkdir(parents=True, exist_ok=False)
     branch = client.repo_get("")["default_branch"]
-    links, seen_packages, seen_prs = [], set(), set()
+    reports, seen_packages, seen_prs = [], set(), set()
     budget = MAX_SITE_BYTES
     # Artifacts are newest first. Query their originating runs rather than
     # trusting artifact names or workflow_run's user-controlled payload alone.
@@ -123,31 +114,41 @@ def publish(client: GitHub, destination: Path, keep: int = 10) -> None:
                     path = report_path(manifest, run)
                     if path in seen_prs:
                         continue
-                    label = f"{manifest['repository']} #{manifest['pr']} · {manifest['architecture']} · run {run_id}/{manifest['run_attempt']} · {manifest['status']}"
+                    entry = {
+                        "kind": "pr",
+                        "path": path,
+                        **{
+                            key: manifest.get(key, "")
+                            for key in (
+                                "repository",
+                                "pr",
+                                "title",
+                                "architecture",
+                                "status",
+                                "run_attempt",
+                            )
+                        },
+                        "run_id": run_id,
+                    }
                 else:
-                    path, label = package, package
+                    path = package
+                    entry = {"kind": "package", "package": package, "path": path}
             except (ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
                 print(f"Skipping artifact {artifact['id']}: {exc}")
                 continue
             shutil.copytree(extracted, destination / path)
             budget -= size
-            links.append((path, label))
+            entry["created_at"] = artifact.get("created_at")
+            reports.append(entry)
             if is_pr:
                 seen_prs.add(path)
             else:
                 seen_packages.add(package)
-    if not links:
+    if not reports:
         raise ValueError(
             "No eligible reports; refusing to replace the published site with an empty catalog"
         )
-    copy_assets(destination)
-    body = "<p>Latest package reports and recent manually requested PR comparisons.</p><ul>"
-    for path, label in links:
-        body += (
-            f'<li><a href="{quote(path, safe="/")}/index.html">{escape(label)}</a></li>'
-        )
-    body += "</ul><p>Reports are rebuilt from retained Actions artifacts. Expired artifacts disappear from this catalog on the next publication.</p>"
-    (destination / "index.html").write_text(page("Build reports", body))
+    write_landing(destination, reports, client.repository)
 
 
 def main():
