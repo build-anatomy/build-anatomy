@@ -152,6 +152,8 @@ def generate_docs_directory(
         for old in directory.iterdir():
             if old.name not in current and re.fullmatch(r"[0-9a-f]{16}\.(md|settings\.json)", old.name):
                 old.unlink()
+                stale = output_dir / "site/targets" / (old.stem + ".html" if old.suffix == ".md" else old.name)
+                stale.unlink(missing_ok=True)
         (docs_dir / "native-targets.json").write_text(json.dumps(report.native_analysis, indent=2) + "\n")
 
     # Generate all section markdown files

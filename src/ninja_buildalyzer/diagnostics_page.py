@@ -28,6 +28,7 @@ def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
                 "No diagnostic inputs were supplied. Generate a report from a build directory, optionally with `--wheel`."
             ]
         )
+    native = {t["id"]: t for t in data.get("native_targets", [])}
     compilation, ordering, installation = (
         data[key] for key in ("compilation", "ordering", "installation")
     )
@@ -128,8 +129,8 @@ def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
                         "",
                         summary,
                         "",
-                        "| Output | Settings | Duration | Direct consumers |",
-                        "|--------|----------|---------:|------------------|",
+                        "| Output | Settings | Duration | Direct consumers |" + (" Native targets |" if native else ""),
+                        "|--------|----------|---------:|------------------|" + ("---|" if native else ""),
                     ]
                 )
                 for item in finding["outputs"]:
@@ -140,8 +141,13 @@ def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
                         "<br>".join(target_label(name) for name in item["consumers"])
                         or "—"
                     )
+                    logical = "<br>".join(
+                        f'[{target_label(native[t]["name"])}]({native[t]["filename"]}.html)'
+                        for t in item.get("native_targets", []) if t in native
+                    ) or "—"
                     lines.append(
                         f"| {target_label(item['output'])} | {variant} | {_time(item['duration_s'])} | {consumers} |"
+                        + (f" {logical} |" if native else "")
                     )
                 lines.extend(["", '??? info "Compiler settings and full commands"', ""])
                 for item in finding["outputs"]:

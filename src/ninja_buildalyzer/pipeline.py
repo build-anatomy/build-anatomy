@@ -91,7 +91,12 @@ def metrics(report: BuildReport) -> dict:
         "impact_index": report.impact_index,
         "profile": report.profile,
         "build_system": report.metadata.build_system if report.metadata else None,
-        "native_targets": (report.native_analysis or {}).get("targets", []),
+        # Cached baselines need comparable measurements, not another copy of
+        # every source group and compiler argument (those live in the report).
+        "native_targets": [
+            {key: t[key] for key in ("id", "name", "kind", "outputs", "subproject", "direct", "inclusive", "size_bytes")}
+            for t in (report.native_analysis or {}).get("targets", [])
+        ],
     }
 
 

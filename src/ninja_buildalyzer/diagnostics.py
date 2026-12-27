@@ -399,6 +399,8 @@ def analyze_diagnostics(
     return {
         "schema_version": 1,
         "compilation": compilation,
+        "native_targets": [{k: t[k] for k in ("id", "name", "filename")}
+                           for t in (native_analysis or {}).get("targets", [])],
         "ordering": missing_generated_ordering(build),
         "installation": unexpected_installed_files(contents, wheel),
     }

@@ -1,6 +1,8 @@
 """Native target overview and details, sharing compiler-settings presentation."""
 from __future__ import annotations
 
+from html import escape
+
 from .report import target_label
 from .target_settings import render_target_settings
 
@@ -16,17 +18,17 @@ def render_targets(analysis):
              'Shared prerequisites appear in several inclusive totals: **do not add those totals**. Only commands in the selected build are measured.', '',
              'Compiler CPU and process peak RSS below cover inclusive work. Missing resource measurements and cleaned outputs are unknown. '
              'Output size describes build artifacts, not installed package size.', '',
-             '<label>Search targets <input type="search" data-filter-table="native-targets" placeholder="Name, kind, subproject or output"></label>',
+             '<div class="header-controls"><label>Search targets <input type="search" data-filter-table="native-targets" placeholder="Name, kind, subproject or output"></label></div>',
              '<div class="size-table-scroll"><table id="native-targets"><thead><tr>',
-             '<th>Target</th><th>Kind</th><th>Subproject</th><th>Direct work (s)</th><th>Inclusive work (s)</th><th>CPU (s)</th><th>CPU coverage</th><th>Peak RSS (MiB)</th><th>Output size (MiB)</th>',
+             '<th>Target</th><th>Kind</th><th>Subproject</th><th>Direct work (s)</th><th>Inclusive work (s)</th><th>CPU (s)</th><th>Peak RSS (MiB)</th><th>Output size (MiB)</th>',
              '</tr></thead><tbody>']
     for t in (analysis or {}).get('targets', []):
         inc = t['inclusive']
         lines.append(f'<tr><td><a href="{t["filename"]}.html">{target_label(t["name"], full_path=", ".join(t["outputs"]))}</a>'
                      f'<small>{"<br>".join(target_label(o) for o in t["outputs"])}</small></td>'
-                     f'<td>{target_label(t["kind"])}</td><td>{target_label(t["subproject"] or "—")}</td>'
-                     + _cell(t['direct']['duration_s']) + _cell(inc['duration_s']) + _cell(inc['cpu_s'])
-                     + f'<td>{inc["cpu_measured"]}/{inc["commands"]}</td>'
+                     f'<td>{escape(t["kind"])}</td><td>{escape(t["subproject"] or "—")}</td>'
+                     + _cell(t['direct']['duration_s']) + _cell(inc['duration_s'])
+                     + _cell(inc['cpu_s']).replace('</td>', f'<small>{inc["cpu_measured"]}/{inc["commands"]} measured</small></td>')
                      + _cell(inc['peak_process_rss_bytes'], 2**20, 0) + _cell(t['size_bytes'], 2**20))
         lines.append('</tr>')
     lines += ['</tbody></table></div>', '']

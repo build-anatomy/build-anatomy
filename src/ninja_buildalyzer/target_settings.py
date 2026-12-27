@@ -340,10 +340,10 @@ def render_target_settings(data: dict | None, download: str | None = None) -> st
             lines += [target_label(note) + "\n" for note in data["notes"]]
         return "\n".join(lines)
     lines += [
-        "Parameters from Meson's saved target introspection. Sources with the same compiler arguments are shown together. "
+        "Parameters from the build system's saved target metadata. Sources with the same compiler arguments are shown together. "
         "These include target and dependency options, rather than only global build options. "
         "Categories are for browsing; complete ordered parameters and source lists are expandable. "
-        "Meson may normalize paths to absolute paths. Implicit compiler defaults are not listed.",
+        "The build system may normalize paths to absolute paths. Implicit compiler defaults are not listed.",
         "",
     ]
     lines += _render_target(data["target"])
@@ -351,7 +351,7 @@ def render_target_settings(data: dict | None, download: str | None = None) -> st
         lines += [
             "### Linked build targets",
             "",
-            "These targets have their own compiler settings. Their flags are not assumed to apply to this extension's sources. "
+            "These targets have their own compiler settings. Their flags are not assumed to apply to this target's sources. "
             "External prebuilt libraries have no compiler settings in this build's metadata.",
             "",
         ]
