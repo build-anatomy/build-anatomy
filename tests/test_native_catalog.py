@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from ninja_buildalyzer.ci import native
-from ninja_buildalyzer.ci.landing import NATIVE_PROJECTS, PYTHON_SHOWCASE, write_landing
+from ninja_buildalyzer.ci.landing import NATIVE_PROJECTS, NATIVE_SHOWCASE, PYTHON_SHOWCASE, write_landing
 from ninja_buildalyzer.ci.publish import native_artifact, native_entry, publish
 from ninja_buildalyzer.ci.version_compare import publish_comparisons
 from tests.test_ci import workflow_run
@@ -50,7 +50,7 @@ def native_manifest(project="git", channel="release", run_id=42):
 
 def catalog_entries():
     result = []
-    for project in NATIVE_PROJECTS:
+    for project in NATIVE_SHOWCASE:
         for channel in native.CHANNELS:
             metadata = native_manifest(project, channel)
             result.append(
@@ -242,6 +242,8 @@ def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind
         (3, "native-cairo-release-report", 41, native_manifest("cairo", run_id=41)),
         (2, "scipy-report", 42, None),
         (1, "pywavelets-report", 42, None),
+        (9, "native-freetype-release-report", 41, native_manifest("freetype", run_id=41)),
+        (10, "matplotlib-report", 42, None),
     ]
     from tests.test_ci import manifest as pr_manifest
 
@@ -287,7 +289,10 @@ def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind
     assert (site / "native/cairo/release/index.html").read_text() == "3"
     assert (site / "scipy/legacy/index.html").is_file()
     assert (site / "pywavelets/legacy/index.html").is_file()
-    assert "PyWavelets" not in (site / "index.html").read_text()
+    assert (site / "native/freetype/release/index.html").is_file()
+    assert (site / "matplotlib/legacy/index.html").is_file()
+    for name in ("PyWavelets", "FreeType", "Matplotlib"):
+        assert name not in (site / "index.html").read_text()
     assert not list(site.rglob("*.log"))
     if current_kind == "pr":
         assert not (site / "native/git/dev").exists()  # Wrong workflow is untrusted.
@@ -320,38 +325,39 @@ def test_native_comparison_has_no_python_metrics_and_checks_context(tmp_path):
 
 def test_catalog_groups_counts_dates_and_inactive_retention(tmp_path):
     reports = catalog_entries()
-    reports.append(reports[-1] | dict(package="pywavelets"))
+    reports.extend(reports[-1] | dict(package=p) for p in ("pywavelets", "matplotlib"))
+    reports.append(native_entry(native_manifest("freetype"), "freetype", "release", workflow_run("build-reports.yml")))
     write_landing(tmp_path, reports, "me/reports")
     html = (tmp_path / "index.html").read_text()
-    assert "16 reports available" in html
+    assert "12 reports available" in html
     titles = [
         "Git",
         "Cairo",
         "HarfBuzz",
-        "FreeType",
         "NumPy",
         "SciPy",
         "scikit-learn",
-        "Matplotlib",
     ]
     positions = [html.index(f"<h3>{name}</h3>") for name in titles]
     assert positions == sorted(positions)
-    assert html.count('class="project-card') == 8
+    assert html.count('class="project-card') == 6
     assert (
         "Graphene" not in html
         and "PyWavelets" not in html
         and "scikit-image" not in html
+        and "FreeType" not in html
+        and "Matplotlib" not in html
     )
-    for report in reports[:16]:
+    for report in reports[:12]:
         assert f'href="{report["path"]}/index.html"' in html
     assert "v2.56.1" in html and "26 Oct 2026" in html
     assert "Latest release</strong>" not in html[: html.index('id="python-projects"')]
     write_landing(tmp_path, [reports[0]], "me/reports")
     assert "1 reports available" in (tmp_path / "index.html").read_text()
-    write_landing(tmp_path, reports[8:16], "me/reports")
+    write_landing(tmp_path, reports[6:12], "me/reports")
     html = (tmp_path / "index.html").read_text()
     assert 'id="native-projects"' not in html
-    assert "8 reports available" in html
+    assert "6 reports available" in html
 
 
 def test_workflow_matrix_and_dependencies():
@@ -359,23 +365,23 @@ def test_workflow_matrix_and_dependencies():
     jobs = workflow["jobs"]
     python, meson = jobs["build-report"], jobs["native-report"]
     assert python["strategy"]["matrix"]["package"] == list(PYTHON_SHOWCASE)
-    assert meson["strategy"]["matrix"]["project"] == list(NATIVE_PROJECTS)
+    assert meson["strategy"]["matrix"]["project"] == list(NATIVE_SHOWCASE)
     assert (
         python["strategy"]["matrix"]["channel"]
         == meson["strategy"]["matrix"]["channel"]
         == list(native.CHANNELS)
     )
-    # Eight per group, no architecture/compiler axis or extra demo build.
+    # Six per group, no architecture/compiler axis or extra demo build.
     assert set(jobs) == {"build-report", "native-report", "deploy"}
     assert set(python["strategy"]["matrix"]) == {"package", "channel"}
     assert set(meson["strategy"]["matrix"]) == {"project", "channel"}
-    assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_PROJECTS) * 2 == 16
+    assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 12
     assert (
         python["if"]
         == "github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || !inputs.native_demos)"
     )
     assert meson["if"] == "github.event_name != 'pull_request'"
-    assert len(NATIVE_PROJECTS) * 2 == 8  # native-only dispatch
+    assert len(NATIVE_SHOWCASE) * 2 == 6  # native-only dispatch
     assert set(jobs["deploy"]["needs"]) == {"build-report", "native-report"}
     assert "needs.native-report.result != 'skipped'" in jobs["deploy"]["if"]
     assert "!cancelled()" in jobs["deploy"]["if"]

@@ -156,15 +156,15 @@ pixi run -e native-build native-smoke
 
 ### Published showcase snapshots
 
-The catalog presents four **Meson** projects first (Git, Cairo, HarfBuzz and
-FreeType), followed by four **meson-python** projects (NumPy, SciPy, scikit-learn
-and Matplotlib). Each has separate release and development reports, plus a
-comparison when both reports contain compatible measurements. Native comparisons
+The catalog presents three **Meson** projects first (Git, Cairo and HarfBuzz),
+followed by three **meson-python** projects (NumPy, SciPy and scikit-learn). Each
+has separate release and development reports, plus a comparison when both
+reports contain compatible measurements. Native comparisons
 show command duration, compiler CPU and peak RSS; wheel and extension-module
 metrics apply only to Python projects.
 
-**Build Reports** runs 16 fresh Linux ARM64 builds on default-branch pushes and
-full manual dispatches. Select **native_demos** for an eight-job native-only
+**Build Reports** runs 12 fresh Linux ARM64 builds on default-branch pushes and
+full manual dispatches. Select **native_demos** for a six-job native-only
 refresh. External builds are skipped on pull requests; the offline native fixture
 is tested in the regular CI workflow. Publication waits for both matrices and
 retains each project's latest successful artifacts, including after partial
@@ -172,8 +172,9 @@ failures or native-only refreshes. The separate PR comparison workflow remains
 **meson-python only**.
 
 Native reports publish at `native/{project}/{release,dev}/`; Python URLs remain
-`{package}/{release,dev}/`. PyWavelets and scikit-image are paused and hidden from
-the showcase, but their recipes and retained report URLs remain available. Native
+`{package}/{release,dev}/`. FreeType, Matplotlib, PyWavelets and scikit-image are
+paused and hidden from the showcase, but their recipes and retained report URLs
+remain available. Native
 report artifacts contain the static site and compact measurements. The separate
 `native-{project}-{channel}-data` artifact contains logs, source/build metadata and
 raw measurement evidence, including on failure.
@@ -540,11 +541,11 @@ so table sorting does not need a CDN connection and works after instant navigati
 
 ## Release and development reports
 
-**Build Reports** refreshes the [eight-project showcase](#published-showcase-snapshots)
-in two channels: sixteen independent jobs with fresh build directories and
+**Build Reports** refreshes the [six-project showcase](#published-showcase-snapshots)
+in two channels: twelve independent jobs with fresh build directories and
 compiler capture. Native projects use checked-in release/dev pins.
 
-For the four meson-python projects, `release` resolves the latest stable,
+For the three meson-python projects, `release` resolves the latest stable,
 non-yanked source release on PyPI and pins its sdist URL/hash. `dev` resolves the
 upstream default branch to an immutable Git commit and builds that checkout,
 including submodules. Neither channel uses a prebuilt wheel or cached compilation.
@@ -561,7 +562,7 @@ and `PACKAGE/dev/`, with both links on each project card. A failed build does
 not replace the last successful report. Original `PACKAGE/` bookmarks point to
 the available release (or development report if no release exists). Older
 unversioned artifacts remain accessible during the transition. Artifacts have
-90-day retention; a full **Build Reports** run refreshes all sixteen reports.
+90-day retention; a full **Build Reports** run refreshes all twelve reports.
 
 ### Comparing release and development
 

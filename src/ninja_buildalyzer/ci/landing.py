@@ -59,9 +59,10 @@ PROJECTS = {
 }
 
 
-# Active display order is independent of the retained Python recipe registry:
+# Active display order is independent of the retained recipe registries:
 # inactive projects keep their old URLs while artifacts remain available.
-PYTHON_SHOWCASE = ("numpy", "scipy", "scikit-learn", "matplotlib")
+PYTHON_SHOWCASE = ("numpy", "scipy", "scikit-learn")
+NATIVE_SHOWCASE = ("git", "cairo", "harfbuzz")
 NATIVE_PROJECTS = {
     "git": (
         "Git",
@@ -191,7 +192,7 @@ def write_landing(
     }
     natives = {
         p: [r for r in reports if r["kind"] == "native" and r["project"] == p]
-        for p in NATIVE_PROJECTS
+        for p in NATIVE_SHOWCASE
     }
     package_count = len(
         {
@@ -199,7 +200,7 @@ def write_landing(
             for r in reports
             if r.get("channel") in ("release", "dev")
             and (
-                (r["kind"] == "native" and r.get("project") in NATIVE_PROJECTS)
+                (r["kind"] == "native" and r.get("project") in NATIVE_SHOWCASE)
                 or (r["kind"] == "package" and r.get("package") in PYTHON_SHOWCASE)
             )
         }
@@ -208,7 +209,7 @@ def write_landing(
     if any(natives.values()):
         cards = "\n".join(
             project_card(p, natives[p], (comparisons or {}).get(f"native/{p}"))
-            for p in NATIVE_PROJECTS
+            for p in NATIVE_SHOWCASE
         )
         native_section = (
             '<h3 class="group-title">Meson</h3><div class="project-grid" id="native-projects">'

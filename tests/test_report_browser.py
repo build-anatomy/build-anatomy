@@ -364,7 +364,7 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
         expect(page.locator("a.version-link")).to_have_count(1)
         expect(page.locator("a.version-link time")).to_have_text("01 Dec 2026")
         assert page.locator(".brand img").evaluate("node => node.complete && node.naturalWidth > 0")
-        expect(page.locator(".project-card.unavailable")).to_have_count(3)
+        expect(page.locator(".project-card.unavailable")).to_have_count(2)
         expect(page.locator(".pr-card p")).to_have_text(title)
         assert page.locator(".pr-card img").count() == 0
         expect(page.locator(".badge")).to_have_text("Incomplete")
@@ -767,7 +767,7 @@ def test_native_target_search_sort_and_details(browser, tmp_path, width):
 
 @pytest.mark.parametrize(
     "width,columns",
-    [(375, 1), (649, 1), (650, 2), (1024, 2), (1199, 2), (1200, 4), (1440, 4)],
+    [(375, 1), (649, 1), (650, 2), (1000, 2), (1001, 3), (1024, 3), (1199, 3), (1200, 3), (1440, 3)],
 )
 def test_two_group_showcase_layout(browser, tmp_path, width, columns):
     from ninja_buildalyzer.ci.landing import write_landing
@@ -800,9 +800,9 @@ def test_two_group_showcase_layout(browser, tmp_path, width, columns):
             ),
         )
         page.goto((tmp_path / "index.html").as_uri())
-        expect(page.locator(".section-count")).to_have_text("16 reports available")
-        expect(page.locator("a.version-link")).to_have_count(16)
-        expect(page.locator(".compare-link")).to_have_count(8)
+        expect(page.locator(".section-count")).to_have_text("12 reports available")
+        expect(page.locator("a.version-link")).to_have_count(12)
+        expect(page.locator(".compare-link")).to_have_count(6)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         for selector in ("#native-projects", "#python-projects"):
             grid = page.locator(selector)
@@ -813,14 +813,14 @@ def test_two_group_showcase_layout(browser, tmp_path, width, columns):
                 == columns
             )
             cards = grid.locator(".project-card")
-            expect(cards).to_have_count(4)
-            for i in range(4):
+            expect(cards).to_have_count(3)
+            for i in range(3):
                 assert cards.nth(i).evaluate("e => e.scrollWidth <= e.clientWidth")
             # Equal link baselines within each visual row, even when dates wrap.
-            for start in range(0, 4, columns):
+            for start in range(0, 3, columns):
                 tops = [
                     cards.nth(i).locator(".compare-link").bounding_box()["y"]
-                    for i in range(start, start + columns)
+                    for i in range(start, min(start + columns, 3))
                 ]
                 assert max(tops) - min(tops) < 1
         assert (
