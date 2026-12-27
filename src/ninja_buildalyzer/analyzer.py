@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -110,6 +109,7 @@ def analyze_extension_modules(
     ninja_build: "NinjaBuildFile",
     log_df: pd.DataFrame,
     build_dir: Path | None = None,
+    metadata=None,
 ) -> list[dict[str, Any]]:
     """Analyze cumulative build time for Python extension modules.
 
@@ -127,7 +127,7 @@ def analyze_extension_modules(
         List of dicts with 'name', 'path', 'cumulative_time' (in seconds),
         and 'file_size_mb' (in MB), sorted by cumulative_time descending
     """
-    extension_paths = _extension_paths(ninja_build, build_dir)
+    extension_paths = _extension_paths(ninja_build, build_dir, metadata)
 
     if not extension_paths:
         return []
@@ -176,23 +176,15 @@ def analyze_extension_modules(
     return results
 
 
-def _extension_paths(ninja_build: NinjaBuildFile, build_dir: Path | None) -> list[str]:
-    """Prefer Meson's target types over interpreter-specific suffix guesses."""
-    if build_dir:
-        metadata = build_dir / "meson-info" / "intro-targets.json"
-        if metadata.exists():
-            targets = json.loads(metadata.read_text())
-            paths = set()
-            for target in targets:
-                if target.get("type") != "shared module" or not target.get("installed"):
-                    continue
-                for filename in target["filename"]:
-                    path = Path(filename)
-                    if path.is_absolute():
-                        path = path.relative_to(build_dir.resolve())
-                    if path.suffix in (".so", ".pyd"):
-                        paths.add(path.as_posix())
-            return sorted(paths)
+def _extension_paths(ninja_build: NinjaBuildFile, build_dir: Path | None, metadata=None) -> list[str]:
+    """Prefer configured target types over interpreter-specific suffix guesses."""
+    if metadata is None and build_dir:
+        from .buildsystems.meson import read_metadata
+        metadata = read_metadata(build_dir)
+    if metadata is not None and metadata.targets_available:
+        return sorted({output for t in metadata.targets
+                       if t.kind == "shared module" and t.installed
+                       for output in t.outputs if Path(output).suffix in (".so", ".pyd")})
 
     # A filename fallback cannot distinguish every untagged Python module from
     # a native shared library, but works without Meson introspection files.

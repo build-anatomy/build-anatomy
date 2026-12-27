@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from functools import cache
-import json
 from pathlib import Path
 import posixpath
 
@@ -40,7 +39,7 @@ def parse_changed_files(raw: bytes) -> list[dict]:
     return result
 
 
-def build_impact_index(build_dir: Path, build, extensions: list[dict]) -> dict:
+def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=None) -> dict:
     """Archive compact reverse-dependency inputs for arbitrary future diffs.
 
     System include lists are irrelevant to a repository diff and omitted. File
@@ -49,7 +48,10 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict]) -> dict:
     consumer and aren't content-influence edges. Available dyndeps and valid
     compiler-discovered inputs are included.
     """
-    paths = HeaderPaths(build_dir)
+    from .buildsystems.meson import read_metadata
+
+    metadata = metadata or read_metadata(build_dir)
+    paths = HeaderPaths(build_dir, metadata)
     captured = build.compiler_deps or {}
     discovered = {paths.absolute(p): v for p, v in captured.get("inputs", {}).items()}
     statements = build.build_statements
@@ -106,17 +108,14 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict]) -> dict:
         )
     definitions = defaultdict(set)
     notes = []
-    try:
-        targets = json.loads((build_dir / "meson-info/intro-targets.json").read_text())
-        for target in targets:
-            defined = source(paths.absolute(target.get("defined_in", "")))
+    if metadata.targets_available:
+        for target in metadata.targets:
+            defined = source(paths.absolute(target.defined_in or ""))
             if defined:
-                for name in target.get("filename", []):
+                for name in target.outputs:
                     definitions[defined].update(owners.get(paths.absolute(name), set()))
-    except (OSError, ValueError, TypeError, AttributeError):
-        notes.append(
-            "Meson target definitions unavailable; build-configuration changes cannot be scoped."
-        )
+    else:
+        notes.append("Meson target definitions unavailable; build-configuration changes cannot be scoped.")
     coverage = dependency_coverage(build, set(range(len(statements))))
     notes.extend(coverage["notes"])
     if not paths.source:

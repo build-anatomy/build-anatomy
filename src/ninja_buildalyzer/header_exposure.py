@@ -11,11 +11,13 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from graphlib import CycleError, TopologicalSorter
 import json
-import posixpath
 import re
 from pathlib import Path
 
 from .compiler_dependencies import dependency_coverage
+from .build_metadata import BuildPaths, absolute as _absolute, relative as _relative
+from .buildsystems.meson import read_metadata
+
 
 _SOURCE = {".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm", ".f", ".f90", ".cu"}
 _HEADER = {".h", ".hh", ".hpp", ".hxx", ".inc", ".inl", ".tcc", ".ipp"}
@@ -43,44 +45,14 @@ _LIBRARIES = {
 }
 
 
-def _absolute(path: str, root: str) -> str:
-    # Lexical normalization works on saved CI artifacts without the original
-    # source tree. Do not resolve symlinks or merge unrelated same-name headers.
-    path = path.replace("\\", "/")
-    if not path.startswith("/") and not re.match(r"^[A-Za-z]:/", path):
-        path = root + "/" + path
-    return posixpath.normpath(path)
 
 
-def _relative(path: str, root: str | None) -> str | None:
-    return (
-        path[len(root) + 1 :]
-        if root and path.startswith(root.rstrip("/") + "/")
-        else None
-    )
+class HeaderPaths(BuildPaths):
+    """Header presentation layered on shared, backend-neutral path identities."""
 
-
-class HeaderPaths:
-    """Display paths and portable comparison identities, without basename matching."""
-
-    def __init__(self, build_dir: Path):
-        self.build = str(build_dir.absolute()).replace("\\", "/")
-        self.source = None
-        try:
-            dirs = json.loads((build_dir / "meson-info/meson-info.json").read_text())[
-                "directories"
-            ]
-            self.build = dirs.get("build", self.build).replace("\\", "/")
-            self.source = dirs.get("source", "").replace("\\", "/") or None
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            pass
-        self.local = str(build_dir.absolute()).replace("\\", "/")
-
-    def absolute(self, path: str) -> str:
-        # A relocated report may rewrite Meson's output paths, while its Ninja
-        # inputs still use the original build directory. Map these aliases only.
-        local = _relative(path.replace("\\", "/"), self.local)
-        return _absolute(local if local is not None else path, self.build)
+    def __init__(self, build_dir: Path, metadata=None):
+        paths = (metadata or read_metadata(build_dir)).paths
+        super().__init__(paths.local, paths.build, paths.source)
 
     def describe(self, path: str, generated: bool = False) -> dict:
         build_rel = _relative(path, self.build)
@@ -187,7 +159,7 @@ def summarize_units(units: list[dict], ids: list[int]) -> dict:
     )
 
 
-def analyze_headers(build_dir, build, measurements, extensions) -> dict | None:
+def analyze_headers(build_dir, build, measurements, extensions, metadata=None) -> dict | None:
     """Compute invalidation reachability, counting each native command once.
 
     Explicit, implicit and discovered dependencies invalidate outputs. Order-only
@@ -198,7 +170,7 @@ def analyze_headers(build_dir, build, measurements, extensions) -> dict | None:
     """
     if build_dir is None or build is None:
         return None
-    paths = HeaderPaths(Path(build_dir))
+    paths = HeaderPaths(Path(build_dir), metadata)
     statements = build.build_statements
     captured = build.compiler_deps or {}
     inputs = {paths.absolute(p): v for p, v in captured.get("inputs", {}).items()}

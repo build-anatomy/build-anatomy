@@ -11,6 +11,8 @@ from pathlib import Path
 from .analyzer import parse_ninja_log, analyze_log_records
 from .ninja_parser import parse_ninja_file
 from .report import BuildReport
+from .build_metadata import BuildMetadata
+from .buildsystems.meson import read_metadata
 
 
 @dataclass
@@ -29,6 +31,7 @@ class BuildSnapshot:
     ninja: object
     executions: object
     timing: dict | None
+    metadata: BuildMetadata
 
 
 def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
@@ -43,7 +46,7 @@ def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
     timing = (analyze_log_records(executions, root, inputs.resources)
               if executions is not None else None)
     ninja = parse_ninja_file(manifest) if manifest.exists() else None
-    return BuildSnapshot(inputs, ninja, executions, timing)
+    return BuildSnapshot(inputs, ninja, executions, timing, read_metadata(root))
 
 
 def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildReport:
@@ -51,7 +54,7 @@ def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildRep
     report = BuildReport.from_analysis(
         log_analysis=snapshot.timing, ninja_build=snapshot.ninja,
         build_dir=inputs.build_dir, title=title, wheel_path=inputs.wheel,
-        ninja_jobs=inputs.ninja_jobs, log_df=snapshot.executions,
+        ninja_jobs=inputs.ninja_jobs, log_df=snapshot.executions, metadata=snapshot.metadata,
     )
     if "headers" in inputs.settings:
         from .header_components import group_components

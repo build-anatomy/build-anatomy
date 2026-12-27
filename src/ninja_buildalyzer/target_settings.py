@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from html import escape
-import json
 import os
+import json
 from pathlib import Path
 import shlex
 
@@ -26,65 +26,45 @@ def _key(path: str, root: Path) -> str:
 class TargetSettings:
     """Index metadata once for all extension pages; don't invoke Meson again."""
 
-    def __init__(self, build_dir: Path | None, build=None):
+    def __init__(self, build_dir: Path | None, build=None, metadata=None):
+        from .buildsystems.meson import read_metadata
+
         self.root = Path(build_dir or ".").resolve()
+        self.metadata = metadata or read_metadata(self.root)
+        self.paths = self.metadata.paths
         self.targets = {}
         self.parents = {}
         self.error = None
-        if build_dir is None:
-            self.error = "No build directory was supplied."
-            return
-        try:
-            targets = json.loads(
-                (self.root / "meson-info/intro-targets.json").read_text()
-            )
-            if not isinstance(targets, list):
-                raise ValueError("Expected a list of Meson targets")
-            for target in targets:
-                for output in target["filename"]:
-                    self.targets[_key(output, self.root)] = target
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            self.error = f"Meson target metadata is unavailable: {exc}"
-            self.targets.clear()
+        if not self.metadata.targets_available:
+            self.error = "Target compiler metadata is unavailable."
+        # Never choose arbitrarily when several logical targets own an output.
+        candidates = defaultdict(list)
+        for target in self.metadata.targets:
+            for output in target.outputs:
+                candidates[self.paths.output(output)].append(target)
+        self.ambiguous = {key for key, values in candidates.items() if len(values) > 1}
+        self.targets = {key: values[0] for key, values in candidates.items() if len(values) == 1}
         if build is not None:
             for stmt in build.build_statements:
-                # Order-only prerequisites can be generators or build barriers,
-                # not linked code. Compiler-discovered headers don't establish
-                # library membership either, so neither belongs in this walk.
-                inputs = [
-                    _key(path, self.root) for path in stmt.inputs + stmt.implicit_deps
-                ]
+                inputs = [self.paths.output(path) for path in stmt.inputs + stmt.implicit_deps]
                 for output in stmt.outputs:
-                    self.parents[_key(output, self.root)] = inputs
+                    self.parents[self.paths.output(output)] = inputs
 
-    def _describe(self, target: dict) -> dict:
-        compile_groups, link_groups = [], []
-        for group in target.get("target_sources", []):
-            if "linker" in group:
-                link_groups.append(group)
-            elif "compiler" in group:
-                compile_groups.append(group)
-        return {
-            "name": target["name"],
-            "outputs": [
-                os.path.relpath(_key(path, self.root), self.root)
-                for path in target["filename"]
-            ],
-            "type": target.get("type", "unknown"),
-            "defined_in": target.get("defined_in"),
-            "compile_groups": compile_groups,
-            "link_groups": link_groups,
-        }
+    def _describe(self, target) -> dict:
+        return target.settings()
 
     def for_target(self, path: str) -> dict:
-        key = _key(path, self.root)
+        key = self.paths.output(path)
         data = {
             "schema_version": 1,
-            "source": "meson-info/intro-targets.json",
+            "source": self.metadata.settings_source,
             "target": None,
             "dependencies": [],
             "notes": [],
         }
+        if key in self.ambiguous:
+            data["notes"].append(f"Multiple targets match {path}; settings are ambiguous.")
+            return data
         if self.error:
             data["notes"].append(self.error)
             return data
@@ -104,10 +84,10 @@ class TargetSettings:
             if (
                 dependency is not None
                 and dependency is not target
-                and dependency.get("type")
+                and dependency.kind
                 in {"static library", "shared library", "shared module"}
             ):
-                identity = tuple(dependency["filename"])
+                identity = tuple(dependency.outputs)
                 if identity not in selected:
                     selected.add(identity)
                     data["dependencies"].append(self._describe(dependency))
@@ -115,7 +95,7 @@ class TargetSettings:
             # header generator's own libraries could look like part of the .so.
             if current.lower().endswith((".o", ".obj")) or (
                 dependency is not None
-                and dependency.get("type") in {"executable", "custom"}
+                and dependency.kind in {"executable", "custom"}
             ):
                 continue
             pending.extend(self.parents.get(current, []))

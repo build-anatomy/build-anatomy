@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from html import escape
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -62,6 +61,8 @@ class BuildReport:
     # Extension module analysis
     extension_modules: list[dict[str, Any]] = field(default_factory=list)
 
+    metadata: Any | None = None
+
     # Meson build configuration
     meson_buildtype: str | None = None
     project_name: str | None = None
@@ -84,6 +85,7 @@ class BuildReport:
         wheel_path: Path | None = None,
         ninja_jobs: int | None = None,
         log_df=None,
+        metadata=None,
     ) -> "BuildReport":
         """Create a BuildReport from analysis results.
 
@@ -98,7 +100,10 @@ class BuildReport:
         Returns:
             Populated BuildReport
         """
-        report = cls(title=title, build_dir=build_dir, wheel_path=wheel_path)
+        if metadata is None and build_dir:
+            from .buildsystems.meson import read_metadata
+            metadata = read_metadata(build_dir)
+        report = cls(title=title, build_dir=build_dir, wheel_path=wheel_path, metadata=metadata)
         if wheel_path is not None:
             from .wheel_size import analyze_wheel
 
@@ -150,48 +155,17 @@ class BuildReport:
                 # Reuse the same selected invocation as the scheduling analysis.
                 if log_df is not None:
                     report.extension_modules = analyze_extension_modules(
-                        ninja_build, log_df, build_dir
+                        ninja_build, log_df, build_dir, metadata
                     )
 
-        # Read Meson build info if available
-        if build_dir:
-            meson_info_dir = build_dir / "meson-info"
-
-            # Read buildtype from buildoptions
-            buildoptions_path = meson_info_dir / "intro-buildoptions.json"
-            if buildoptions_path.exists():
-                try:
-                    with open(buildoptions_path) as f:
-                        options = json.load(f)
-                    for opt in options:
-                        if opt.get("name") == "buildtype":
-                            report.meson_buildtype = opt.get("value")
-                            break
-                except (json.JSONDecodeError, KeyError):
-                    pass
-
-            # Read project name and version from projectinfo
-            projectinfo_path = meson_info_dir / "intro-projectinfo.json"
-            if projectinfo_path.exists():
-                try:
-                    with open(projectinfo_path) as f:
-                        projectinfo = json.load(f)
-                    report.project_name = projectinfo.get("descriptive_name")
-                    report.project_version = projectinfo.get("version")
-                except (json.JSONDecodeError, KeyError):
-                    pass
-
-            # Read build machine info from machines
-            machines_path = meson_info_dir / "intro-machines.json"
-            if machines_path.exists():
-                try:
-                    with open(machines_path) as f:
-                        machines = json.load(f)
-                    build_machine = machines.get("build", {})
-                    report.build_machine_os = build_machine.get("system")
-                    report.build_machine_cpu = build_machine.get("cpu_family")
-                except (json.JSONDecodeError, KeyError):
-                    pass
+        if metadata is not None:
+            report.meson_buildtype = metadata.configuration.get("buildtype")
+            report.project_name = metadata.project_name
+            report.project_version = metadata.project_version
+            machine = metadata.machines.get("build", {})
+            if isinstance(machine, dict):
+                report.build_machine_os = machine.get("system")
+                report.build_machine_cpu = machine.get("cpu_family")
 
         from .diagnostics import analyze_diagnostics
 
@@ -203,12 +177,12 @@ class BuildReport:
 
         if build_dir and (build_dir / "build.ninja").exists():
             report.header_exposure = analyze_headers(
-                build_dir, ninja_build, report.slowest_targets, report.extension_modules
+                build_dir, ninja_build, report.slowest_targets, report.extension_modules, metadata
             )
         if build_dir and ninja_build is not None and (build_dir / "build.ninja").exists():
             from .impact import build_impact_index
 
-            report.impact_index = build_impact_index(build_dir, ninja_build, report.extension_modules)
+            report.impact_index = build_impact_index(build_dir, ninja_build, report.extension_modules, metadata)
         return report
 
 

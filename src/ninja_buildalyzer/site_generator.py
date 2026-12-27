@@ -208,7 +208,7 @@ def _generate_extension_pages(
 
     extensions_dir = docs_dir / "extensions"
     extensions_dir.mkdir(exist_ok=True)
-    settings_index = TargetSettings(report.build_dir, ninja_build)
+    settings_index = TargetSettings(report.build_dir, ninja_build, report.metadata)
 
     for ext in report.extension_modules:
         name = ext["name"]
