@@ -47,6 +47,7 @@ class BuildReport:
     parallelism: dict[str, Any] | None = None
     diagnostics: dict[str, Any] | None = None
     header_exposure: dict[str, Any] | None = None
+    impact_index: dict[str, Any] | None = None
 
     # Dependency analysis (from build.ninja)
     dependency_graph: dict[str, set[str]] = field(default_factory=dict)
@@ -203,6 +204,10 @@ class BuildReport:
             report.header_exposure = analyze_headers(
                 build_dir, ninja_build, report.slowest_targets, report.extension_modules
             )
+        if build_dir and ninja_build is not None and (build_dir / "build.ninja").exists():
+            from .impact import build_impact_index
+
+            report.impact_index = build_impact_index(build_dir, ninja_build, report.extension_modules)
         return report
 
 

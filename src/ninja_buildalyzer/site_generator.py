@@ -144,6 +144,8 @@ def generate_docs_directory(
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(render_component(report.header_exposure, component))
         (docs_dir / "header-exposure.json").write_text(json.dumps(report.header_exposure, indent=2) + "\n")
+    if report.impact_index is not None:
+        (docs_dir / "impact-index.json").write_text(json.dumps(report.impact_index, separators=(",", ":")) + "\n")
     if report.diagnostics is not None:
         (docs_dir / "diagnostics.json").write_text(json.dumps(report.diagnostics, indent=2) + "\n")
 

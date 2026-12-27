@@ -1,0 +1,264 @@
+"""Changed-file influence is distinct from observed timing changes."""
+
+from copy import deepcopy
+import json
+
+import pytest
+
+from ninja_buildalyzer.impact import (
+    build_impact_index,
+    comparison_impact,
+    parse_changed_files,
+    select_affected,
+)
+from ninja_buildalyzer.ci.compare import write_comparison
+from ninja_buildalyzer.ninja_parser import parse_ninja_file
+from tests.test_ci import manifest
+
+
+def fixture_index(root, text=None, records=None):
+    root.mkdir(exist_ok=True, parents=True)
+    source = root / "source"
+    builddir = root / "build"
+    builddir.mkdir()
+    (builddir / "meson-info").mkdir()
+    (builddir / "meson-info/meson-info.json").write_text(
+        json.dumps({"directories": {"source": str(source), "build": str(builddir)}})
+    )
+    (builddir / "build.ninja").write_text(
+        text
+        or """rule cc
+  deps = gcc
+build generated.h | other.h: gen ../source/generate.py
+build a.o: cc ../source/lib/a.cpp || generated.h
+build b.o: cc ../source/lib/a.cpp
+build lib.a: archive a.o b.o
+build module.so: link lib.a
+build unrelated.o: cc ../source/other.cpp || ../source/order.h |@ ../source/check.py
+build unrelated.so: link unrelated.o
+build build.ninja: REGENERATE_BUILD ../source/lib/meson.build
+"""
+    )
+    ninja = parse_ninja_file(builddir / "build.ninja")
+    records = (
+        records
+        if records is not None
+        else {
+            "a.o": ["../source/lib/common.h", "generated.h"],
+            "b.o": ["../source/lib/common.h"],
+            "unrelated.o": ["../source/other.h"],
+        }
+    )
+    ninja.compiler_deps = {
+        "inputs": records,
+        "statuses": dict.fromkeys(records, "VALID"),
+    }
+    (builddir / "meson-info/intro-targets.json").write_text(
+        json.dumps(
+            [
+                {
+                    "defined_in": str(source / "lib/meson.build"),
+                    "filename": [str(builddir / "module.so")],
+                }
+            ]
+        )
+    )
+    return build_impact_index(
+        builddir, ninja, [{"name": "module", "path": "module.so"}]
+    )
+
+
+def changes(path, status="M", old=None):
+    return [
+        dict(
+            status=status,
+            old_path=None if status == "A" else old or path,
+            new_path=None if status == "D" else path,
+        )
+    ]
+
+
+def test_source_headers_generator_variants_and_multioutput(tmp_path):
+    index = fixture_index(tmp_path)
+    for path in ("lib/common.h", "lib/a.cpp"):
+        result = select_affected(index, changes(path), "head")
+        assert set(result["outputs"]) == {"a.o", "b.o", "lib.a", "module.so"}
+        assert result["outputs"]["module.so"]["inputs"] == [path]
+    result = select_affected(index, changes("generate.py"), "base")
+    assert set(result["outputs"]) == {
+        "generated.h",
+        "other.h",
+        "a.o",
+        "lib.a",
+        "module.so",
+    }
+    assert result["files"][0]["commands"] == 4  # Two generator outputs, one command.
+    assert "build.ninja" not in result["outputs"]
+
+
+def test_order_only_and_validations_do_not_imply_content_influence(tmp_path):
+    index = fixture_index(tmp_path)
+    for path in ("order.h", "check.py"):
+        result = select_affected(index, changes(path), "head")
+        assert result["outputs"] == {}
+        assert result["files"][0]["commands"] == 0
+
+
+def test_build_configuration_scope_is_explicitly_qualified(tmp_path):
+    index = fixture_index(tmp_path)
+    result = select_affected(index, changes("lib/meson.build"), "head")
+    assert "module.so" in result["outputs"]
+    assert "a.o" in result["outputs"]
+    assert "unrelated.o" not in result["outputs"]
+    assert result["status"] == "partial"
+    assert result["outputs"]["a.o"]["configuration"] == ["lib/meson.build"]
+    assert "outside that scope" in " ".join(result["notes"])
+    global_result = select_affected(index, changes("meson.options"), "head")
+    assert "unrelated.o" in global_result["outputs"]
+    assert "all commands" in " ".join(global_result["notes"])
+
+
+def test_deleted_renamed_and_submodule_inputs(tmp_path):
+    before = fixture_index(tmp_path / "before")
+    after = deepcopy(before)
+    after["source_inputs"]["new.cpp"] = after["source_inputs"].pop("lib/a.cpp")
+    rename = changes("new.cpp", "R100", "lib/a.cpp")
+    assert select_affected(before, rename, "base")["outputs"]
+    assert select_affected(after, rename, "head")["outputs"]
+    assert select_affected(before, changes("generate.py", "D"), "base")["outputs"]
+    assert not select_affected(after, changes("generate.py", "D"), "head")["outputs"]
+    submodule = changes("lib")
+    assert "a.o" in select_affected(before, submodule, "head")["outputs"]
+
+
+def test_snapshot_is_portable_and_system_inputs_are_omitted(tmp_path):
+    one = fixture_index(
+        tmp_path / "one",
+        records={"a.o": ["/usr/include/stdlib.h", "../source/lib/common.h"]},
+    )
+    two = fixture_index(
+        tmp_path / "two",
+        records={"a.o": ["/usr/include/stdlib.h", "../source/lib/common.h"]},
+    )
+    assert one == two
+    assert not any("/usr/" in p for p in one["source_inputs"])
+    assert one["status"] == "partial"  # b.o has no dependency record.
+    assert select_affected(one, changes("lib/common.h"), "head")["status"] == "partial"
+
+
+def test_unknown_diff_or_revision_has_no_false_empty_selection(tmp_path):
+    index = fixture_index(tmp_path)
+    assert (
+        comparison_impact({}, {"impact_index": index}, {"impact_index": index})[
+            "status"
+        ]
+        == "unavailable"
+    )
+    assert (
+        comparison_impact(
+            {"changed_files": changes("lib/a.cpp")}, {}, {"impact_index": index}
+        )["status"]
+        == "unavailable"
+    )
+    index["source_root_known"] = False
+    assert (
+        select_affected(index, changes("lib/a.cpp"), "head")["status"] == "unavailable"
+    )
+
+
+def test_parse_git_diff_names_and_renames():
+    parsed = parse_changed_files(
+        b"M\0a file\nname.h\0R095\0old.h\0new.h\0D\0deleted.h\0A\0new.cpp\0"
+    )
+    assert parsed == [
+        {"status": "M", "old_path": "a file\nname.h", "new_path": "a file\nname.h"},
+        {"status": "R095", "old_path": "old.h", "new_path": "new.h"},
+        {"status": "D", "old_path": "deleted.h", "new_path": None},
+        {"status": "A", "old_path": None, "new_path": "new.cpp"},
+    ]
+    assert parse_changed_files(b"") == []
+    with pytest.raises(ValueError):
+        parse_changed_files(b"R100\0old.h\0")
+
+
+def test_focused_comparison_ranks_cpu_deltas_and_keeps_all_results(tmp_path):
+    index = fixture_index(tmp_path / "builddata")
+
+    def result(a, b, noise):
+        return dict(
+            status="success",
+            sha="a" * 40,
+            metrics=dict(
+                impact_index=index,
+                targets=[
+                    dict(name="a.o", outputs=["a.o"], duration=100, cpu_s=a),
+                    dict(name="b.o", outputs=["b.o"], duration=5, cpu_s=b),
+                    dict(
+                        name="unrelated.o",
+                        outputs=["unrelated.o"],
+                        duration=600,
+                        cpu_s=noise,
+                    ),
+                ],
+                extensions=[],
+            ),
+        )
+
+    data = {"base": result(100, 50, 500), "head": result(103, 20, 900)}
+    meta = {**manifest(), "changed_files": changes("lib/common.h")}
+    write_comparison(tmp_path / "site", meta, data)
+    text = (tmp_path / "site/index.html").read_text()
+    focused = text[
+        text.index("<h3>Affected build commands") : text.index("<h2>Whole-build")
+    ]
+    assert focused.index("b.o") < focused.index("a.o")
+    assert "unrelated.o" not in focused
+    assert "Why selected" in focused and "lib/common.h" in focused
+    assert "-30.0 (-60.0%)" in focused
+    assert 'data-sort="30.0"' in focused
+    all_targets = text[text.index('<details id="all-targets"') :]
+    assert "unrelated.o" in all_targets
+    assert (
+        json.loads((tmp_path / "site/comparison.json").read_text())["results"] == data
+    )
+    assert (tmp_path / "site/impact.json").exists()
+
+
+def test_impact_index_is_exported_by_local_reports(tmp_path):
+    from ninja_buildalyzer.report import BuildReport
+    from ninja_buildalyzer.site_generator import generate_docs_directory
+
+    index = fixture_index(tmp_path / "inputs")
+    docs = generate_docs_directory(BuildReport(impact_index=index), tmp_path / "report")
+    assert json.loads((docs / "impact-index.json").read_text()) == index
+
+
+def test_focused_matching_across_python_tags_preserves_evidence(tmp_path):
+    base_index = fixture_index(tmp_path / "inputs")
+    # The source edge is unchanged; only the extension's CPython build tag varies.
+    head_index = deepcopy(base_index)
+    old = "module.cpython-315-linux.so"
+    new = "module.cpython-313-linux.so"
+    for index, name in ((base_index, old), (head_index, new)):
+        for command in index["commands"]:
+            if command["outputs"] == ["module.so"]:
+                command["outputs"] = [name]
+    from ninja_buildalyzer.impact_page import render_impact
+
+    base = dict(
+        impact_index=base_index,
+        extensions=[dict(name="module", path=old, file_size_mb=3)],
+        targets=[],
+    )
+    head = dict(
+        impact_index=head_index,
+        extensions=[dict(name="module", path=new, file_size_mb=4)],
+        targets=[],
+    )
+    text, impact = render_impact(
+        {"changed_files": changes("lib/common.h")}, base, head, ("main", "head"), True
+    )
+    assert "(added)" not in text and "(removed)" not in text
+    assert "+1.0 (+33.3%)" in text
+    assert "lib/common.h" in text
+    assert old in impact["sides"]["base"]["outputs"]

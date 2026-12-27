@@ -672,3 +672,43 @@ def test_header_search_sort_pagination_and_details(browser, header_site):
         assert not errors
     finally:
         page.close()
+
+
+def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
+    from ninja_buildalyzer.ci.compare import write_comparison
+    from tests.test_ci import manifest
+    from tests.test_impact import fixture_index, changes
+
+    index = fixture_index(tmp_path / "build-inputs")
+    def result(a_cpu, b_cpu, a_duration, noise):
+        return {
+            "status": "success", "sha": "a" * 40,
+            "metrics": {"impact_index": index, "targets": [
+                {"name": "a.o", "outputs": ["a.o"], "duration": a_duration, "cpu_s": a_cpu},
+                {"name": "b.o", "outputs": ["b.o"], "duration": 2, "cpu_s": b_cpu},
+                {"name": "unrelated.o", "outputs": ["unrelated.o"], "duration": noise, "cpu_s": noise},
+            ], "extensions": []},
+        }
+    write_comparison(tmp_path / "site", {**manifest(), "changed_files": changes("lib/common.h")}, {
+        "base": result(100, 50, 100, 500), "head": result(103, 20, 150, 1000),
+    })
+    page = browser.new_page()
+    try:
+        page.goto((tmp_path / "site/index.html").as_uri())
+        table = page.locator("#affected-commands table")
+        expect(table.locator("tbody tr")).to_have_count(2)
+        expect(table.locator("tbody tr").first).to_contain_text("b.o")
+        change = table.get_by_role("columnheader", name="Duration (s): Change")
+        change.click()
+        if change.get_attribute("aria-sort") != "descending":
+            change.click()
+        expect(table.locator("tbody tr").first).to_contain_text("a.o")
+        why = table.locator("tbody tr").first.locator("summary")
+        why.click()
+        expect(table.locator("tbody tr").first).to_contain_text("lib/common.h")
+        expect(page.locator("#all-targets table").first).not_to_be_visible()
+        page.locator("#all-targets > summary").click()
+        expect(page.locator("#all-targets table").first).to_be_visible()
+        expect(page.locator("#all-targets")).to_contain_text("unrelated.o")
+    finally:
+        page.close()

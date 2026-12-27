@@ -25,6 +25,8 @@ code { overflow-wrap: anywhere; white-space: normal; }
 .note { border-left: 4px solid #2687b5; background: #edf7fc; padding: .8rem 1rem; }
 .warning { border-color: #b66e00; background: #fff6e5; }
 .report-sort-indicator { margin-left: .4rem; }
+.impact-evidence { text-align: left; font-size: .8rem; margin-top: .4rem; }
+details > summary { cursor: pointer; }
 .fine-print { color: #52647e; font-size: .85rem; }
 """
 
@@ -46,12 +48,21 @@ def number(value: float | None, metric: str = "") -> str:
     return "—" if value is None else f"{value:.{precision}f}"
 
 
-def cells(base, head, scale=1, *, metric="", show_change=True) -> str:
+def cells(base, head, scale=1, *, metric="", show_change=True, absolute_change=False) -> str:
     delta = (
         (head / base - 1) * 100
         if show_change and base not in (0, None) and head is not None
         else None
     )
+    if absolute_change:
+        change = (head - base) / scale if show_change and head is not None and base is not None else None
+        display = "—" if change is None else f"{change:+.{0 if metric == 'peak_process_rss_bytes' else 1}f}"
+        if delta is not None:
+            display += f" ({delta:+.1f}%)"
+        magnitude = "" if change is None else str(abs(change))
+        return (f"<td>{number(base / scale if base is not None else None, metric)}</td>"
+                f"<td>{number(head / scale if head is not None else None, metric)}</td>"
+                f'<td data-sort="{magnitude}">{display}</td>')
     return "".join(
         f"<td>{value}</td>"
         for value in (
@@ -94,6 +105,9 @@ def target_table(
     order_by: str | None = None,
     minimum: float = 0,
     match_python_versions: bool = False,
+    change_order: bool = False,
+    absolute_changes: bool = False,
+    evidence: dict | None = None,
 ) -> str:
     def identity(name):
         # Cached dev reports can use a different CPython version. Ignore only
@@ -135,6 +149,17 @@ def target_table(
         )
     else:
         names = sorted(names)
+    if change_order:
+        def magnitude(name):
+            a, b = left.get(name, {}), right.get(name, {})
+            field = order_by
+            if field == "cpu_s" and ((a and a.get(field) is None) or (b and b.get(field) is None)):
+                field = "duration"
+            av, bv = a.get(field), b.get(field)
+            if av is None or bv is None:
+                return max(av or 0, bv or 0)
+            return abs(bv - av)
+        names = sorted(names, key=lambda n: (-magnitude(n), n))
     rows = []
     for name in names:
         status = (
@@ -150,13 +175,22 @@ def target_table(
                 right.get(name, {}).get(field),
                 scale,
                 metric=field,
+                absolute_change=absolute_changes,
             )
             for field, _, scale in fields
         )
         a, b = left.get(name, {}).get(key), right.get(name, {}).get(key)
         tooltip = f"{labels[0]}: {a}\n{labels[1]}: {b}" if a and b and a != b else None
+        why = ""
+        if evidence is not None:
+            grouped = {kind: sorted(set(evidence.get(a, {}).get(kind, [])) | set(evidence.get(b, {}).get(kind, []))) for kind in ("inputs", "configuration")}
+            why = '<details class="impact-evidence"><summary>Why selected</summary>'
+            for kind, description in (("inputs", "Changed input dependencies"), ("configuration", "Possible build-configuration effects")):
+                if grouped[kind]:
+                    why += f"<p>{description}</p><ul>" + "".join(f"<li>{target_label(path)}</li>" for path in grouped[kind]) + "</ul>"
+            why += "</details>"
         rows.append(
-            f"<tr><td>{target_label(b or a, full_path=tooltip)}{status}</td>{values}</tr>"
+            f"<tr><td>{target_label(b or a, full_path=tooltip)}{status}{why}</td>{values}</tr>"
         )
     return table(
         [
@@ -231,7 +265,13 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             results["base"]["metadata"].get("wheel_repaired", False)
             != results["head"].get("wheel_repaired", True)
         )
-        body += "<h2>Key metrics</h2>" + metric_table(
+        from ..impact_page import render_impact
+
+        focused, impact = render_impact(metadata, base, head, labels, reused)
+        body += focused
+        (destination / "impact.json").write_text(json.dumps(impact, indent=2) + "\n")
+        body += '<p><a href="impact.json">Changed-file impact evidence (JSON)</a></p>'
+        body += "<h2>Whole-build metrics</h2>" + metric_table(
             base,
             head,
             [
@@ -252,6 +292,9 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
         body += "not simultaneous memory use. Extension sizes are build-tree files.</p>"
         if different_wheels:
             body += '<p class="fine-print">The cached wheel size is before repair; the PR wheel size includes auditwheel repair and bundled libraries. Their percentage change is omitted.</p>'
+        has_focus = impact["status"] != "unavailable"
+        if has_focus:
+            body += '<details id="all-targets"><summary>All targets and extensions (including those without a recorded link to this PR)</summary>'
         body += '<h2>Targets</h2><p class="fine-print">Showing targets taking at least 1 second in either build, ordered by largest duration across the two builds. All targets remain in the full reports and JSON.</p>'
         if reused:
             body += '<p class="fine-print">Targets and extension modules are matched by build-relative path, ignoring only the CPython version tag. Hover over a matched name to see both original paths.</p>'
@@ -282,6 +325,8 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             order_by="cumulative_time",
             match_python_versions=reused,
         )
+        if has_focus:
+            body += '</details>'
         from ..header_page import render_header_comparison
 
         body += render_header_comparison(

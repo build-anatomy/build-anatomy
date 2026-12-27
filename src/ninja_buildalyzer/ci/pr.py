@@ -62,7 +62,15 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
         cwd=destination,
     )
     base = sha(git("merge-base", head, tip, cwd=destination))
+    from ..impact import parse_changed_files
+
+    # Capture the exact merge-base → head diff, not GitHub's moving PR state.
+    changed = subprocess.check_output(
+        ["git", "diff", "--name-status", "-z", "--find-renames", "--no-ext-diff", base, head, "--"],
+        cwd=destination,
+    )
     return {
+        "changed_files": parse_changed_files(changed),
         "repository": repository,
         "pr": number,
         "title": pr["title"],
@@ -203,6 +211,7 @@ def analyze(
         "targets": targets,
         "extensions": report.extension_modules,
         "header_exposure": comparison_summary(report.header_exposure),
+        "impact_index": report.impact_index,
     }
 
 
