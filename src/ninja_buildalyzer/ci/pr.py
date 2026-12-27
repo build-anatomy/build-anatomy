@@ -148,106 +148,16 @@ def container_command(
     ]
 
 
-def analyze(
-    output: Path, report_dir: Path, title: str, *, site_url: str | None = None
-) -> dict:
-    from ninja_buildalyzer.analyzer import analyze_build_log
-    from ninja_buildalyzer.ninja_parser import parse_ninja_file
-    from ninja_buildalyzer.report import BuildReport
-    from ninja_buildalyzer.site_generator import generate_site
-    from ninja_buildalyzer.graph import (
-        generate_dot,
-        render_graph,
-        get_build_times_from_log,
-    )
+# Keep policy (wheel discovery) at the CI entry point, not in the pipeline.
+from .artifacts import collect_data  # noqa: E402,F401
 
-    build_dir = output / "build"
-    resources = output / "resources"
-    log = build_dir / ".ninja_log"
-    analysis = analyze_build_log(
-        log, resources=resources if resources.exists() else None
-    )
-    ninja = parse_ninja_file(build_dir / "build.ninja")
+
+def analyze(output: Path, report_dir: Path, title: str, *, site_url=None) -> dict:
+    from .analysis import analyze_run
+
     wheels = list((output / "wheels").glob("*.whl"))
-    report = BuildReport.from_analysis(
-        analysis, ninja, build_dir, title, wheels[0] if wheels else None
-    )
-    report.site_url = site_url
-    times = get_build_times_from_log(analysis)
-    (report_dir / "docs").mkdir(parents=True)
-    report.graph_svg_path = render_graph(
-        generate_dot(ninja, build_times=times), report_dir / "docs/deps", format="svg"
-    )
-    generate_site(
-        report,
-        report_dir,
-        build=True,
-        ninja_build=ninja,
-        build_times=times,
-        ninja_log_path=log,
-    )
-    # CPU totals count each matched compiler invocation once, including commands
-    # with several outputs. This is measured compiler CPU, not total build CPU.
-    targets = analysis["slowest_targets"]
-    measured = [t for t in targets if "cpu_s" in t]
-    from ..header_exposure import comparison_summary
-
-    return {
-        "duration": report.total_build_time,
-        "cpu_s": sum(t["cpu_s"] for t in measured) if measured else None,
-        "measured_targets": len(measured),
-        "peak_process_rss_bytes": max(
-            (
-                t["peak_process_rss_bytes"]
-                for t in targets
-                if "peak_process_rss_bytes" in t
-            ),
-            default=None,
-        ),
-        "wheel_size_bytes": report.wheel_size_bytes,
-        "installed_size_bytes": (
-            report.wheel_contents["installed_bytes"] if report.wheel_contents else None
-        ),
-        "targets": targets,
-        "extensions": report.extension_modules,
-        "header_exposure": comparison_summary(report.header_exposure),
-        "impact_index": report.impact_index,
-    }
-
-
-def collect_data(output: Path, destination: Path) -> None:
-    """Keep diagnostics and wheels, not gigabytes of objects or a build venv."""
-    destination.mkdir(parents=True, exist_ok=True)
-    for name in (
-        "metadata.json",
-        "dependencies.txt",
-        "cpuinfo.txt",
-        "meminfo.txt",
-        "resources",
-        "wheels",
-    ):
-        path = output / name
-        if path.is_dir():
-            shutil.copytree(path, destination / name)
-        elif path.exists():
-            shutil.copy2(path, destination / name)
-    for path in output.glob("*.log"):
-        shutil.copy2(path, destination / path.name)
-    build = output / "build"
-    for name in (
-        ".ninja_log",
-        "compiler-deps.json",
-        "build.ninja",
-        "compile_commands.json",
-        "meson-info",
-        "meson-logs",
-    ):
-        path = build / name
-        target = destination / ("ninja-log.txt" if name == ".ninja_log" else name)
-        if path.is_dir():
-            shutil.copytree(path, target)
-        elif path.exists():
-            shutil.copy2(path, target)
+    return analyze_run(output, report_dir, title, site_url=site_url,
+                       wheel=wheels[0] if wheels else None)
 
 
 def run(

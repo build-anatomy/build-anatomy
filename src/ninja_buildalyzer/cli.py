@@ -8,9 +8,8 @@ from rich.console import Console
 from . import __version__
 from .analyzer import analyze_build_log
 from .graph import generate_dot, get_build_times_from_log, render_graph
-from .site_generator import generate_site, serve_site
+from .site_generator import serve_site
 from .ninja_parser import parse_ninja_file
-from .report import BuildReport
 
 console = Console()
 
@@ -311,73 +310,17 @@ def report(
     build_path = Path(build_dir)
     output_path = Path(output_dir)
 
-    # Find ninja files
-    ninja_log_path = build_path / ".ninja_log"
-    build_ninja_path = build_path / "build.ninja"
+    from .pipeline import BuildInputs, read_inputs, analyze, render
 
-    if not ninja_log_path.exists() and not build_ninja_path.exists():
-        raise click.UsageError(
-            f"No ninja files found in {build_dir}. "
-            "Expected .ninja_log and/or build.ninja."
-        )
-
-    # Analyze log if available
-    log_analysis = None
-    if ninja_log_path.exists():
-        console.print(f"[dim]Analyzing:[/dim] {ninja_log_path}")
-        try:
-            log_analysis = analyze_build_log(ninja_log_path, resources=resources)
-        except (OSError, ValueError, KeyError) as exc:
-            raise click.ClickException(f"Cannot load build measurements: {exc}") from exc
-    elif resources is not None:
-        raise click.UsageError("--resources requires a .ninja_log to match measurements")
-
-    # Parse build.ninja if available
-    ninja_build = None
-    if build_ninja_path.exists():
-        console.print(f"[dim]Parsing:[/dim] {build_ninja_path}")
-        ninja_build = parse_ninja_file(build_ninja_path)
-
-    # Create report
-    build_report = BuildReport.from_analysis(
-        log_analysis=log_analysis,
-        ninja_build=ninja_build,
-        build_dir=build_path,
-        title=title,
-        wheel_path=wheel,
-        ninja_jobs=ninja_jobs,
-    )
-    build_report.site_url = site_url
-    if "headers" in settings:
-        from .header_components import group_components
-
-        group_components(build_report.header_exposure, settings["headers"])
-
-    # Get build times for graph annotations
-    build_times: dict[str, float] | None = None
-    if log_analysis:
-        build_times = get_build_times_from_log(log_analysis)
-
-    # Generate dependency graph if requested and build.ninja exists
-    if include_graph and ninja_build:
-        console.print("[dim]Generating dependency graph...[/dim]")
-        dot = generate_dot(ninja_build, build_times=build_times)
-        graph_path = output_path / "docs" / "deps"
-        output_path.mkdir(parents=True, exist_ok=True)
-        (output_path / "docs").mkdir(exist_ok=True)
-        rendered = render_graph(dot, graph_path, format="svg")
-        build_report.graph_svg_path = rendered
-
-    # Generate site
-    console.print(f"[dim]Generating report in:[/dim] {output_path}")
-    site_path = generate_site(
-        build_report,
-        output_path,
-        build=True,
-        ninja_build=ninja_build,
-        build_times=build_times,
-        ninja_log_path=ninja_log_path if ninja_log_path.exists() else None,
-    )
+    try:
+        snapshot = read_inputs(BuildInputs(
+            build_path, resources, wheel, settings=settings, ninja_jobs=ninja_jobs,
+        ))
+        build_report = analyze(snapshot, title=title)
+        site_path = render(snapshot, build_report, output_path,
+                           site_url=site_url, include_graph=include_graph)
+    except (OSError, ValueError, KeyError) as exc:
+        raise click.ClickException(str(exc)) from exc
 
     console.print(f"\n[green]Report generated:[/green] {site_path}")
     console.print(f"[dim]Open {site_path}/index.html in a browser to view.[/dim]")

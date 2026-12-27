@@ -61,7 +61,7 @@ def test_report_uses_default_config(tmp_path, monkeypatch):
         captured.extend(report.header_exposure["components"])
         return output / "site"
 
-    monkeypatch.setattr("ninja_buildalyzer.cli.generate_site", generate)
+    monkeypatch.setattr("ninja_buildalyzer.site_generator.generate_site", generate)
     result = CliRunner().invoke(main, ["report", str(tmp_path / "build"), "--no-graph"])
     assert result.exit_code == 0, result.output
     assert [c["name"] for c in captured] == ["Custom component"]

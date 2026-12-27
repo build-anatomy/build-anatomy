@@ -65,6 +65,13 @@ def analyze_build_log(
     """
     df = parse_ninja_log(log_path, showall=showall)
 
+    return analyze_log_records(df, Path(log_path).parent, resources)
+
+
+def analyze_log_records(
+    df: pd.DataFrame, build_dir: Path, resources: Path | None = None,
+) -> dict[str, Any]:
+    """Analyze already selected executions, shared by every report consumer."""
     # Calculate total wall-clock time (from first start to last end)
     total_time_ms = 0 if df.empty else df["end_ms"].max() - df["start_ms"].min()
 
@@ -93,7 +100,7 @@ def analyze_build_log(
         from .parallelism import recorded_jobs
 
         results["resource_summary"] = attach_resources(
-            slowest_targets, Path(log_path).parent, resources,
+            slowest_targets, build_dir, resources,
         )
         results["ninja_jobs"] = recorded_jobs(resources)
     return results

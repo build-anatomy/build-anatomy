@@ -187,7 +187,7 @@ def test_report_passes_wheel_size(sample_build_dir: Path, monkeypatch) -> None:
         reports.append(report)
         return output
 
-    monkeypatch.setattr("ninja_buildalyzer.cli.generate_site", generate)
+    monkeypatch.setattr("ninja_buildalyzer.site_generator.generate_site", generate)
     result = CliRunner().invoke(main, [
         "report", str(sample_build_dir), "--no-graph", "--wheel", str(wheel), "--ninja-jobs", "8",
     ])

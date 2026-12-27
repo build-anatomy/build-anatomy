@@ -209,7 +209,7 @@ def test_cli_applies_group_config(tmp_path, monkeypatch):
         seen.extend(report.header_exposure["components"])
         return output / "site"
 
-    monkeypatch.setattr("ninja_buildalyzer.cli.generate_site", generate)
+    monkeypatch.setattr("ninja_buildalyzer.site_generator.generate_site", generate)
     result = CliRunner().invoke(
         main, ["report", str(tmp_path), "--no-graph", "--config", str(config)]
     )

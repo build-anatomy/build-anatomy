@@ -83,6 +83,7 @@ class BuildReport:
         title: str = "Build Report",
         wheel_path: Path | None = None,
         ninja_jobs: int | None = None,
+        log_df=None,
     ) -> "BuildReport":
         """Create a BuildReport from analysis results.
 
@@ -115,12 +116,12 @@ class BuildReport:
 
             load_dependencies(build_dir, ninja_build)
 
-        log_df = None
-        if build_dir and (build_dir / ".ninja_log").exists():
+        if log_df is not None or (build_dir and (build_dir / ".ninja_log").exists()):
             from .analyzer import parse_ninja_log
             from .parallelism import analyze_parallelism
 
-            log_df = parse_ninja_log(build_dir / ".ninja_log")
+            if log_df is None:
+                log_df = parse_ninja_log(build_dir / ".ninja_log")
             report.parallelism = analyze_parallelism(
                 log_df, ninja_build,
                 jobs=ninja_jobs if ninja_jobs is not None else (log_analysis or {}).get("ninja_jobs"),

@@ -241,7 +241,8 @@ def build(output: Path, python: str) -> int:
 
 
 def report(output: Path, site_url: str | None = None) -> None:
-    from .pr import analyze, collect_data
+    from .analysis import analyze_run
+    from .artifacts import collect_data
 
     output = output.resolve()
     metadata = json.loads((output / "metadata.json").read_text())
@@ -254,7 +255,9 @@ def report(output: Path, site_url: str | None = None) -> None:
         else f"{origin['branch']} @ {origin['sha'][:10]} ({metadata['version']})"
     )
     title = f"{metadata['package']} · {metadata['channel']} · {label}"
-    metrics = analyze(output, output / "report", title, site_url=site_url)
+    wheels = list((output / "wheels").glob("*.whl"))
+    metrics = analyze_run(output, output / "report", title, site_url=site_url,
+                          wheel=wheels[0] if wheels else None)
     metadata["generated_at"] = datetime.now(timezone.utc).isoformat()
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     site = output / "report/site"
