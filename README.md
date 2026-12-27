@@ -75,6 +75,22 @@ only towards the wheel's remainder. These measurements describe the supplied
 wheel, including any bundled libraries after repair. CI wheel reports include
 the new page automatically.
 
+## Compiler settings on target pages
+
+Each extension-module page includes its compiler and linker settings from
+`meson-info/intro-targets.json`, the saved equivalent of `meson introspect
+--targets`. Meson's Ninja backend groups sources by language and parameter
+list; the report preserves these groups, including source-specific variants.
+It does not substitute global build options or reconstruct Ninja commands.
+
+Code-generation flags are shown first. Definitions, diagnostics, include paths,
+source lists and complete ordered parameters are expandable. Linked build
+targets have separate sections so a library's flags are not mistaken for its
+consumer's flags. Each page exports a `.settings.json` file. No extra Meson
+invocation is needed; retain the `meson-info` directory with the build artifacts.
+These are configured parameters, with paths normalized by Meson where applicable;
+implicit compiler defaults and external prebuilt-library settings are not inferred.
+
 ## Build diagnostics
 
 The **Build diagnostics** page checks three common sources of trouble:

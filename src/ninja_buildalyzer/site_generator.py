@@ -182,9 +182,11 @@ def _generate_extension_pages(
     """
     from .graph import generate_dot, render_graph
     from .report import generate_extension_module_page, sanitize_filename
+    from .target_settings import TargetSettings
 
     extensions_dir = docs_dir / "extensions"
     extensions_dir.mkdir(exist_ok=True)
+    settings_index = TargetSettings(report.build_dir, ninja_build)
 
     for ext in report.extension_modules:
         name = ext["name"]
@@ -204,7 +206,10 @@ def _generate_extension_pages(
             graph_filename = rendered.name
 
         # Generate markdown page
-        content = generate_extension_module_page(ext, graph_filename)
+        settings = settings_index.for_target(path)
+        settings_filename = f"{safe_name}.settings.json"
+        (extensions_dir / settings_filename).write_text(json.dumps(settings, indent=2) + "\n")
+        content = generate_extension_module_page(ext, graph_filename, settings, settings_filename)
         md_file = extensions_dir / f"{safe_name}.md"
         md_file.write_text(content)
 

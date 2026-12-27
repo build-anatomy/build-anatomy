@@ -771,12 +771,16 @@ def sanitize_filename(name: str) -> str:
 def generate_extension_module_page(
     ext_module: dict[str, Any],
     graph_filename: str | None = None,
+    compiler_settings: dict | None = None,
+    settings_download: str | None = None,
 ) -> str:
     """Generate markdown content for an individual extension module page.
 
     Args:
         ext_module: Extension module dict with name, path, cumulative_time, file_size_mb
         graph_filename: Filename of the dependency graph SVG (if available)
+        compiler_settings: Saved Meson source groups and linker parameters
+        settings_download: Relative link to the settings JSON
 
     Returns:
         Markdown content for the page
@@ -801,6 +805,10 @@ def generate_extension_module_page(
         lines.append(f"| File size | {file_size_mb:.2f} MiB |")
 
     lines.append("")
+
+    from .target_settings import render_target_settings
+
+    lines.extend([render_target_settings(compiler_settings, settings_download), ""])
 
     if graph_filename:
         lines.extend(

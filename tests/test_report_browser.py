@@ -468,6 +468,37 @@ def parallelism_site(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
+def target_settings_site(tmp_path_factory):
+    from tests.test_target_settings import settings_fixture
+
+    root = tmp_path_factory.mktemp("target-settings")
+    build = settings_fixture(root)
+    report = BuildReport(build_dir=root, extension_modules=[{"name": "module", "path": "module.so", "cumulative_time": 1}])
+    return generate_site(report, root / "report", ninja_build=build)
+
+
+@pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
+def test_target_settings_details_and_logo(browser, target_settings_site, width):
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    try:
+        page.goto((target_settings_site / "extensions/module.html").as_uri())
+        logo = page.locator(".md-header img").first
+        assert logo.evaluate("node => node.complete && node.naturalWidth > 0")
+        expect(page.get_by_role("heading", name="Compiler and linker settings")).to_be_visible()
+        expect(page.locator("article")).to_contain_text("-O3")
+        expect(page.locator("article")).to_contain_text("-O1")
+        page.get_by_text("Include search paths (1)", exact=True).click()
+        expect(page.locator("article details[open]")).to_contain_text("/include path")
+        page.get_by_text("libmath.a", exact=True).last.click()
+        expect(page.locator("article details[open]").last).to_contain_text("-ffast-math")
+        expect(page.locator('a[href="module.settings.json"]')).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        page.close()
+
+
+@pytest.fixture(scope="module")
 def diagnostics_site(tmp_path_factory):
     from ninja_buildalyzer.diagnostics import analyze_diagnostics
     from tests.test_diagnostics import compdb, ordering_build, command

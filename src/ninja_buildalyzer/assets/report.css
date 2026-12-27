@@ -203,6 +203,8 @@ th[aria-sort] .report-sort-indicator { opacity: 1; }
 .diagnostic-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .md-typeset h3[id^="repeated-"] .report-target,
 .md-typeset details.info .report-target { white-space: normal; overflow-wrap: anywhere; }
+.compiler-flags { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 1rem; }
+.md-typeset .compiler-flags .report-target { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .parallelism-explorer { border: 1px solid var(--report-border); border-radius: .5rem; padding: .6rem; background: #fff; }
 .parallelism-chart { overflow-x: auto; }
 .parallelism-chart svg { display: block; min-width: 650px; width: 100%; }
