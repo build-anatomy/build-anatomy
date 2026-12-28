@@ -151,8 +151,19 @@ def test_resolve_uses_immutable_shas_and_merge_base(tmp_path, monkeypatch):
         return base if args[0] == "merge-base" else ""
 
     monkeypatch.setattr(controller, "git", git)
+
     def diff(command, **kwargs):
-        assert command == ["git", "diff", "--name-status", "-z", "--find-renames", "--no-ext-diff", base, head, "--"]
+        assert command == [
+            "git",
+            "diff",
+            "--name-status",
+            "-z",
+            "--find-renames",
+            "--no-ext-diff",
+            base,
+            head,
+            "--",
+        ]
         return b"M\0source.cpp\0R100\0old name.h\0new name.h\0"
 
     monkeypatch.setattr(controller.subprocess, "check_output", diff)
@@ -431,14 +442,25 @@ def test_pr_comparison_includes_header_dependency_changes(tmp_path):
         "schema_version": 1,
         "status": "complete",
         "units": ["build:a.o", "build:b.o"],
-        "headers": [{"key": "source:shared.h", "path": "shared.h", "dependency": "Project headers", "unit_ids": [0]}],
+        "headers": [
+            {
+                "key": "source:shared.h",
+                "path": "shared.h",
+                "dependency": "Project headers",
+                "unit_ids": [0],
+            }
+        ],
     }
     changed = {
         **snapshot,
         "headers": [{**snapshot["headers"][0], "unit_ids": [0, 1]}],
     }
     results = {
-        label: {"sha": "a" * 40, "status": "success", "metrics": {"header_exposure": data}}
+        label: {
+            "sha": "a" * 40,
+            "status": "success",
+            "metrics": {"header_exposure": data},
+        }
         for label, data in (("base", snapshot), ("head", changed))
     }
     write_comparison(tmp_path, manifest(), results)

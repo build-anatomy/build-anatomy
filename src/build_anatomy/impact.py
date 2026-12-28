@@ -39,7 +39,9 @@ def parse_changed_files(raw: bytes) -> list[dict]:
     return result
 
 
-def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=None) -> dict:
+def build_impact_index(
+    build_dir: Path, build, extensions: list[dict], metadata=None
+) -> dict:
     """Archive compact reverse-dependency inputs for arbitrary future diffs.
 
     System include lists are irrelevant to a repository diff and omitted. File
@@ -115,7 +117,9 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=
                 for name in target.outputs:
                     definitions[defined].update(owners.get(paths.absolute(name), set()))
     else:
-        notes.append("Build target definitions unavailable; build-configuration changes cannot be scoped.")
+        notes.append(
+            "Build target definitions unavailable; build-configuration changes cannot be scoped."
+        )
     coverage = dependency_coverage(build, set(range(len(statements))))
     notes.extend(coverage["notes"])
     if not paths.source:
@@ -145,7 +149,9 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=
         source_inputs={k: sorted(v) for k, v in sorted(inputs.items())},
         definitions={k: sorted(v) for k, v in sorted(definitions.items())},
         extensions=[e["path"] for e in extensions],
-        native_targets=[dict(id=t.id, outputs=t.outputs, name=t.name) for t in metadata.targets],
+        native_targets=[
+            dict(id=t.id, outputs=t.outputs, name=t.name) for t in metadata.targets
+        ],
         notes=notes,
         coverage=coverage,
         status="partial" if notes else "complete",

@@ -119,14 +119,19 @@ def generate_docs_directory(
     # Remove only files owned by disabled sections, including previous exports.
     # This matters when reusing one report directory for different capabilities.
     from .report import selected_sections, get_registered_sections
+
     selected = {s().filename for s in selected_sections(report)}
     for section in get_registered_sections():
         if section().filename not in selected:
             (docs_dir / (section().filename + ".md")).unlink(missing_ok=True)
-            (output_dir / "site" / (section().filename + ".html")).unlink(missing_ok=True)
-    for section, directory, export in [("extension_modules", "extensions", None),
-                                       ("build_targets", "targets", "native-targets.json"),
-                                       ("package_size", None, "wheel-size.json")]:
+            (output_dir / "site" / (section().filename + ".html")).unlink(
+                missing_ok=True
+            )
+    for section, directory, export in [
+        ("extension_modules", "extensions", None),
+        ("build_targets", "targets", "native-targets.json"),
+        ("package_size", None, "wheel-size.json"),
+    ]:
         if section not in selected:
             if directory:
                 shutil.rmtree(docs_dir / directory, ignore_errors=True)
@@ -137,25 +142,44 @@ def generate_docs_directory(
     if "build_targets" in selected:
         from .native_page import render_target
         from .target_settings import TargetSettings
+
         settings = TargetSettings(report.build_dir, ninja_build, report.metadata)
         directory = docs_dir / "targets"
         directory.mkdir(exist_ok=True)
         current = set()
         for target in report.native_analysis["targets"]:
             path = docs_dir / target["filename"]
-            data = settings.for_target(target["outputs"][0]) if target["outputs"] else {
-                "target": target, "dependencies": [], "notes": [],
-            }
+            data = (
+                settings.for_target(target["outputs"][0])
+                if target["outputs"]
+                else {
+                    "target": target,
+                    "dependencies": [],
+                    "notes": [],
+                }
+            )
             for suffix in (".md", ".settings.json"):
                 current.add(path.name + suffix)
-            path.with_suffix(".md").write_text(render_target(target, report.native_analysis, data))
-            path.with_suffix(".settings.json").write_text(json.dumps(data, indent=2) + "\n")
+            path.with_suffix(".md").write_text(
+                render_target(target, report.native_analysis, data)
+            )
+            path.with_suffix(".settings.json").write_text(
+                json.dumps(data, indent=2) + "\n"
+            )
         for old in directory.iterdir():
-            if old.name not in current and re.fullmatch(r"[0-9a-f]{16}\.(md|settings\.json)", old.name):
+            if old.name not in current and re.fullmatch(
+                r"[0-9a-f]{16}\.(md|settings\.json)", old.name
+            ):
                 old.unlink()
-                stale = output_dir / "site/targets" / (old.stem + ".html" if old.suffix == ".md" else old.name)
+                stale = (
+                    output_dir
+                    / "site/targets"
+                    / (old.stem + ".html" if old.suffix == ".md" else old.name)
+                )
                 stale.unlink(missing_ok=True)
-        (docs_dir / "native-targets.json").write_text(json.dumps(report.native_analysis, indent=2) + "\n")
+        (docs_dir / "native-targets.json").write_text(
+            json.dumps(report.native_analysis, indent=2) + "\n"
+        )
 
     # Generate all section markdown files
     sections = generate_all_sections(report)
@@ -167,14 +191,20 @@ def generate_docs_directory(
             json.dumps(report.wheel_contents, indent=2) + "\n"
         )
     if report.parallelism is not None:
-        (docs_dir / "parallelism.json").write_text(json.dumps(report.parallelism, indent=2) + "\n")
+        (docs_dir / "parallelism.json").write_text(
+            json.dumps(report.parallelism, indent=2) + "\n"
+        )
     # Remove obsolete generated component pages when grouping changes on a
     # subsequent report run. Leave unrelated user-authored files alone.
     current_header_pages = {
-        c["filename"] + ".md" for c in (report.header_exposure or {}).get("components", [])
+        c["filename"] + ".md"
+        for c in (report.header_exposure or {}).get("components", [])
     }
     for path in (docs_dir / "headers").glob("*.md"):
-        if re.fullmatch(r"[a-z0-9-]+-[0-9a-f]{10}\.md", path.name) and path.relative_to(docs_dir).as_posix() not in current_header_pages:
+        if (
+            re.fullmatch(r"[a-z0-9-]+-[0-9a-f]{10}\.md", path.name)
+            and path.relative_to(docs_dir).as_posix() not in current_header_pages
+        ):
             path.unlink()
     if report.header_exposure is not None:
         from .header_page import render_component
@@ -185,11 +215,17 @@ def generate_docs_directory(
             path = docs_dir / (component["filename"] + ".md")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(render_component(report.header_exposure, component))
-        (docs_dir / "header-exposure.json").write_text(json.dumps(report.header_exposure, indent=2) + "\n")
+        (docs_dir / "header-exposure.json").write_text(
+            json.dumps(report.header_exposure, indent=2) + "\n"
+        )
     if report.impact_index is not None:
-        (docs_dir / "impact-index.json").write_text(json.dumps(report.impact_index, separators=(",", ":")) + "\n")
+        (docs_dir / "impact-index.json").write_text(
+            json.dumps(report.impact_index, separators=(",", ":")) + "\n"
+        )
     if report.diagnostics is not None:
-        (docs_dir / "diagnostics.json").write_text(json.dumps(report.diagnostics, indent=2) + "\n")
+        (docs_dir / "diagnostics.json").write_text(
+            json.dumps(report.diagnostics, indent=2) + "\n"
+        )
 
     # Add custom JS for double-click-to-open on images
     js_dir = docs_dir / "js"
@@ -272,8 +308,12 @@ def _generate_extension_pages(
         # Generate markdown page
         settings = settings_index.for_target(path)
         settings_filename = f"{safe_name}.settings.json"
-        (extensions_dir / settings_filename).write_text(json.dumps(settings, indent=2) + "\n")
-        content = generate_extension_module_page(ext, graph_filename, settings, settings_filename)
+        (extensions_dir / settings_filename).write_text(
+            json.dumps(settings, indent=2) + "\n"
+        )
+        content = generate_extension_module_page(
+            ext, graph_filename, settings, settings_filename
+        )
         md_file = extensions_dir / f"{safe_name}.md"
         md_file.write_text(content)
 

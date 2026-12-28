@@ -45,8 +45,6 @@ _LIBRARIES = {
 }
 
 
-
-
 class HeaderPaths(BuildPaths):
     """Header presentation layered on shared, backend-neutral path identities."""
 
@@ -149,7 +147,8 @@ def summarize_units(units: list[dict], ids: list[int]) -> dict:
     ext = set().union(*(set(units[u]["extensions"]) for u in ids))
     targets = set().union(*(set(units[u].get("native_targets", [])) for u in ids))
     return dict(
-        native_targets=sorted(targets), native_target_count=len(targets),
+        native_targets=sorted(targets),
+        native_target_count=len(targets),
         unit_ids=ids,
         compilation_units=len(ids),
         duration_s=sum(times) if times else None,
@@ -161,7 +160,9 @@ def summarize_units(units: list[dict], ids: list[int]) -> dict:
     )
 
 
-def analyze_headers(build_dir, build, measurements, extensions, metadata=None, native_targets=None) -> dict | None:
+def analyze_headers(
+    build_dir, build, measurements, extensions, metadata=None, native_targets=None
+) -> dict | None:
     """Compute invalidation reachability, counting each native command once.
 
     Explicit, implicit and discovered dependencies invalidate outputs. Order-only
@@ -257,7 +258,10 @@ def analyze_headers(build_dir, build, measurements, extensions, metadata=None, n
         coverage=coverage,
         units=units,
         extensions=extensions,
-        native_targets=[dict(id=t["id"], name=t["name"], outputs=t["outputs"]) for t in (native_targets or [])],
+        native_targets=[
+            dict(id=t["id"], name=t["name"], outputs=t["outputs"])
+            for t in (native_targets or [])
+        ],
         headers=[],
         groups=[],
         notes=[],

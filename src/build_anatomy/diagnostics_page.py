@@ -129,8 +129,10 @@ def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
                         "",
                         summary,
                         "",
-                        "| Output | Settings | Duration | Direct consumers |" + (" Native targets |" if native else ""),
-                        "|--------|----------|---------:|------------------|" + ("---|" if native else ""),
+                        "| Output | Settings | Duration | Direct consumers |"
+                        + (" Native targets |" if native else ""),
+                        "|--------|----------|---------:|------------------|"
+                        + ("---|" if native else ""),
                     ]
                 )
                 for item in finding["outputs"]:
@@ -141,10 +143,14 @@ def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
                         "<br>".join(target_label(name) for name in item["consumers"])
                         or "—"
                     )
-                    logical = "<br>".join(
-                        f'[{target_label(native[t]["name"])}]({native[t]["filename"]}.html)'
-                        for t in item.get("native_targets", []) if t in native
-                    ) or "—"
+                    logical = (
+                        "<br>".join(
+                            f"[{target_label(native[t]['name'])}]({native[t]['filename']}.html)"
+                            for t in item.get("native_targets", [])
+                            if t in native
+                        )
+                        or "—"
+                    )
                     lines.append(
                         f"| {target_label(item['output'])} | {variant} | {_time(item['duration_s'])} | {consumers} |"
                         + (f" {logical} |" if native else "")
@@ -218,7 +224,9 @@ def render_diagnostics(data: dict | None, *, include_installation=True) -> str:
                 ]
             )
     if not include_installation:
-        return "\n".join(lines + ["", "[Download all diagnostic evidence](diagnostics.json).", ""])
+        return "\n".join(
+            lines + ["", "[Download all diagnostic evidence](diagnostics.json).", ""]
+        )
     lines.extend(["", "## Unexpected installed files", ""])
     lines += _notes(installation)
     if installation["status"] != "unavailable":

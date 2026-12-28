@@ -74,12 +74,16 @@ class TestBuildReport:
         (tmp_path / "small.o").write_bytes(b"o" * 10)
         (tmp_path / "large.a").write_bytes(b"a" * 2**20)
         report = BuildReport.from_analysis(
-            log_analysis={"slowest_targets": [{
-                "name": "small.o, large.a, cleaned.o",
-                "outputs": ["small.o", "large.a", "cleaned.o"],
-                "duration": 3.0,
-                "cpu_s": 5.0,
-            }]},
+            log_analysis={
+                "slowest_targets": [
+                    {
+                        "name": "small.o, large.a, cleaned.o",
+                        "outputs": ["small.o", "large.a", "cleaned.o"],
+                        "duration": 3.0,
+                        "cpu_s": 5.0,
+                    }
+                ]
+            },
             build_dir=tmp_path,
             wheel_path=wheel,
         )
@@ -183,11 +187,18 @@ class TestSummarySection:
         assert "0.00s" in markdown
 
     def test_memory_card_uses_largest_measured_target(self) -> None:
-        report = BuildReport(total_targets=3, slowest_targets=[
-            {"name": "first.o", "duration": 2.0, "peak_process_rss_bytes": 2**30},
-            {"name": "second.o", "duration": 1.0, "peak_process_rss_bytes": 2 * 2**30},
-            {"name": "unknown.o", "duration": 0.5},
-        ])
+        report = BuildReport(
+            total_targets=3,
+            slowest_targets=[
+                {"name": "first.o", "duration": 2.0, "peak_process_rss_bytes": 2**30},
+                {
+                    "name": "second.o",
+                    "duration": 1.0,
+                    "peak_process_rss_bytes": 2 * 2**30,
+                },
+                {"name": "unknown.o", "duration": 0.5},
+            ],
+        )
         markdown = SummarySection().generate_markdown(report)
         assert "2.00 GiB" in markdown
         assert "3.00 GiB" not in markdown
@@ -351,13 +362,22 @@ class TestTimingSection:
         assert f'title="{long_name}">{long_name}</code>' in markdown
 
     def test_sortable_table_includes_targets_outside_slowest_fifty(self) -> None:
-        report = BuildReport(slowest_targets=[
-            {"name": f"slow_{i}.o", "duration": 10.0} for i in range(50)
-        ] + [{"name": "large.o", "duration": 0.1,
-              "peak_process_rss_bytes": 3 * 2**30, "cpu_s": 0.05}])
+        report = BuildReport(
+            slowest_targets=[
+                {"name": f"slow_{i}.o", "duration": 10.0} for i in range(50)
+            ]
+            + [
+                {
+                    "name": "large.o",
+                    "duration": 0.1,
+                    "peak_process_rss_bytes": 3 * 2**30,
+                    "cpu_s": 0.05,
+                }
+            ]
+        )
         markdown = TimingSection().generate_markdown(report)
         assert markdown.count("| Command | Duration |") == 1
-        assert 'large.o</code> | 0.10s | 0.05s | 3072.0 |' in markdown
+        assert "large.o</code> | 0.10s | 0.05s | 3072.0 |" in markdown
 
 
 class TestDependencySection:
@@ -497,7 +517,6 @@ class TestExtensionModulesSection:
         markdown = section.generate_markdown(report)
 
         assert f'title="path.so">{long_name}</code>' in markdown
-
 
 
 class TestSectionRegistry:

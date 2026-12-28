@@ -252,7 +252,9 @@ def test_summary_cards_and_light_palette(browser, report_site, width):
         cards = page.locator(".report-card")
         expect(cards).to_have_count(8)
         if width == 1440:
-            tops = cards.evaluate_all("cards => cards.map(c => c.getBoundingClientRect().top)")
+            tops = cards.evaluate_all(
+                "cards => cards.map(c => c.getBoundingClientRect().top)"
+            )
             assert len(set(tops[:4])) == 1
             assert len(set(tops[4:])) == 1
             assert tops[4] > tops[0]
@@ -277,11 +279,17 @@ def test_summary_cards_and_light_palette(browser, report_site, width):
 def long_path_site(tmp_path_factory: pytest.TempPathFactory):
     # The common suffix used to obscure the only difference between these
     # targets. Include HTML/Markdown metacharacters to exercise real rendering.
-    suffix = "/module.cpython-315-aarch64-linux-gnu.so.p/" + "nested/" * 12 + 'source<&|"`>_*star*[link](url).cc.o'
+    suffix = (
+        "/module.cpython-315-aarch64-linux-gnu.so.p/"
+        + "nested/" * 12
+        + 'source<&|"`>_*star*[link](url).cc.o'
+    )
     names = ["zeta" + suffix, "alpha" + suffix]
     report = BuildReport(
         total_targets=2,
-        slowest_targets=[{"name": name, "duration": 2 - i} for i, name in enumerate(names)],
+        slowest_targets=[
+            {"name": name, "duration": 2 - i} for i, name in enumerate(names)
+        ],
     )
     return generate_site(report, tmp_path_factory.mktemp("long-path-report")), names
 
@@ -310,14 +318,19 @@ def test_pr_comparison_sorting_offline(browser, tmp_path):
     from build_anatomy.ci.compare import write_comparison
 
     metadata = {
-        "repository": "numpy/numpy", "pr": 123, "architecture": "aarch64",
-        "title": "Release wheel comparison", "pr_url": "https://github.com/numpy/numpy/pull/123",
+        "repository": "numpy/numpy",
+        "pr": 123,
+        "architecture": "aarch64",
+        "title": "Release wheel comparison",
+        "pr_url": "https://github.com/numpy/numpy/pull/123",
         "image": "manylinux@test",
     }
     results = {}
     for label in ("base", "head"):
         results[label] = {
-            "sha": "a" * 40, "status": "success", "metrics": {
+            "sha": "a" * 40,
+            "status": "success",
+            "metrics": {
                 "targets": [
                     {"name": "a.o", "duration": 2, "cpu_s": 10},
                     {"name": "b.o", "duration": 10, "cpu_s": 100},
@@ -329,7 +342,14 @@ def test_pr_comparison_sorting_offline(browser, tmp_path):
     write_comparison(tmp_path, metadata, results)
     page = browser.new_page()
     try:
-        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+        page.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if route.request.url.startswith("file:")
+                else route.abort()
+            ),
+        )
         page.goto((tmp_path / "index.html").as_uri())
         table = page.locator("article table").nth(1)
         expect(table).to_have_attribute("data-sortable-ready", "true")
@@ -348,27 +368,61 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
     from build_anatomy.ci.landing import write_landing
 
     title = '<img src=x onerror="window.injected=true"> A build change'
-    write_landing(tmp_path, [
-        {"kind": "package", "package": "scipy", "channel": "release", "version": "1.18.1", "path": "scipy", "created_at": "2026-12-27T00:00:00Z", "source": {"released_at": "2026-12-01T00:00:00Z"}},
-        {"kind": "pr", "path": "prs/scipy/scipy/123/42-1/aarch64", "repository": "scipy/scipy",
-         "pr": 123, "title": title, "architecture": "aarch64", "status": "failed", "run_id": 42, "run_attempt": 1},
-    ], "owner/reports")
+    write_landing(
+        tmp_path,
+        [
+            {
+                "kind": "package",
+                "package": "scipy",
+                "channel": "release",
+                "version": "1.18.1",
+                "path": "scipy",
+                "created_at": "2026-12-27T00:00:00Z",
+                "source": {"released_at": "2026-12-01T00:00:00Z"},
+            },
+            {
+                "kind": "pr",
+                "path": "prs/scipy/scipy/123/42-1/aarch64",
+                "repository": "scipy/scipy",
+                "pr": 123,
+                "title": title,
+                "architecture": "aarch64",
+                "status": "failed",
+                "run_id": 42,
+                "run_attempt": 1,
+            },
+        ],
+        "owner/reports",
+    )
     (tmp_path / "scipy").mkdir()
     (tmp_path / "scipy/index.html").write_text("<h1>SciPy build report</h1>")
     page = browser.new_page(viewport={"width": width, "height": 900})
     try:
-        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+        page.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if route.request.url.startswith("file:")
+                else route.abort()
+            ),
+        )
         page.goto((tmp_path / "index.html").as_uri())
-        expect(page.get_by_role("heading", level=1)).to_have_text("Understand your build.")
+        expect(page.get_by_role("heading", level=1)).to_have_text(
+            "Understand your build."
+        )
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         expect(page.locator("a.version-link")).to_have_count(1)
         expect(page.locator("a.version-link time")).to_have_text("01 Dec 2026")
-        assert page.locator(".brand img").evaluate("node => node.complete && node.naturalWidth > 0")
+        assert page.locator(".brand img").evaluate(
+            "node => node.complete && node.naturalWidth > 0"
+        )
         expect(page.locator(".project-card.unavailable")).to_have_count(2)
         expect(page.locator(".pr-card p")).to_have_text(title)
         assert page.locator(".pr-card img").count() == 0
         expect(page.locator(".badge")).to_have_text("Incomplete")
-        expect(page.get_by_role("link", name="Report workflows")).to_have_attribute("href", "https://github.com/owner/reports/actions")
+        expect(page.get_by_role("link", name="Report workflows")).to_have_attribute(
+            "href", "https://github.com/owner/reports/actions"
+        )
         page.get_by_role("link", name="Get started", exact=True).click()
         assert page.url.endswith("#setup")
         page.locator("a.version-link").click()
@@ -393,7 +447,9 @@ def test_version_comparison_initial_order_and_sorting(browser, tmp_path, width):
         expect(table.locator(".change-increase")).to_have_count(3)
         expect(table.locator(".change-decrease")).to_have_count(1)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        table.get_by_role("columnheader", name="Duration (s): Change", exact=False).click()
+        table.get_by_role(
+            "columnheader", name="Duration (s): Change", exact=False
+        ).click()
         assert row_names(table) == ["decrease.o", "increase.o"]
         table.get_by_role("columnheader", name="CPU (s): Dev", exact=False).click()
         assert row_names(table)[-1] == "decrease.o"  # unknown stays last
@@ -406,8 +462,14 @@ def package_size_site(tmp_path_factory):
     root = tmp_path_factory.mktemp("package-size")
     wheel = root / "example-1-cp315-cp315-linux_aarch64.whl"
     with zipfile.ZipFile(wheel, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("example/large.cpython-315-aarch64-linux-gnu.so", b"a" * 500_000)
-        archive.writestr("example.libs/libblas.so.0", b"b" * 200_000, compress_type=zipfile.ZIP_STORED)
+        archive.writestr(
+            "example/large.cpython-315-aarch64-linux-gnu.so", b"a" * 500_000
+        )
+        archive.writestr(
+            "example.libs/libblas.so.0",
+            b"b" * 200_000,
+            compress_type=zipfile.ZIP_STORED,
+        )
         archive.writestr("example/tests/data/fixture.dat", b"c" * 15_000)
         archive.writestr("example/core.py", "# Python\n" * 300)
         archive.writestr("example/resources/table.dat", b"d" * 1_000)
@@ -417,27 +479,44 @@ def package_size_site(tmp_path_factory):
 
 
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
-def test_package_size_distribution_sorting_and_navigation(browser, package_size_site, width):
+def test_package_size_distribution_sorting_and_navigation(
+    browser, package_size_site, width
+):
     site, data = package_size_site
     page = browser.new_page(viewport={"width": width, "height": 1000})
-    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith("file:")
+            else route.abort()
+        ),
+    )
     try:
         page.goto((site / "index.html").as_uri())
         page.locator('.report-card[href="package_size.html"]').click()
-        expect(page.get_by_role("heading", name="Package Size", exact=True)).to_be_visible()
+        expect(
+            page.get_by_role("heading", name="Package Size", exact=True)
+        ).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         panels = page.locator(".size-panel")
         expect(panels).to_have_count(2)
         for i, key in enumerate(("wheel_bytes", "installed_bytes")):
             segments = panels.nth(i).locator(".size-segment")
-            widths = segments.evaluate_all("nodes => nodes.map(n => parseFloat(n.style.flexBasis))")
-            expected = [100 * group[key] / data[key] for group in data["groups"] if group[key]]
+            widths = segments.evaluate_all(
+                "nodes => nodes.map(n => parseFloat(n.style.flexBasis))"
+            )
+            expected = [
+                100 * group[key] / data[key] for group in data["groups"] if group[key]
+            ]
             assert widths == pytest.approx(expected, abs=1e-4)
             assert sum(widths) == pytest.approx(100)
         table = page.locator("article table")
         expect(table).to_have_attribute("data-sortable-ready", "true")
+
         def ids():
             return table.locator("tbody tr").evaluate_all("rows => rows.map(r => r.id)")
+
         assert ids() == [f"size-{group['id']}" for group in data["groups"]]
         # Small nonzero sizes display as <0.1, yet still sort by exact bytes.
         table.get_by_role("columnheader", name="Wheel (MB)", exact=False).click()
@@ -461,8 +540,17 @@ def parallelism_site(tmp_path_factory):
     from tests.test_parallelism import log, manifest
 
     root = tmp_path_factory.mktemp("parallelism")
-    build = manifest(root, "build gen: generate\nbuild slow: cc gen\nbuild fast: cc gen\nbuild link: link slow fast\nbuild independent: cc\n")
-    frame = log(("gen", 0, 10), ("slow", 10, 50), ("fast", 10, 30), ("link", 50, 60), ("independent", 0, 50))
+    build = manifest(
+        root,
+        "build gen: generate\nbuild slow: cc gen\nbuild fast: cc gen\nbuild link: link slow fast\nbuild independent: cc\n",
+    )
+    frame = log(
+        ("gen", 0, 10),
+        ("slow", 10, 50),
+        ("fast", 10, 30),
+        ("link", 50, 60),
+        ("independent", 0, 50),
+    )
     report = BuildReport(parallelism=analyze_parallelism(frame, build, jobs=4))
     return generate_site(report, root / "report")
 
@@ -473,25 +561,41 @@ def target_settings_site(tmp_path_factory):
 
     root = tmp_path_factory.mktemp("target-settings")
     build = settings_fixture(root)
-    report = BuildReport(build_dir=root, extension_modules=[{"name": "module", "path": "module.so", "cumulative_time": 1}])
+    report = BuildReport(
+        build_dir=root,
+        extension_modules=[
+            {"name": "module", "path": "module.so", "cumulative_time": 1}
+        ],
+    )
     return generate_site(report, root / "report", ninja_build=build)
 
 
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
 def test_target_settings_details_and_logo(browser, target_settings_site, width):
     page = browser.new_page(viewport={"width": width, "height": 1000})
-    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith("file:")
+            else route.abort()
+        ),
+    )
     try:
         page.goto((target_settings_site / "extensions/module.html").as_uri())
         logo = page.locator(".md-header img").first
         assert logo.evaluate("node => node.complete && node.naturalWidth > 0")
-        expect(page.get_by_role("heading", name="Compiler and linker settings")).to_be_visible()
+        expect(
+            page.get_by_role("heading", name="Compiler and linker settings")
+        ).to_be_visible()
         expect(page.locator("article")).to_contain_text("-O3")
         expect(page.locator("article")).to_contain_text("-O1")
         page.get_by_text("Include search paths (1)", exact=True).click()
         expect(page.locator("article details[open]")).to_contain_text("/include path")
         page.get_by_text("libmath.a", exact=True).last.click()
-        expect(page.locator("article details[open]").last).to_contain_text("-ffast-math")
+        expect(page.locator("article details[open]").last).to_contain_text(
+            "-ffast-math"
+        )
         expect(page.locator('a[href="module.settings.json"]')).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
@@ -506,30 +610,65 @@ def diagnostics_site(tmp_path_factory):
 
     root = tmp_path_factory.mktemp("diagnostics")
     ninja = ordering_build(root)
-    compdb(root, [("shared.cpp", "a.o", ["-O3"]), ("shared.cpp", "b.o", ["-O3"]), ("small.cpp", "c.o", []), ("small.cpp", "d.o", [])])
+    compdb(
+        root,
+        [
+            ("shared.cpp", "a.o", ["-O3"]),
+            ("shared.cpp", "b.o", ["-O3"]),
+            ("small.cpp", "c.o", []),
+            ("small.cpp", "d.o", []),
+        ],
+    )
     wheel = root / "test.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
         archive.writestr("pkg/private.a", b"a" * 100)
         archive.writestr("pkg/larger.a", b"b" * 20_000)
-    report = BuildReport(wheel_contents=analyze_wheel(wheel), wheel_path=wheel, diagnostics=analyze_diagnostics(root, ninja, [command(0, ["a.o"], 10), command(1, ["b.o"], 12), command(2, ["c.o"], 1), command(3, ["d.o"], 2)], analyze_wheel(wheel), wheel))
+    report = BuildReport(
+        wheel_contents=analyze_wheel(wheel),
+        wheel_path=wheel,
+        diagnostics=analyze_diagnostics(
+            root,
+            ninja,
+            [
+                command(0, ["a.o"], 10),
+                command(1, ["b.o"], 12),
+                command(2, ["c.o"], 1),
+                command(3, ["d.o"], 2),
+            ],
+            analyze_wheel(wheel),
+            wheel,
+        ),
+    )
     return generate_site(report, root / "report")
 
 
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
 def test_diagnostics_navigation_sorting_and_evidence(browser, diagnostics_site, width):
     page = browser.new_page(viewport={"width": width, "height": 1000})
-    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith("file:")
+            else route.abort()
+        ),
+    )
     try:
         page.goto((diagnostics_site / "diagnostics.html").as_uri())
         logo = page.locator(".md-header img").first
         expect(logo).to_have_attribute("src", re.compile(r"(?:\./)?assets/logo\.svg$"))
         assert logo.evaluate("node => node.complete && node.naturalWidth > 0")
-        expect(page.get_by_role("heading", name="Build diagnostics", exact=True)).to_be_visible()
+        expect(
+            page.get_by_role("heading", name="Build diagnostics", exact=True)
+        ).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         table = page.locator("article table").first
         expect(table).to_have_attribute("data-sortable-ready", "true")
         table.get_by_role("columnheader", name="Measured work", exact=False).click()
-        assert table.locator("tbody tr td:first-child").all_text_contents() == ["small.cpp", "shared.cpp"]
+        assert table.locator("tbody tr td:first-child").all_text_contents() == [
+            "small.cpp",
+            "shared.cpp",
+        ]
         table.locator('a[href="#repeated-0"]').click()
         expect(page).to_have_url(re.compile(r"#repeated-0$"))
         outer = page.locator("article details").first
@@ -538,12 +677,19 @@ def test_diagnostics_navigation_sorting_and_evidence(browser, diagnostics_site, 
         details.locator("summary").click()
         expect(details).to_have_attribute("open", "")
         expect(details).to_contain_text("Compared arguments:")
-        expect(page.locator("article .admonition.warning")).to_contain_text("clean parallel build can race")
+        expect(page.locator("article .admonition.warning")).to_contain_text(
+            "clean parallel build can race"
+        )
         expect(page.locator('a[href="diagnostics.json"]')).to_be_visible()
         installed = page.locator("article table").last
-        installed.get_by_role("columnheader", name="Installed (MB)", exact=False).click()
+        installed.get_by_role(
+            "columnheader", name="Installed (MB)", exact=False
+        ).click()
         # Both display as <0.1 MB; exact byte counts still determine sorting.
-        assert installed.locator("tbody tr td:first-child").all_text_contents() == ["pkg/private.a", "pkg/larger.a"]
+        assert installed.locator("tbody tr td:first-child").all_text_contents() == [
+            "pkg/private.a",
+            "pkg/larger.a",
+        ]
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert (diagnostics_site / "diagnostics.json").exists()
     finally:
@@ -551,18 +697,35 @@ def test_diagnostics_navigation_sorting_and_evidence(browser, diagnostics_site, 
 
 
 @pytest.mark.parametrize("width", [1440, 390], ids=["desktop", "mobile"])
-def test_parallelism_inspection_and_critical_path_links(browser, parallelism_site, width):
+def test_parallelism_inspection_and_critical_path_links(
+    browser, parallelism_site, width
+):
     page = browser.new_page(viewport={"width": width, "height": 1000})
-    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
+    page.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith("file:")
+            else route.abort()
+        ),
+    )
     try:
         page.goto((parallelism_site / "parallelism.html").as_uri())
-        expect(page.locator(".parallelism-explorer")).to_have_attribute("data-ready", "true")
+        expect(page.locator(".parallelism-explorer")).to_have_attribute(
+            "data-ready", "true"
+        )
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        expect(page.locator(".parallelism-chart svg")).to_contain_text("Configured: 4 jobs")
+        expect(page.locator(".parallelism-chart svg")).to_contain_text(
+            "Configured: 4 jobs"
+        )
         slider = page.get_by_role("slider", name="Inspect build time")
-        slider.evaluate("node => { node.value = 15; node.dispatchEvent(new Event('input')); }")
+        slider.evaluate(
+            "node => { node.value = 15; node.dispatchEvent(new Event('input')); }"
+        )
         expect(page.locator(".parallelism-readout")).to_contain_text("3 active jobs")
-        expect(page.locator(".parallelism-readout")).to_contain_text("Selected path: slow")
+        expect(page.locator(".parallelism-readout")).to_contain_text(
+            "Selected path: slow"
+        )
         slider.focus()
         slider.press("End")
         expect(page.locator(".parallelism-readout")).to_contain_text("0 active jobs")
@@ -573,7 +736,9 @@ def test_parallelism_inspection_and_critical_path_links(browser, parallelism_sit
         table = page.locator(".parallelism-table table")
         table.get_by_role("columnheader", name="Model slack (s)", exact=False).click()
         slack = table.locator("tbody tr td:nth-child(3)").all_text_contents()
-        assert [float(value) for value in slack] == sorted(float(value) for value in slack)
+        assert [float(value) for value in slack] == sorted(
+            float(value) for value in slack
+        )
         assert (parallelism_site / "parallelism.json").exists()
     finally:
         page.close()
@@ -680,18 +845,40 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
     from tests.test_impact import fixture_index, changes
 
     index = fixture_index(tmp_path / "build-inputs")
+
     def result(a_cpu, b_cpu, a_duration, noise):
         return {
-            "status": "success", "sha": "a" * 40,
-            "metrics": {"impact_index": index, "targets": [
-                {"name": "a.o", "outputs": ["a.o"], "duration": a_duration, "cpu_s": a_cpu},
-                {"name": "b.o", "outputs": ["b.o"], "duration": 2, "cpu_s": b_cpu},
-                {"name": "unrelated.o", "outputs": ["unrelated.o"], "duration": noise, "cpu_s": noise},
-            ], "extensions": []},
+            "status": "success",
+            "sha": "a" * 40,
+            "metrics": {
+                "impact_index": index,
+                "targets": [
+                    {
+                        "name": "a.o",
+                        "outputs": ["a.o"],
+                        "duration": a_duration,
+                        "cpu_s": a_cpu,
+                    },
+                    {"name": "b.o", "outputs": ["b.o"], "duration": 2, "cpu_s": b_cpu},
+                    {
+                        "name": "unrelated.o",
+                        "outputs": ["unrelated.o"],
+                        "duration": noise,
+                        "cpu_s": noise,
+                    },
+                ],
+                "extensions": [],
+            },
         }
-    write_comparison(tmp_path / "site", {**manifest(), "changed_files": changes("lib/common.h")}, {
-        "base": result(100, 50, 100, 500), "head": result(103, 20, 150, 1000),
-    })
+
+    write_comparison(
+        tmp_path / "site",
+        {**manifest(), "changed_files": changes("lib/common.h")},
+        {
+            "base": result(100, 50, 100, 500),
+            "head": result(103, 20, 150, 1000),
+        },
+    )
     page = browser.new_page()
     try:
         page.goto((tmp_path / "site/index.html").as_uri())
@@ -717,57 +904,76 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
 @pytest.mark.parametrize("width", [1200, 1440, 390], ids=["desktop", "wide", "mobile"])
 def test_native_target_search_sort_and_details(browser, tmp_path, width):
     from tests.test_native_reports import report_fixture
+
     # Output sizes exercise the fourth bar column, including numeric sorting.
     for name, size in [("lib.a", 100), ("app", 1000), ("plugin.so", 500)]:
         (tmp_path / name).write_bytes(b"x" * size)
     report = report_fixture(tmp_path)
-    site = generate_site(report, tmp_path / 'report')
+    site = generate_site(report, tmp_path / "report")
     page = browser.new_page(viewport={"width": width, "height": 1000})
-    page.goto((site / 'build_targets.html').as_uri())
-    table = page.locator('#native-targets')
-    inclusive = page.locator('#native-targets-inclusive')
-    expect(table.locator('tbody tr')).to_have_count(3)
+    page.goto((site / "build_targets.html").as_uri())
+    table = page.locator("#native-targets")
+    inclusive = page.locator("#native-targets-inclusive")
+    expect(table.locator("tbody tr")).to_have_count(3)
     expect(inclusive).not_to_be_visible()
-    assert table.locator('th').count() == 5
-    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert table.locator("th").count() == 5
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     if width >= 1200:
-        assert table.evaluate('t => t.getBoundingClientRect().right <= t.closest("article").getBoundingClientRect().right + 1')
-        assert table.locator('th').last.evaluate('t => t.getBoundingClientRect().right <= innerWidth')
-        assert page.locator('.native-target-scroll').first.evaluate('t => t.scrollWidth <= t.clientWidth + 1')
+        assert table.evaluate(
+            't => t.getBoundingClientRect().right <= t.closest("article").getBoundingClientRect().right + 1'
+        )
+        assert table.locator("th").last.evaluate(
+            "t => t.getBoundingClientRect().right <= innerWidth"
+        )
+        assert page.locator(".native-target-scroll").first.evaluate(
+            "t => t.scrollWidth <= t.clientWidth + 1"
+        )
     for column in range(2, 6):
-        cells = table.locator(f'tbody td:nth-child({column})')
-        assert cells.locator('.report-cell-bar').count() >= 1
-        assert all('report-metric' in cells.nth(i).get_attribute('class') for i in range(3))
-    search = page.get_by_role('searchbox', name='Search targets')
-    search.fill('plugin.so')  # Full output path is searchable without a second column.
-    expect(table.locator('tbody tr:visible')).to_have_count(1)
-    own = table.locator('tbody tr:visible')
-    assert own.locator('td').nth(2).get_attribute('data-sort') == '3'
-    assert own.locator('td').nth(3).get_attribute('data-sort') == ''
-    assert own.locator('td').nth(4).get_attribute('data-sort') == '500'
-    page.get_by_label('Work scope').select_option('inclusive')
+        cells = table.locator(f"tbody td:nth-child({column})")
+        assert cells.locator(".report-cell-bar").count() >= 1
+        assert all(
+            "report-metric" in cells.nth(i).get_attribute("class") for i in range(3)
+        )
+    search = page.get_by_role("searchbox", name="Search targets")
+    search.fill("plugin.so")  # Full output path is searchable without a second column.
+    expect(table.locator("tbody tr:visible")).to_have_count(1)
+    own = table.locator("tbody tr:visible")
+    assert own.locator("td").nth(2).get_attribute("data-sort") == "3"
+    assert own.locator("td").nth(3).get_attribute("data-sort") == ""
+    assert own.locator("td").nth(4).get_attribute("data-sort") == "500"
+    page.get_by_label("Work scope").select_option("inclusive")
     expect(table).not_to_be_visible()
-    expect(inclusive.locator('tbody tr:visible')).to_have_count(1)
-    combined = inclusive.locator('tbody tr:visible')
-    assert combined.locator('td').nth(2).get_attribute('data-sort') == '4.8'
-    assert combined.locator('td').nth(3).get_attribute('data-sort') == '100'
-    assert combined.locator('td').nth(4).get_attribute('data-sort') == '500'
-    search.fill('')
-    inclusive.get_by_role('columnheader', name='Work (s)').click()
-    values = inclusive.locator('tbody tr td:nth-child(2)').all_text_contents()
-    assert values in [['3.0', '7.0', '8.0'], ['8.0', '7.0', '3.0']]
-    page.get_by_label('Work scope').select_option('direct')
-    values = table.locator('tbody tr td:nth-child(2)').all_text_contents()
-    assert values == ['5.0', '4.0', '3.0']
-    table.locator('tbody a').first.click()
-    expect(page.get_by_role('heading', name='Measured work')).to_be_visible()
-    expect(page.get_by_role('heading', name='Outputs', exact=True)).to_be_visible()
+    expect(inclusive.locator("tbody tr:visible")).to_have_count(1)
+    combined = inclusive.locator("tbody tr:visible")
+    assert combined.locator("td").nth(2).get_attribute("data-sort") == "4.8"
+    assert combined.locator("td").nth(3).get_attribute("data-sort") == "100"
+    assert combined.locator("td").nth(4).get_attribute("data-sort") == "500"
+    search.fill("")
+    inclusive.get_by_role("columnheader", name="Work (s)").click()
+    values = inclusive.locator("tbody tr td:nth-child(2)").all_text_contents()
+    assert values in [["3.0", "7.0", "8.0"], ["8.0", "7.0", "3.0"]]
+    page.get_by_label("Work scope").select_option("direct")
+    values = table.locator("tbody tr td:nth-child(2)").all_text_contents()
+    assert values == ["5.0", "4.0", "3.0"]
+    table.locator("tbody a").first.click()
+    expect(page.get_by_role("heading", name="Measured work")).to_be_visible()
+    expect(page.get_by_role("heading", name="Outputs", exact=True)).to_be_visible()
     page.close()
 
 
 @pytest.mark.parametrize(
     "width,columns",
-    [(375, 1), (649, 1), (650, 2), (1000, 2), (1001, 3), (1024, 3), (1199, 3), (1200, 3), (1440, 3)],
+    [
+        (375, 1),
+        (649, 1),
+        (650, 2),
+        (1000, 2),
+        (1001, 3),
+        (1024, 3),
+        (1199, 3),
+        (1200, 3),
+        (1440, 3),
+    ],
 )
 def test_four_group_showcase_layout(browser, tmp_path, width, columns):
     from build_anatomy.ci.landing import write_landing
@@ -804,7 +1010,12 @@ def test_four_group_showcase_layout(browser, tmp_path, width, columns):
         expect(page.locator("a.version-link")).to_have_count(24)
         expect(page.locator(".compare-link")).to_have_count(12)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        for selector in ("#native-projects", "#python-projects", "#cmake-projects", "#scikit-build-projects"):
+        for selector in (
+            "#native-projects",
+            "#python-projects",
+            "#cmake-projects",
+            "#scikit-build-projects",
+        ):
             grid = page.locator(selector)
             assert (
                 grid.evaluate(

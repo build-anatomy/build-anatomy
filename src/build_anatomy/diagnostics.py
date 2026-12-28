@@ -387,20 +387,31 @@ def unexpected_installed_files(contents: dict | None, wheel: Path | None) -> dic
 
 
 def analyze_diagnostics(
-    build_dir=None, build=None, commands=None, contents=None, wheel=None,
-    native_analysis=None, metadata=None,
+    build_dir=None,
+    build=None,
+    commands=None,
+    contents=None,
+    wheel=None,
+    native_analysis=None,
+    metadata=None,
 ) -> dict:
     compilation = repeated_compilation(build_dir, build, commands or [])
     consumers = (native_analysis or {}).get("output_consumers", {})
     for finding in compilation["findings"]:
         for output in finding["outputs"]:
-            key = metadata.paths.output(output["output"]) if metadata else output["output"]
+            key = (
+                metadata.paths.output(output["output"])
+                if metadata
+                else output["output"]
+            )
             output["native_targets"] = consumers.get(key, [])
     return {
         "schema_version": 1,
         "compilation": compilation,
-        "native_targets": [{k: t[k] for k in ("id", "name", "filename")}
-                           for t in (native_analysis or {}).get("targets", [])],
+        "native_targets": [
+            {k: t[k] for k in ("id", "name", "filename")}
+            for t in (native_analysis or {}).get("targets", [])
+        ],
         "ordering": missing_generated_ordering(build),
         "installation": unexpected_installed_files(contents, wheel),
     }

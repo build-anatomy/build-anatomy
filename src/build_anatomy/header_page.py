@@ -36,12 +36,24 @@ def _consumer_view(data):
     """Keep Python exports stable; select native consumer fields for native UI."""
     if not data or data.get("extensions") or not data.get("native_targets"):
         return data
+
     def row(value):
-        return {**value, "extensions": value.get("native_targets", []),
-                "extension_count": value.get("native_target_count", 0)}
-    return {**data, "extensions": data["native_targets"], "consumer_label": "build targets",
-            **{key: [row(v) for v in data.get(key, [])] for key in ("headers", "groups", "components", "units")},
-            "summary": row(data.get("summary", {}))}
+        return {
+            **value,
+            "extensions": value.get("native_targets", []),
+            "extension_count": value.get("native_target_count", 0),
+        }
+
+    return {
+        **data,
+        "extensions": data["native_targets"],
+        "consumer_label": "build targets",
+        **{
+            key: [row(v) for v in data.get(key, [])]
+            for key in ("headers", "groups", "components", "units")
+        },
+        "summary": row(data.get("summary", {})),
+    }
 
 
 def render_headers(data: dict | None) -> str:
@@ -157,7 +169,9 @@ def _header_table(payload, show_dependency=False):
 
 def render_component(data: dict, component: dict) -> str:
     data = _consumer_view(data)
-    component = next(c for c in data["components"] if c["filename"] == component["filename"])
+    component = next(
+        c for c in data["components"] if c["filename"] == component["filename"]
+    )
     lines = [
         f"# {target_label(component['name'])}",
         "",
@@ -183,7 +197,11 @@ def render_component(data: dict, component: dict) -> str:
             "—" if component["cpu_s"] is None else f"{component['cpu_s']:.1f}s",
             f"{component['cpu_measured_units']}/{component['compilation_units']} measured",
         ),
-        (data.get("consumer_label", "extensions").capitalize(), component["extension_count"], "Affected by these compilations"),
+        (
+            data.get("consumer_label", "extensions").capitalize(),
+            component["extension_count"],
+            "Affected by these compilations",
+        ),
     ):
         lines.append(
             f'<div class="report-card report-card--time"><span class="report-card-label">{label}</span><strong class="report-card-value">{value}</strong><span class="report-card-context">{context}</span></div>'

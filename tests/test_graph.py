@@ -340,9 +340,11 @@ class TestGraphCommand:
 
 
 def test_cmake_aliases_are_not_graphviz_ports(tmp_path):
-    ninja = tmp_path / 'build.ninja'
-    ninja.write_text('build Catch2$:$:Catch2: phony libCatch2.a\nbuild app: link Catch2$:$:Catch2\n')
+    ninja = tmp_path / "build.ninja"
+    ninja.write_text(
+        "build Catch2$:$:Catch2: phony libCatch2.a\nbuild app: link Catch2$:$:Catch2\n"
+    )
     dot = generate_dot(parse_ninja_file(ninja))
-    assert 'Catch2::Catch2' in dot.source
-    assert all(':' not in line for line in dot.source.splitlines() if ' -> ' in line)
-    assert render_graph(dot, tmp_path / 'aliases').is_file()
+    assert "Catch2::Catch2" in dot.source
+    assert all(":" not in line for line in dot.source.splitlines() if " -> " in line)
+    assert render_graph(dot, tmp_path / "aliases").is_file()

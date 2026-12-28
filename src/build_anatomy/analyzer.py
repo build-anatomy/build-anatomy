@@ -42,13 +42,23 @@ def parse_ninja_log(log_path: str | Path, showall: bool = False) -> pd.DataFrame
                     }
                 )
 
-    return pd.DataFrame(records, columns=[
-        "start_ms", "end_ms", "duration_ms", "target", "command_id", "build_id",
-    ])
+    return pd.DataFrame(
+        records,
+        columns=[
+            "start_ms",
+            "end_ms",
+            "duration_ms",
+            "target",
+            "command_id",
+            "build_id",
+        ],
+    )
 
 
 def analyze_build_log(
-    log_path: str | Path, showall: bool = False, resources: Path | None = None,
+    log_path: str | Path,
+    showall: bool = False,
+    resources: Path | None = None,
 ) -> dict[str, Any]:
     """Analyze a ninja build log and return summary statistics.
 
@@ -68,7 +78,9 @@ def analyze_build_log(
 
 
 def analyze_log_records(
-    df: pd.DataFrame, build_dir: Path, resources: Path | None = None,
+    df: pd.DataFrame,
+    build_dir: Path,
+    resources: Path | None = None,
 ) -> dict[str, Any]:
     """Analyze already selected executions, shared by every report consumer."""
     # Calculate total wall-clock time (from first start to last end)
@@ -76,7 +88,8 @@ def analyze_log_records(
 
     # Ninja writes one row per output, but a multi-output command runs once.
     commands = df.groupby("command_id", sort=False).agg(
-        duration_ms=("duration_ms", "first"), outputs=("target", list),
+        duration_ms=("duration_ms", "first"),
+        outputs=("target", list),
     )
     df_sorted = commands.sort_values("duration_ms", ascending=False)
 
@@ -99,7 +112,9 @@ def analyze_log_records(
         from .parallelism import recorded_jobs
 
         results["resource_summary"] = attach_resources(
-            slowest_targets, build_dir, resources,
+            slowest_targets,
+            build_dir,
+            resources,
         )
         results["ninja_jobs"] = recorded_jobs(resources)
     return results
@@ -137,11 +152,12 @@ def analyze_extension_modules(
         # In that case the build graph identifies outputs of the same command.
         producers = {
             output: tuple(stmt.outputs)
-            for stmt in ninja_build.build_statements for output in stmt.outputs
+            for stmt in ninja_build.build_statements
+            for output in stmt.outputs
         }
-        log_df = log_df.assign(command_id=[
-            producers.get(target, (target,)) for target in log_df["target"]
-        ])
+        log_df = log_df.assign(
+            command_id=[producers.get(target, (target,)) for target in log_df["target"]]
+        )
 
     results: list[dict[str, Any]] = []
     for ext_path in extension_paths:
@@ -176,21 +192,33 @@ def analyze_extension_modules(
     return results
 
 
-def _extension_paths(ninja_build: NinjaBuildFile, build_dir: Path | None, metadata=None) -> list[str]:
+def _extension_paths(
+    ninja_build: NinjaBuildFile, build_dir: Path | None, metadata=None
+) -> list[str]:
     """Prefer configured target types over interpreter-specific suffix guesses."""
     if metadata is None and build_dir:
         from .buildsystems import read_metadata
+
         metadata = read_metadata(build_dir)
     if metadata is not None and metadata.targets_available:
-        return sorted({output for t in metadata.targets
-                       if t.kind == "shared module" and t.installed
-                       for output in t.outputs if Path(output).suffix in (".so", ".pyd")})
+        return sorted(
+            {
+                output
+                for t in metadata.targets
+                if t.kind == "shared module" and t.installed
+                for output in t.outputs
+                if Path(output).suffix in (".so", ".pyd")
+            }
+        )
 
     # A filename fallback cannot distinguish every untagged Python module from
     # a native shared library, but works without Meson introspection files.
-    outputs = {output for stmt in ninja_build.build_statements for output in stmt.outputs}
+    outputs = {
+        output for stmt in ninja_build.build_statements for output in stmt.outputs
+    }
     return sorted(
-        path for path in ninja_build.get_all_dependencies("all") & outputs
+        path
+        for path in ninja_build.get_all_dependencies("all") & outputs
         if path.endswith((".so", ".pyd"))
     )
 
@@ -208,7 +236,8 @@ def _extract_module_name(path: str) -> str:
     # Inspect the build's filename, not the analyzer interpreter's EXT_SUFFIX.
     name = re.sub(
         r"\.(?:cpython-[^.]+|cp\d+[a-z]*-[^.]+|abi3|pypy[^.]+|graalpy[^.]+)\.(so|pyd)$",
-        "", path,
+        "",
+        path,
     )
     name = re.sub(r"\.(so|pyd)$", "", name)
     # Convert path separators to dots (handle both / and \)

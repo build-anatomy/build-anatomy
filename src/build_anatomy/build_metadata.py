@@ -4,6 +4,7 @@ Backend IDs belong to one build. Output keys, not display names or compiler
 host paths, join this metadata to Ninja's commands. No file must exist for that
 join: archived builds retain their original source/build directory identities.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -20,8 +21,11 @@ def absolute(path: str, root: str) -> str:
 
 
 def relative(path: str, root: str | None) -> str | None:
-    return (path[len(root.rstrip('/')) + 1:] if root
-            and path.startswith(root.rstrip('/') + '/') else None)
+    return (
+        path[len(root.rstrip("/")) + 1 :]
+        if root and path.startswith(root.rstrip("/") + "/")
+        else None
+    )
 
 
 @dataclass
@@ -60,9 +64,14 @@ class NativeTarget:
 
     def settings(self) -> dict:
         """Compatibility representation for existing per-extension exports."""
-        return dict(name=self.name, outputs=self.outputs, type=self.kind,
-                    defined_in=self.defined_in, compile_groups=self.compile_groups,
-                    link_groups=self.link_groups)
+        return dict(
+            name=self.name,
+            outputs=self.outputs,
+            type=self.kind,
+            defined_in=self.defined_in,
+            compile_groups=self.compile_groups,
+            link_groups=self.link_groups,
+        )
 
 
 @dataclass

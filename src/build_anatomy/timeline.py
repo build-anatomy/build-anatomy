@@ -38,7 +38,7 @@ def shorten_target_name(name: str) -> str:
     filename = parts[-1] if parts else name
     # Strip meson-generated_ prefix if present
     if filename.startswith("meson-generated_"):
-        filename = filename[len("meson-generated_"):]
+        filename = filename[len("meson-generated_") :]
     return filename
 
 
@@ -154,7 +154,9 @@ def generate_timeline_image(
 
     # Collect unique submodules and assign colors
     # None represents root-level files (e.g., scipy/__init__.py)
-    submodules_with_none = set(get_submodule(event["name"], project_name) for event in events)
+    submodules_with_none = set(
+        get_submodule(event["name"], project_name) for event in events
+    )
     submodules = sorted(s for s in submodules_with_none if s is not None)
     cmap = plt.get_cmap(colormap)
     submodule_colors: dict[str | None, str] = {}

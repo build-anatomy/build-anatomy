@@ -33,11 +33,18 @@ def test_log_versions(tmp_path: Path, version: int) -> None:
     assert events[0]["tid"] == events[1]["tid"]
 
 
-@pytest.mark.parametrize("showall, expected_count, expected_time", [
-    (False, 2, 0.2), (True, 3, 1.2),
-])
+@pytest.mark.parametrize(
+    "showall, expected_count, expected_time",
+    [
+        (False, 2, 0.2),
+        (True, 3, 1.2),
+    ],
+)
 def test_incremental_summary_matches_trace(
-    tmp_path: Path, showall: bool, expected_count: int, expected_time: float,
+    tmp_path: Path,
+    showall: bool,
+    expected_count: int,
+    expected_time: float,
 ) -> None:
     log = tmp_path / ".ninja_log"
     log.write_text(
@@ -57,18 +64,16 @@ def test_incremental_summary_matches_trace(
     )
     assert all(
         a["ts"] + a["dur"] <= b["ts"]
-        for a, b in zip(sorted(events, key=lambda e: e["ts"]),
-                        sorted(events, key=lambda e: e["ts"])[1:])
+        for a, b in zip(
+            sorted(events, key=lambda e: e["ts"]),
+            sorted(events, key=lambda e: e["ts"])[1:],
+        )
     )
 
 
 def test_same_command_at_different_times(tmp_path: Path) -> None:
     log = tmp_path / ".ninja_log"
-    log.write_text(
-        "# ninja log v7\n"
-        "0\t10\t0\ta\taaa\n"
-        "10\t20\t0\tb\taaa\n"
-    )
+    log.write_text("# ninja log v7\n0\t10\t0\ta\taaa\n10\t20\t0\tb\taaa\n")
     df = parse_ninja_log(log)
     assert df["command_id"].nunique() == 2
     assert len(json.loads(generate_trace_json(log, tmp_path).read_text())) == 2

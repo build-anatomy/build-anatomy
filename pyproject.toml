@@ -44,6 +44,12 @@ Issues = "https://github.com/build-anatomy/build-anatomy/issues"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.ruff]
+target-version = "py311"
+# Preserve upstream code and generated/test project inputs verbatim.
+extend-exclude = ["src/build_anatomy/_vendor/**", "tests/fixtures/**"]
+force-exclude = true
+
 [tool.ruff.lint]
 # Keep the lint baseline explicit across Ruff upgrades.
 select = ["E4", "E7", "E9", "F"]

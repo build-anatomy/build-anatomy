@@ -9,7 +9,9 @@ from build_anatomy.cli import main, resolve_build_paths
 
 
 @pytest.mark.parametrize("command", ["analyze", "graph"])
-def test_directory_as_file_argument_is_usage_error(tmp_path: Path, command: str) -> None:
+def test_directory_as_file_argument_is_usage_error(
+    tmp_path: Path, command: str
+) -> None:
     result = CliRunner().invoke(main, [command, str(tmp_path)])
     assert result.exit_code == 2
     assert "is a directory" in result.output
@@ -188,9 +190,18 @@ def test_report_passes_wheel_size(sample_build_dir: Path, monkeypatch) -> None:
         return output
 
     monkeypatch.setattr("build_anatomy.site_generator.generate_site", generate)
-    result = CliRunner().invoke(main, [
-        "report", str(sample_build_dir), "--no-graph", "--wheel", str(wheel), "--ninja-jobs", "8",
-    ])
+    result = CliRunner().invoke(
+        main,
+        [
+            "report",
+            str(sample_build_dir),
+            "--no-graph",
+            "--wheel",
+            str(wheel),
+            "--ninja-jobs",
+            "8",
+        ],
+    )
     assert result.exit_code == 0, result.output
     assert reports[0].wheel_path == wheel
     assert reports[0].wheel_size_bytes == wheel.stat().st_size

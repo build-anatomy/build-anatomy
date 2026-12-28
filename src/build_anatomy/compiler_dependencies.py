@@ -73,7 +73,11 @@ def _fingerprint(build_dir: Path, build: NinjaBuildFile) -> dict:
 
 
 def capture_dependencies(
-    build_dir: Path, build: NinjaBuildFile | None = None, *, ninja: str | None = None, persist: bool = True
+    build_dir: Path,
+    build: NinjaBuildFile | None = None,
+    *,
+    ninja: str | None = None,
+    persist: bool = True,
 ) -> dict:
     """Capture a fresh snapshot after a build, before deleting its objects.
 
@@ -166,7 +170,11 @@ def load_dependencies(build_dir: Path, build: NinjaBuildFile) -> None:
         "statuses": {output: record["status"] for output, record in records.items()},
         # Retain complete inputs separately for header exposure analysis. The
         # scheduling/Graphviz graph still gets only generated-file edges below.
-        "inputs": {output: record["inputs"] for output, record in records.items() if record["status"] == "VALID"},
+        "inputs": {
+            output: record["inputs"]
+            for output, record in records.items()
+            if record["status"] == "VALID"
+        },
         "error": snapshot.get("error"),
     }
     producers = {output for stmt in build.build_statements for output in stmt.outputs}

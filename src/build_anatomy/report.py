@@ -105,8 +105,11 @@ class BuildReport:
         """
         if metadata is None and build_dir:
             from .buildsystems import read_metadata
+
             metadata = read_metadata(build_dir, profile)
-        report = cls(title=title, build_dir=build_dir, wheel_path=wheel_path, metadata=metadata)
+        report = cls(
+            title=title, build_dir=build_dir, wheel_path=wheel_path, metadata=metadata
+        )
         if wheel_path is not None:
             from .wheel_size import analyze_wheel
 
@@ -119,7 +122,11 @@ class BuildReport:
             report.slowest_targets = log_analysis.get("slowest_targets", [])
             report.resource_summary = log_analysis.get("resource_summary")
 
-        if build_dir and ninja_build is not None and (build_dir / "build.ninja").exists():
+        if (
+            build_dir
+            and ninja_build is not None
+            and (build_dir / "build.ninja").exists()
+        ):
             from .compiler_dependencies import load_dependencies
 
             load_dependencies(build_dir, ninja_build)
@@ -131,8 +138,11 @@ class BuildReport:
             if log_df is None:
                 log_df = parse_ninja_log(build_dir / ".ninja_log")
             report.parallelism = analyze_parallelism(
-                log_df, ninja_build,
-                jobs=ninja_jobs if ninja_jobs is not None else (log_analysis or {}).get("ninja_jobs"),
+                log_df,
+                ninja_build,
+                jobs=ninja_jobs
+                if ninja_jobs is not None
+                else (log_analysis or {}).get("ninja_jobs"),
             )
 
         if build_dir:
@@ -144,7 +154,10 @@ class BuildReport:
                     if not path.is_file():
                         continue  # Outputs may have been cleaned before reporting.
                     size = path.stat().st_size
-                    if report.largest_output is None or size > report.largest_output["size_bytes"]:
+                    if (
+                        report.largest_output is None
+                        or size > report.largest_output["size_bytes"]
+                    ):
                         report.largest_output = {"name": name, "size_bytes": size}
 
         if ninja_build:
@@ -156,10 +169,18 @@ class BuildReport:
 
         report.profile = resolve_profile(profile, metadata, ninja_build, wheel_path)
         if metadata is not None:
-            report.native_analysis = analyze_targets(metadata, ninja_build, report.slowest_targets)
+            report.native_analysis = analyze_targets(
+                metadata, ninja_build, report.slowest_targets
+            )
         report.extension_modules = project_extensions(
-            metadata, report.native_analysis, ninja_build, log_df, build_dir, report.profile,
-            explicit_python=profile == "meson-python", wheel_contents=report.wheel_contents,
+            metadata,
+            report.native_analysis,
+            ninja_build,
+            log_df,
+            build_dir,
+            report.profile,
+            explicit_python=profile == "meson-python",
+            wheel_contents=report.wheel_contents,
         )
 
         if metadata is not None:
@@ -174,20 +195,35 @@ class BuildReport:
         from .diagnostics import analyze_diagnostics
 
         report.diagnostics = analyze_diagnostics(
-            build_dir, ninja_build, (report.parallelism or {}).get("commands"),
-            report.wheel_contents, wheel_path, report.native_analysis, metadata,
+            build_dir,
+            ninja_build,
+            (report.parallelism or {}).get("commands"),
+            report.wheel_contents,
+            wheel_path,
+            report.native_analysis,
+            metadata,
         )
         from .header_exposure import analyze_headers
 
         if build_dir and (build_dir / "build.ninja").exists():
             report.header_exposure = analyze_headers(
-                build_dir, ninja_build, report.slowest_targets, report.extension_modules, metadata,
+                build_dir,
+                ninja_build,
+                report.slowest_targets,
+                report.extension_modules,
+                metadata,
                 (report.native_analysis or {}).get("targets", []),
             )
-        if build_dir and ninja_build is not None and (build_dir / "build.ninja").exists():
+        if (
+            build_dir
+            and ninja_build is not None
+            and (build_dir / "build.ninja").exists()
+        ):
             from .impact import build_impact_index
 
-            report.impact_index = build_impact_index(build_dir, ninja_build, report.extension_modules, metadata)
+            report.impact_index = build_impact_index(
+                build_dir, ninja_build, report.extension_modules, metadata
+            )
         return report
 
 
@@ -239,6 +275,7 @@ def target_label(name: str, *, full_path: str | None = None) -> str:
     the full text must remain searchable, sortable and copyable. Escape pipes
     and newlines as well as HTML because these labels live in Markdown tables.
     """
+
     def table_escape(text: str) -> str:
         # Markdown's inline parser also sees text inside inline HTML tags.
         entities = {ord(char): f"&#{ord(char)};" for char in "|`*_[]!\\\n\r"}
@@ -281,49 +318,121 @@ class SummarySection:
 
         # First row: build totals. Second row: individual command/file maxima.
         # RSS is a process peak, never a sum or an implied whole-build peak.
-        measured_peaks = [target["peak_process_rss_bytes"]
-                          for target in report.slowest_targets
-                          if target.get("peak_process_rss_bytes") is not None]
+        measured_peaks = [
+            target["peak_process_rss_bytes"]
+            for target in report.slowest_targets
+            if target.get("peak_process_rss_bytes") is not None
+        ]
         peak_text = "—"
         if measured_peaks:
             peak = max(measured_peaks)
-            peak_text = (f"{peak / 2**30:.2f} GiB" if peak >= 2**30
-                         else f"{peak / 2**20:.1f} MiB")
+            peak_text = (
+                f"{peak / 2**30:.2f} GiB"
+                if peak >= 2**30
+                else f"{peak / 2**20:.1f} MiB"
+            )
         durations = [target["duration"] for target in report.slowest_targets]
-        cpu_times = [target["cpu_s"] for target in report.slowest_targets
-                     if target.get("cpu_s") is not None]
-        wheel_text = ("—" if report.wheel_size_bytes is None
-                      else f"{report.wheel_size_bytes / 10**6:.2f} MB")
-        largest_text = ("—" if report.largest_output is None
-                        else f"{report.largest_output['size_bytes'] / 2**20:.2f} MiB")
+        cpu_times = [
+            target["cpu_s"]
+            for target in report.slowest_targets
+            if target.get("cpu_s") is not None
+        ]
+        wheel_text = (
+            "—"
+            if report.wheel_size_bytes is None
+            else f"{report.wheel_size_bytes / 10**6:.2f} MB"
+        )
+        largest_text = (
+            "—"
+            if report.largest_output is None
+            else f"{report.largest_output['size_bytes'] / 2**20:.2f} MiB"
+        )
         cards = [
-            ("time", "Build duration", f"{report.total_build_time:.2f}s",
-             "Elapsed build time", "timing.html"),
-            ("neutral", "Targets built", f"{report.total_targets:,}",
-             "Commands in this build", "timing.html"),
-            ("size", "Extension modules", f"{len(report.extension_modules):,}",
-             "Time and binary size", "extension_modules.html"),
-            ("size", "Wheel size", wheel_text,
-             "Compressed wheel" if report.wheel_size_bytes is not None
-             else "Supply --wheel to measure", "package_size.html"),
-            ("time", "Slowest target", f"{max(durations):.2f}s" if durations else "—",
-             "Longest command elapsed time", "timing.html"),
-            ("time", "Highest CPU time", f"{max(cpu_times):.2f}s" if cpu_times else "—",
-             "Single command · user + system" if cpu_times else "Not measured", "timing.html"),
-            ("memory", "Highest peak RSS", peak_text,
-             "Largest measured process peak" if measured_peaks else "Not measured", "timing.html"),
-            ("size", "Largest build output", largest_text,
-             "Single file · before wheel packaging" if report.largest_output else "Not available",
-             "#build-information"),
+            (
+                "time",
+                "Build duration",
+                f"{report.total_build_time:.2f}s",
+                "Elapsed build time",
+                "timing.html",
+            ),
+            (
+                "neutral",
+                "Targets built",
+                f"{report.total_targets:,}",
+                "Commands in this build",
+                "timing.html",
+            ),
+            (
+                "size",
+                "Extension modules",
+                f"{len(report.extension_modules):,}",
+                "Time and binary size",
+                "extension_modules.html",
+            ),
+            (
+                "size",
+                "Wheel size",
+                wheel_text,
+                "Compressed wheel"
+                if report.wheel_size_bytes is not None
+                else "Supply --wheel to measure",
+                "package_size.html",
+            ),
+            (
+                "time",
+                "Slowest target",
+                f"{max(durations):.2f}s" if durations else "—",
+                "Longest command elapsed time",
+                "timing.html",
+            ),
+            (
+                "time",
+                "Highest CPU time",
+                f"{max(cpu_times):.2f}s" if cpu_times else "—",
+                "Single command · user + system" if cpu_times else "Not measured",
+                "timing.html",
+            ),
+            (
+                "memory",
+                "Highest peak RSS",
+                peak_text,
+                "Largest measured process peak" if measured_peaks else "Not measured",
+                "timing.html",
+            ),
+            (
+                "size",
+                "Largest build output",
+                largest_text,
+                "Single file · before wheel packaging"
+                if report.largest_output
+                else "Not available",
+                "#build-information",
+            ),
         ]
         if not report.extension_modules:
-            cards[2] = ("size", "Build targets", str(len((report.native_analysis or {}).get("targets", []))),
-                        "Configured native targets", "build_targets.html" if (report.native_analysis or {}).get("targets") else "dependencies.html")
+            cards[2] = (
+                "size",
+                "Build targets",
+                str(len((report.native_analysis or {}).get("targets", []))),
+                "Configured native targets",
+                "build_targets.html"
+                if (report.native_analysis or {}).get("targets")
+                else "dependencies.html",
+            )
         if report.wheel_contents is None:
-            cards[3] = ("time", "Total command work", f"{sum(durations):.1f}s",
-                        "Sum of command durations", "timing.html")
+            cards[3] = (
+                "time",
+                "Total command work",
+                f"{sum(durations):.1f}s",
+                "Sum of command durations",
+                "timing.html",
+            )
         if report.profile not in {"meson-python", "scikit-build-core"}:
-            cards[-1] = (*cards[-1][:3], "Single build-tree file" if report.largest_output else "Not available", cards[-1][-1])
+            cards[-1] = (
+                *cards[-1][:3],
+                "Single build-tree file" if report.largest_output else "Not available",
+                cards[-1][-1],
+            )
         lines.extend(["## Key Metrics", "", '<div class="report-metrics">'])
         for metric, label, value, context, link in cards:
             lines.append(
@@ -351,18 +460,24 @@ class SummarySection:
                     machine_info = report.build_machine_cpu
             info_rows.append(f"| Build machine | {machine_info} |")
         if report.metadata and report.metadata.build_system:
-            info_rows.append(f"| Build system | {target_label(report.metadata.build_system)} |")
-            generator = report.metadata.configuration.get('generator')
+            info_rows.append(
+                f"| Build system | {target_label(report.metadata.build_system)} |"
+            )
+            generator = report.metadata.configuration.get("generator")
             if generator:
                 info_rows.append(f"| Generator | {target_label(generator)} |")
         if report.meson_buildtype:
             info_rows.append(f"| Build type | {report.meson_buildtype} |")
         if report.build_dir:
-            info_rows.append(f"| Build directory | {target_label(str(report.build_dir))} |")
+            info_rows.append(
+                f"| Build directory | {target_label(str(report.build_dir))} |"
+            )
         if report.wheel_path is not None:
             info_rows.append(f"| Wheel | {target_label(report.wheel_path.name)} |")
         if report.largest_output is not None:
-            info_rows.append(f"| Largest build output | {target_label(report.largest_output['name'])} |")
+            info_rows.append(
+                f"| Largest build output | {target_label(report.largest_output['name'])} |"
+            )
         info_rows.append(f"| Build rules | {report.total_build_rules} |")
 
         if info_rows:
@@ -378,15 +493,24 @@ class SummarySection:
             lines.append("")
 
         if report.metadata and report.metadata.notes:
-            lines.extend(['!!! warning "Partial build metadata"', ''])
-            lines.extend("    " + target_label(note) + "\n" for note in report.metadata.notes)
+            lines.extend(['!!! warning "Partial build metadata"', ""])
+            lines.extend(
+                "    " + target_label(note) + "\n" for note in report.metadata.notes
+            )
         if report.metadata and not report.metadata.targets_available:
-            lines.extend(["Configured target metadata is unavailable; timing and Ninja graph analysis remain available.", ""])
+            lines.extend(
+                [
+                    "Configured target metadata is unavailable; timing and Ninja graph analysis remain available.",
+                    "",
+                ]
+            )
 
         # Add Perfetto trace viewer button if trace exists
         if report.trace_json_path and report.trace_json_path.exists():
             trace_data = report.trace_json_path.read_text()
-            lines.extend(self._generate_perfetto_section(trace_data, report.timeline_png_path))
+            lines.extend(
+                self._generate_perfetto_section(trace_data, report.timeline_png_path)
+            )
 
         if report.slowest_targets:
             lines.extend(
@@ -403,8 +527,11 @@ class SummarySection:
             lines.append("")
 
         lines.extend(["## Report Sections", ""])
-        lines.extend(f"- [{section().name}]({section().filename}.html)"
-                     for section in selected_sections(report) if section().filename != "index")
+        lines.extend(
+            f"- [{section().name}]({section().filename}.html)"
+            for section in selected_sections(report)
+            if section().filename != "index"
+        )
 
         return "\n".join(lines)
 
@@ -465,9 +592,9 @@ function openInPerfetto() {{
             "View the build timeline in Perfetto UI for interactive analysis:",
             "",
             '<button onclick="openInPerfetto()" style="padding: 10px 20px; '
-            'font-size: 16px; cursor: pointer; background-color: #4285f4; '
+            "font-size: 16px; cursor: pointer; background-color: #4285f4; "
             'color: white; border: none; border-radius: 4px;">'
-            '🔍 Open in Perfetto</button>',
+            "🔍 Open in Perfetto</button>",
             "",
             perfetto_js,
             "",
@@ -509,41 +636,49 @@ class TimingSection:
 
         lines += [
             "Each row is one Ninja command, such as a compilation, code generator or link step. "
-            "Commands producing several outputs count once.", "",
+            "Commands producing several outputs count once.",
+            "",
         ]
         if (report.native_analysis or {}).get("targets"):
-            lines += ["For work grouped by library, executable or module, use [Build targets](build_targets.html).", ""]
+            lines += [
+                "For work grouped by library, executable or module, use [Build targets](build_targets.html).",
+                "",
+            ]
 
         if report.resource_summary is not None:
             summary = report.resource_summary
-            lines.extend([
-                f"Resource measurements matched: **{summary['matched']} / "
-                f"{report.total_targets}** commands.",
-                "",
-                '!!! info "Reading time and memory"',
-                "",
-                "    **Duration** is elapsed time; **CPU Time** is user + system time. "
-                "**Peak RSS** is the largest individual process peak in a compiler "
-                "invocation, including reaped children. Missing measurements are shown as —.",
-                "",
-                '??? info "Memory accounting and capture details"',
-                "",
-                "    Peak RSS is not the simultaneous process-tree total; "
-                "parallel LTO may use more memory.",
-                "",
-                f"    Captured invocations: **{summary['recorded']}**; "
-                f"failed: **{summary['failed']}**; unmatched successful invocations "
-                f"(including configuration probes): **{summary['unmatched']}**.",
-                "",
-            ])
+            lines.extend(
+                [
+                    f"Resource measurements matched: **{summary['matched']} / "
+                    f"{report.total_targets}** commands.",
+                    "",
+                    '!!! info "Reading time and memory"',
+                    "",
+                    "    **Duration** is elapsed time; **CPU Time** is user + system time. "
+                    "**Peak RSS** is the largest individual process peak in a compiler "
+                    "invocation, including reaped children. Missing measurements are shown as —.",
+                    "",
+                    '??? info "Memory accounting and capture details"',
+                    "",
+                    "    Peak RSS is not the simultaneous process-tree total; "
+                    "parallel LTO may use more memory.",
+                    "",
+                    f"    Captured invocations: **{summary['recorded']}**; "
+                    f"failed: **{summary['failed']}**; unmatched successful invocations "
+                    f"(including configuration probes): **{summary['unmatched']}**.",
+                    "",
+                ]
+            )
         else:
-            lines.extend([
-                '!!! info "Add memory and CPU measurements"',
-                "",
-                "    Use `capture` "
-                "when building and `report --resources DIRECTORY` to include them.",
-                "",
-            ])
+            lines.extend(
+                [
+                    '!!! info "Add memory and CPU measurements"',
+                    "",
+                    "    Use `capture` "
+                    "when building and `report --resources DIRECTORY` to include them.",
+                    "",
+                ]
+            )
 
         if report.slowest_targets:
             lines.extend(
@@ -740,25 +875,29 @@ class ExtensionModulesSection:
         if report.meson_buildtype:
             lines.extend([f"Build type: **{report.meson_buildtype}**", ""])
 
-        lines.extend([
-            '!!! info "Understanding cumulative time"',
-            "",
-            "    Includes all transitive dependencies. Shared dependencies may appear "
-            "in several modules, so these times are not additive.",
-            "",
-            '??? info "How cumulative time is calculated"',
-            "",
-            "    Each command is counted once per module, even when it produces multiple "
-            "files. Cumulative command elapsed time is neither CPU time nor build wall time.",
-            "",
-        ])
+        lines.extend(
+            [
+                '!!! info "Understanding cumulative time"',
+                "",
+                "    Includes all transitive dependencies. Shared dependencies may appear "
+                "in several modules, so these times are not additive.",
+                "",
+                '??? info "How cumulative time is calculated"',
+                "",
+                "    Each command is counted once per module, even when it produces multiple "
+                "files. Cumulative command elapsed time is neither CPU time nor build wall time.",
+                "",
+            ]
+        )
 
         # A single sortable table preserves the association between build cost
         # and binary size. A fixed rank column would become stale after sorting.
-        lines.extend([
-            "| Module | Cumulative Time | File Size (MiB) |",
-            "|--------|----------------:|----------------:|",
-        ])
+        lines.extend(
+            [
+                "| Module | Cumulative Time | File Size (MiB) |",
+                "|--------|----------------:|----------------:|",
+            ]
+        )
 
         for ext in report.extension_modules:
             name = ext["name"]
@@ -863,7 +1002,9 @@ class PackageSizeSection:
     def generate_markdown(self, report: BuildReport) -> str:
         from .package_size import render_package_size
 
-        return render_package_size(report.wheel_contents, build_type=report.meson_buildtype)
+        return render_package_size(
+            report.wheel_contents, build_type=report.meson_buildtype
+        )
 
 
 @register_section
@@ -911,7 +1052,9 @@ class DiagnosticsSection:
     def generate_markdown(self, report: BuildReport) -> str:
         from .diagnostics_page import render_diagnostics
 
-        return render_diagnostics(report.diagnostics, include_installation=report.wheel_contents is not None)
+        return render_diagnostics(
+            report.diagnostics, include_installation=report.wheel_contents is not None
+        )
 
 
 @register_section
@@ -921,6 +1064,7 @@ class BuildTargetsSection:
 
     def generate_markdown(self, report: BuildReport) -> str:
         from .native_page import render_targets
+
         return render_targets(report.native_analysis)
 
 

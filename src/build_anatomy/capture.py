@@ -37,7 +37,9 @@ def capture_build(
         if not value:
             continue
         arguments = shlex.split(value)
-        executable = shutil.which(arguments[0], path=env.get("PATH")) if arguments else None
+        executable = (
+            shutil.which(arguments[0], path=env.get("PATH")) if arguments else None
+        )
         if executable is None:
             raise ValueError(f"Compiler command for {variable} not found: {value}")
         # A relative PATH entry (or ./compiler) must survive Meson changing
@@ -84,7 +86,9 @@ def capture_build(
         # with spaces and captures both discovery and link invocations.
         for variable, compiler in resolved.items():
             wrapper = output / f"compiler-{variable}"
-            wrapper.write_text('#!/bin/sh\nexec ' + shlex.join(launcher + compiler) + ' "$@"\n')
+            wrapper.write_text(
+                "#!/bin/sh\nexec " + shlex.join(launcher + compiler) + ' "$@"\n'
+            )
             wrapper.chmod(0o755)
             env[variable] = shlex.quote(str(wrapper))
     if native_file is not None:

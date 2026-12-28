@@ -186,9 +186,7 @@ def test_collection_failure_becomes_coverage_warning(tmp_path, monkeypatch, fail
                 raise FileNotFoundError("no ninja")
             raise subprocess.CalledProcessError(1, args[0], stderr="bad manifest")
 
-        monkeypatch.setattr(
-            "build_anatomy.compiler_dependencies.subprocess.run", fail
-        )
+        monkeypatch.setattr("build_anatomy.compiler_dependencies.subprocess.run", fail)
     load_dependencies(tmp_path, build)
     coverage = dependency_coverage(build, {1})
     assert coverage["status"] == "incomplete"
@@ -306,5 +304,5 @@ def test_read_only_collection_does_not_create_snapshot(tmp_path, monkeypatch):
     fake_ninja(monkeypatch)
     before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
     load_dependencies(tmp_path, build)
-    assert dependency_coverage(build, {1})['status'] == 'complete'
+    assert dependency_coverage(build, {1})["status"] == "complete"
     assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir()}

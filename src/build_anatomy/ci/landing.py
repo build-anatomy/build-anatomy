@@ -14,9 +14,27 @@ from .github import repository_name
 # Stable ordering and short descriptions make the catalog useful even when an
 # artifact has expired. Only available reports get links; no dead placeholder URLs.
 PROJECTS = {
-    "pyzmq": ("PyZMQ", "zmq", "Messaging", "Follow the Cython bindings from source to a ZeroMQ extension.", "blue"),
-    "onnx": ("ONNX", "ox", "Machine learning", "Trace generated Protobuf code through C++ libraries into Python.", "orange"),
-    "rapidfuzz": ("RapidFuzz", "rf", "String matching", "Compare compile and link costs across several Python extensions.", "purple"),
+    "pyzmq": (
+        "PyZMQ",
+        "zmq",
+        "Messaging",
+        "Follow the Cython bindings from source to a ZeroMQ extension.",
+        "blue",
+    ),
+    "onnx": (
+        "ONNX",
+        "ox",
+        "Machine learning",
+        "Trace generated Protobuf code through C++ libraries into Python.",
+        "orange",
+    ),
+    "rapidfuzz": (
+        "RapidFuzz",
+        "rf",
+        "String matching",
+        "Compare compile and link costs across several Python extensions.",
+        "purple",
+    ),
     "numpy": (
         "NumPy",
         "np",
@@ -244,7 +262,13 @@ def write_landing(
             packages,
             "",
         ),
-        ("Python · scikit-build-core", "scikit-build-projects", SCIKIT_BUILD_SHOWCASE, packages, ""),
+        (
+            "Python · scikit-build-core",
+            "scikit-build-projects",
+            SCIKIT_BUILD_SHOWCASE,
+            packages,
+            "",
+        ),
     ):
         if any(entries[p] for p in projects):
             cards = "\n".join(

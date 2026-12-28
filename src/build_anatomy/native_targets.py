@@ -4,6 +4,7 @@ Logical targets describe ownership; Ninja describes prerequisites. Inclusive
 sets overlap between consumers, so their totals must never be added together.
 Only executions present in the selected log contribute measured work.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -26,17 +27,25 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
             owners[paths.output(output)].add(target.id)
     measured = defaultdict(set)
     for i, command in enumerate(measurements):
-        for output in command.get('outputs', [command['name']]):
+        for output in command.get("outputs", [command["name"]]):
             measured[paths.output(output)].add(i)
     edges = []
     executed = []
     for stmt in statements:
         # Ordering prerequisites count toward inclusive build work, just as in
         # the historical extension totals. They are NOT invalidation edges.
-        inputs = stmt.inputs + stmt.implicit_deps + stmt.order_only_deps + stmt.discovered_deps
+        inputs = (
+            stmt.inputs
+            + stmt.implicit_deps
+            + stmt.order_only_deps
+            + stmt.discovered_deps
+        )
         edges.append({p for name in inputs for p in producers[paths.output(name)]})
-        executed.append(set() if stmt.rule == 'phony' else
-                        {m for name in stmt.outputs for m in measured[paths.output(name)]})
+        executed.append(
+            set()
+            if stmt.rule == "phony"
+            else {m for name in stmt.outputs for m in measured[paths.output(name)]}
+        )
     output_consumers = defaultdict(set)
     candidates = defaultdict(set)
     inclusive = {}
@@ -65,7 +74,9 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
             if node in seen:
                 continue
             seen.add(node)
-            boundary = {t for o in statements[node].outputs for t in owners[paths.output(o)]}
+            boundary = {
+                t for o in statements[node].outputs for t in owners[paths.output(o)]
+            }
             other = boundary - {target.id}
             if other:
                 target_deps[target.id].update(other)
@@ -97,13 +108,22 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
 
     def totals(ids):
         rows = [measurements[i] for i in sorted(ids)]
-        cpu = [r['cpu_s'] for r in rows if r.get('cpu_s') is not None]
-        rss = [r['peak_process_rss_bytes'] for r in rows if r.get('peak_process_rss_bytes') is not None]
+        cpu = [r["cpu_s"] for r in rows if r.get("cpu_s") is not None]
+        rss = [
+            r["peak_process_rss_bytes"]
+            for r in rows
+            if r.get("peak_process_rss_bytes") is not None
+        ]
         # Ninja durations have millisecond resolution. Sum integers to preserve
         # the historical totals rather than accumulating float rounding noise.
-        return dict(duration_s=sum(round(r['duration'] * 1000) for r in rows) / 1000, commands=len(rows),
-                    cpu_s=sum(cpu) if cpu else None, cpu_measured=len(cpu),
-                    peak_process_rss_bytes=max(rss, default=None), rss_measured=len(rss))
+        return dict(
+            duration_s=sum(round(r["duration"] * 1000) for r in rows) / 1000,
+            commands=len(rows),
+            cpu_s=sum(cpu) if cpu else None,
+            cpu_measured=len(cpu),
+            peak_process_rss_bytes=max(rss, default=None),
+            rss_measured=len(rss),
+        )
 
     consumers = defaultdict(set)
     for target, dependencies in target_deps.items():
@@ -126,19 +146,38 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
         # distinct targets collapsing onto one detail page after sanitization.
         key = repr((target.kind, sorted(target.outputs)))
         slug = hashlib.sha256((target.id + key).encode()).hexdigest()[:16]
-        targets.append(dict(
-            **asdict(target), filename='targets/' + slug,
-            direct=totals(direct[target.id]), inclusive=totals(inclusive[target.id]),
-            direct_commands=sorted(direct[target.id]),
-            inclusive_commands=sorted(inclusive[target.id]),
-            prerequisites=sorted(target_deps[target.id]), consumers=sorted(consumers[target.id]),
-            output_sizes=sizes, size_bytes=sum(unique_files.values()) if unique_files else None,
-        ))
-    targets.sort(key=lambda t: (-t['inclusive']['duration_s'], t['outputs'], t['id']))
+        targets.append(
+            dict(
+                **asdict(target),
+                filename="targets/" + slug,
+                direct=totals(direct[target.id]),
+                inclusive=totals(inclusive[target.id]),
+                direct_commands=sorted(direct[target.id]),
+                inclusive_commands=sorted(inclusive[target.id]),
+                prerequisites=sorted(target_deps[target.id]),
+                consumers=sorted(consumers[target.id]),
+                output_sizes=sizes,
+                size_bytes=sum(unique_files.values()) if unique_files else None,
+            )
+        )
+    targets.sort(key=lambda t: (-t["inclusive"]["duration_s"], t["outputs"], t["id"]))
     assigned = set().union(*direct.values()) if direct else set()
-    return dict(schema_version=1, targets=targets,
-                output_consumers={o: sorted(ids) for o, ids in output_consumers.items()},
-                unassigned=totals(set(range(len(measurements))) - assigned),
-                ambiguous_commands=[dict(outputs=measurements[m].get('outputs', []), targets=sorted(ids))
-                                    for m, ids in candidates.items() if len(ids) > 1],
-                notes=metadata.notes + (["Multiple Ninja producers have the same normalized output; attribution is ambiguous."] if ambiguous_outputs else []))
+    return dict(
+        schema_version=1,
+        targets=targets,
+        output_consumers={o: sorted(ids) for o, ids in output_consumers.items()},
+        unassigned=totals(set(range(len(measurements))) - assigned),
+        ambiguous_commands=[
+            dict(outputs=measurements[m].get("outputs", []), targets=sorted(ids))
+            for m, ids in candidates.items()
+            if len(ids) > 1
+        ],
+        notes=metadata.notes
+        + (
+            [
+                "Multiple Ninja producers have the same normalized output; attribution is ambiguous."
+            ]
+            if ambiguous_outputs
+            else []
+        ),
+    )

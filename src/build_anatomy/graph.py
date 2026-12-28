@@ -114,7 +114,12 @@ def _get_full_graph(
     for stmt in ninja_build.build_statements:
         for output in stmt.outputs:
             nodes.add(output)
-            all_deps = stmt.inputs + stmt.implicit_deps + stmt.order_only_deps + stmt.discovered_deps
+            all_deps = (
+                stmt.inputs
+                + stmt.implicit_deps
+                + stmt.order_only_deps
+                + stmt.discovered_deps
+            )
             for dep in all_deps:
                 nodes.add(dep)
                 edges.add((dep, output))

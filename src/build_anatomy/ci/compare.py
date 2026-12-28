@@ -48,21 +48,33 @@ def number(value: float | None, metric: str = "") -> str:
     return "—" if value is None else f"{value:.{precision}f}"
 
 
-def cells(base, head, scale=1, *, metric="", show_change=True, absolute_change=False) -> str:
+def cells(
+    base, head, scale=1, *, metric="", show_change=True, absolute_change=False
+) -> str:
     delta = (
         (head / base - 1) * 100
         if show_change and base not in (0, None) and head is not None
         else None
     )
     if absolute_change:
-        change = (head - base) / scale if show_change and head is not None and base is not None else None
-        display = "—" if change is None else f"{change:+.{0 if metric == 'peak_process_rss_bytes' else 1}f}"
+        change = (
+            (head - base) / scale
+            if show_change and head is not None and base is not None
+            else None
+        )
+        display = (
+            "—"
+            if change is None
+            else f"{change:+.{0 if metric == 'peak_process_rss_bytes' else 1}f}"
+        )
         if delta is not None:
             display += f" ({delta:+.1f}%)"
         magnitude = "" if change is None else str(abs(change))
-        return (f"<td>{number(base / scale if base is not None else None, metric)}</td>"
-                f"<td>{number(head / scale if head is not None else None, metric)}</td>"
-                f'<td data-sort="{magnitude}">{display}</td>')
+        return (
+            f"<td>{number(base / scale if base is not None else None, metric)}</td>"
+            f"<td>{number(head / scale if head is not None else None, metric)}</td>"
+            f'<td data-sort="{magnitude}">{display}</td>'
+        )
     return "".join(
         f"<td>{value}</td>"
         for value in (
@@ -150,15 +162,19 @@ def target_table(
     else:
         names = sorted(names)
     if change_order:
+
         def magnitude(name):
             a, b = left.get(name, {}), right.get(name, {})
             field = order_by
-            if field == "cpu_s" and ((a and a.get(field) is None) or (b and b.get(field) is None)):
+            if field == "cpu_s" and (
+                (a and a.get(field) is None) or (b and b.get(field) is None)
+            ):
                 field = "duration"
             av, bv = a.get(field), b.get(field)
             if av is None or bv is None:
                 return max(av or 0, bv or 0)
             return abs(bv - av)
+
         names = sorted(names, key=lambda n: (-magnitude(n), n))
     rows = []
     for name in names:
@@ -183,11 +199,26 @@ def target_table(
         tooltip = f"{labels[0]}: {a}\n{labels[1]}: {b}" if a and b and a != b else None
         why = ""
         if evidence is not None:
-            grouped = {kind: sorted(set(evidence.get(a, {}).get(kind, [])) | set(evidence.get(b, {}).get(kind, []))) for kind in ("inputs", "configuration")}
+            grouped = {
+                kind: sorted(
+                    set(evidence.get(a, {}).get(kind, []))
+                    | set(evidence.get(b, {}).get(kind, []))
+                )
+                for kind in ("inputs", "configuration")
+            }
             why = '<details class="impact-evidence"><summary>Why selected</summary>'
-            for kind, description in (("inputs", "Changed input dependencies"), ("configuration", "Possible build-configuration effects")):
+            for kind, description in (
+                ("inputs", "Changed input dependencies"),
+                ("configuration", "Possible build-configuration effects"),
+            ):
                 if grouped[kind]:
-                    why += f"<p>{description}</p><ul>" + "".join(f"<li>{target_label(path)}</li>" for path in grouped[kind]) + "</ul>"
+                    why += (
+                        f"<p>{description}</p><ul>"
+                        + "".join(
+                            f"<li>{target_label(path)}</li>" for path in grouped[kind]
+                        )
+                        + "</ul>"
+                    )
             why += "</details>"
         rows.append(
             f"<tr><td>{target_label(b or a, full_path=tooltip)}{status}{why}</td>{values}</tr>"
@@ -326,11 +357,12 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             match_python_versions=reused,
         )
         if has_focus:
-            body += '</details>'
+            body += "</details>"
         from ..header_page import render_header_comparison
 
         body += render_header_comparison(
-            base.get("header_exposure"), head.get("header_exposure"),
+            base.get("header_exposure"),
+            head.get("header_exposure"),
             match_python_versions=reused,
         )
     if "base" in results and results["base"].get("dependencies") != results["head"].get(

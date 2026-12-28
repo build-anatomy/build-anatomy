@@ -65,16 +65,29 @@ def main() -> None:
 
 
 @main.command()
-@click.option("--output", required=True, type=click.Path(path_type=Path),
-              help="New directory for compiler resource records.")
+@click.option(
+    "--output",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="New directory for compiler resource records.",
+)
 @click.option("--cc", help="C compiler command; defaults to CC if set.")
 @click.option("--cxx", help="C++ compiler command; defaults to CXX if set.")
 @click.option("--fc", help="Fortran compiler command; defaults to FC if set.")
-@click.option("--native-file", type=click.Path(path_type=Path),
-              help="Also write a new Meson native file with the wrapped compilers.")
+@click.option(
+    "--native-file",
+    type=click.Path(path_type=Path),
+    help="Also write a new Meson native file with the wrapped compilers.",
+)
 @click.argument("command", nargs=-1, required=True, type=click.UNPROCESSED)
-def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
-            native_file: Path | None, command: tuple[str, ...]) -> None:
+def capture(
+    output: Path,
+    cc: str | None,
+    cxx: str | None,
+    fc: str | None,
+    native_file: Path | None,
+    command: tuple[str, ...],
+) -> None:
     """Capture compiler peak RSS and CPU time on Linux.
 
     Supply compiler commands explicitly or set CC/CXX/FC in the active build
@@ -84,8 +97,12 @@ def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
     from ._measure import exit_with_status
 
     try:
-        status = capture_build(output, list(command), {"CC": cc, "CXX": cxx, "FC": fc},
-                               native_file=native_file)
+        status = capture_build(
+            output,
+            list(command),
+            {"CC": cc, "CXX": cxx, "FC": fc},
+            native_file=native_file,
+        )
     except (OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
     exit_with_status(status)
@@ -93,51 +110,129 @@ def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
 
 @main.command("build")
 @click.argument("source", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--profile", type=click.Choice(["meson", "cmake", "meson-python", "scikit-build-core"]), default="meson", show_default=True)
-@click.option("--build-dir", required=True, type=click.Path(path_type=Path), help="New build directory.")
-@click.option("--output-dir", "-o", required=True, type=click.Path(path_type=Path), help="New directory for logs, evidence and report/site.")
-@click.option("--setup-arg", multiple=True, help="Repeat for setup arguments, e.g. --setup-arg=-Dtests=false.")
-@click.option("--python", "wheel_python", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Wheel-building Python (defaults to this interpreter).")
-@click.option("--isolation/--no-isolation", default=True, help="Use pip build isolation for wheel profiles.")
-@click.option("--target", multiple=True, help="Build only these build targets (repeatable).")
-@click.option("--jobs", "-j", type=click.IntRange(min=0), help="Ninja job limit; omit for its default, 0 for unlimited.")
-@click.option("--capture/--no-capture", default=False, help="Capture compiler CPU/RSS on Linux; opt-in.")
+@click.option(
+    "--profile",
+    type=click.Choice(["meson", "cmake", "meson-python", "scikit-build-core"]),
+    default="meson",
+    show_default=True,
+)
+@click.option(
+    "--build-dir",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="New build directory.",
+)
+@click.option(
+    "--output-dir",
+    "-o",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="New directory for logs, evidence and report/site.",
+)
+@click.option(
+    "--setup-arg",
+    multiple=True,
+    help="Repeat for setup arguments, e.g. --setup-arg=-Dtests=false.",
+)
+@click.option(
+    "--python",
+    "wheel_python",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Wheel-building Python (defaults to this interpreter).",
+)
+@click.option(
+    "--isolation/--no-isolation",
+    default=True,
+    help="Use pip build isolation for wheel profiles.",
+)
+@click.option(
+    "--target", multiple=True, help="Build only these build targets (repeatable)."
+)
+@click.option(
+    "--jobs",
+    "-j",
+    type=click.IntRange(min=0),
+    help="Ninja job limit; omit for its default, 0 for unlimited.",
+)
+@click.option(
+    "--capture/--no-capture",
+    default=False,
+    help="Capture compiler CPU/RSS on Linux; opt-in.",
+)
 @click.option("--cc", help="C compiler command; defaults to CC.")
 @click.option("--cxx", help="C++ compiler command; defaults to CXX.")
 @click.option("--fc", help="Fortran compiler command; defaults to FC.")
-@click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--config",
+    "config_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+)
 @click.option("--site-url")
 @click.option("--include-graph/--no-graph", default=True)
-def build_native(source, profile, build_dir, output_dir, setup_arg, target, jobs,
-                 capture, cc, cxx, fc, config_path, site_url, include_graph, wheel_python, isolation):
+def build_native(
+    source,
+    profile,
+    build_dir,
+    output_dir,
+    setup_arg,
+    target,
+    jobs,
+    capture,
+    cc,
+    cxx,
+    fc,
+    config_path,
+    site_url,
+    include_graph,
+    wheel_python,
+    isolation,
+):
     """Build a native project or Python wheel and report. Use report for existing trees."""
     from .drivers import cmake, meson
+
     run_native = cmake.run_native if profile == "cmake" else meson.run_native
     extra = {}
     if profile in {"meson-python", "scikit-build-core"}:
         import sys
         from .drivers.wheel import run_local
+
         run_native = run_local
-        extra = dict(python=wheel_python or sys.executable, profile=profile, isolation=isolation)
+        extra = dict(
+            python=wheel_python or sys.executable, profile=profile, isolation=isolation
+        )
     elif wheel_python is not None or not isolation:
         raise click.UsageError("--python and --no-isolation require a wheel profile")
     from .config import load_config
     from ._measure import exit_with_status
+
     try:
-        status = run_native(source, build_dir, output_dir, setup_args=setup_arg,
-                            targets=target, jobs=jobs, capture=capture,
-                            compilers={"CC": cc, "CXX": cxx, "FC": fc},
-                            settings=load_config(config_path), site_url=site_url,
-                            include_graph=include_graph, **extra)
+        status = run_native(
+            source,
+            build_dir,
+            output_dir,
+            setup_args=setup_arg,
+            targets=target,
+            jobs=jobs,
+            capture=capture,
+            compilers={"CC": cc, "CXX": cxx, "FC": fc},
+            settings=load_config(config_path),
+            site_url=site_url,
+            include_graph=include_graph,
+            **extra,
+        )
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     if status == 0:
-        console.print(f"[green]Report generated:[/green] {output_dir / 'report/site/index.html'}")
+        console.print(
+            f"[green]Report generated:[/green] {output_dir / 'report/site/index.html'}"
+        )
     exit_with_status(status)
 
 
 @main.command()
-@click.argument("log_file", type=click.Path(exists=True, dir_okay=False), required=False)
+@click.argument(
+    "log_file", type=click.Path(exists=True, dir_okay=False), required=False
+)
 @click.option(
     "--build-dir",
     "-d",
@@ -176,7 +271,9 @@ def analyze(log_file: str | None, build_dir: str | None, top: int) -> None:
 
 
 @main.command()
-@click.argument("ninja_file", type=click.Path(exists=True, dir_okay=False), required=False)
+@click.argument(
+    "ninja_file", type=click.Path(exists=True, dir_okay=False), required=False
+)
 @click.option(
     "--build-dir",
     "-d",
@@ -315,21 +412,33 @@ def graph(
     help="Include dependency graph in report.",
 )
 @click.option(
-    "--resources", type=click.Path(exists=True, file_okay=False, path_type=Path),
+    "--resources",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Directory of compiler resource records produced by capture.",
 )
 @click.option(
-    "--wheel", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    "--wheel",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="Built wheel to inspect for download and installed-size breakdowns.",
 )
 @click.option("--site-url", help="Published report URL; enables instant navigation.")
-@click.option("--ninja-jobs", type=click.IntRange(min=0), help="Job limit used for the measured build (0: unlimited). Annotates the report; does not run or configure Ninja.")
 @click.option(
-    "--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    "--ninja-jobs",
+    type=click.IntRange(min=0),
+    help="Job limit used for the measured build (0: unlimited). Annotates the report; does not run or configure Ninja.",
+)
+@click.option(
+    "--config",
+    "config_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="General report configuration. Defaults to build_anatomy.toml in the current directory, if present.",
 )
-@click.option("--profile", type=click.Choice(["auto", "meson", "meson-python", "cmake", "scikit-build-core"]), default="auto",
-              help="Analysis profile; automatic detection keeps ambiguous modules native.")
+@click.option(
+    "--profile",
+    type=click.Choice(["auto", "meson", "meson-python", "cmake", "scikit-build-core"]),
+    default="auto",
+    help="Analysis profile; automatic detection keeps ambiguous modules native.",
+)
 def report(
     build_dir: str,
     output_dir: str,
@@ -361,12 +470,24 @@ def report(
     from .pipeline import BuildInputs, read_inputs, analyze, render
 
     try:
-        snapshot = read_inputs(BuildInputs(
-            build_path, resources, wheel, profile=profile, settings=settings, ninja_jobs=ninja_jobs,
-        ))
+        snapshot = read_inputs(
+            BuildInputs(
+                build_path,
+                resources,
+                wheel,
+                profile=profile,
+                settings=settings,
+                ninja_jobs=ninja_jobs,
+            )
+        )
         build_report = analyze(snapshot, title=title)
-        site_path = render(snapshot, build_report, output_path,
-                           site_url=site_url, include_graph=include_graph)
+        site_path = render(
+            snapshot,
+            build_report,
+            output_path,
+            site_url=site_url,
+            include_graph=include_graph,
+        )
     except (OSError, ValueError, KeyError) as exc:
         raise click.ClickException(str(exc)) from exc
 

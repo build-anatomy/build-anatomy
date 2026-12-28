@@ -66,7 +66,17 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
 
     # Capture the exact merge-base → head diff, not GitHub's moving PR state.
     changed = subprocess.check_output(
-        ["git", "diff", "--name-status", "-z", "--find-renames", "--no-ext-diff", base, head, "--"],
+        [
+            "git",
+            "diff",
+            "--name-status",
+            "-z",
+            "--find-renames",
+            "--no-ext-diff",
+            base,
+            head,
+            "--",
+        ],
         cwd=destination,
     )
     return {
@@ -156,8 +166,13 @@ def analyze(output: Path, report_dir: Path, title: str, *, site_url=None) -> dic
     from .analysis import analyze_run
 
     wheels = list((output / "wheels").glob("*.whl"))
-    return analyze_run(output, report_dir, title, site_url=site_url,
-                       wheel=wheels[0] if wheels else None)
+    return analyze_run(
+        output,
+        report_dir,
+        title,
+        site_url=site_url,
+        wheel=wheels[0] if wheels else None,
+    )
 
 
 def run(
