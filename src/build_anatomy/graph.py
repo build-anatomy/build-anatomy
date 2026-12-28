@@ -215,12 +215,51 @@ def render_graph(
 
     # Render to image format
     # graphviz.render() adds the extension automatically
-    rendered = dot.render(
-        str(output_path.with_suffix("")),
-        format=format,
-        cleanup=True,  # Remove intermediate DOT file
-    )
+    try:
+        rendered = dot.render(
+            str(output_path.with_suffix("")),
+            format=format,
+            cleanup=True,
+        )
+    except graphviz.ExecutableNotFound as exc:
+        raise RuntimeError(DOT_GUIDANCE) from exc
     return Path(rendered)
+
+
+DOT_GUIDANCE = (
+    "Graphviz 'dot' is not available. Install Graphviz and put dot on PATH, "
+    "or use --no-graph for reports (--format dot for graph source)."
+)
+
+
+def require_dot() -> None:
+    import shutil
+
+    if shutil.which("dot") is None:
+        raise RuntimeError(DOT_GUIDANCE)
+
+
+def resolve_graph_policy(
+    request: bool | None, has_graph: bool
+) -> tuple[bool, str | None]:
+    """Resolve once per report; disabled/log-only reports never probe tools.
+
+    Only absence is optional. A present but broken renderer must still surface
+    its error, rather than silently presenting an incomplete successful report.
+    """
+    if request is False or not has_graph:
+        return False, None
+    try:
+        require_dot()
+    except RuntimeError:
+        if request is True:
+            raise
+        import click
+
+        note = "Dependency diagrams omitted: Graphviz 'dot' is not installed. Dependency analysis is still available."
+        click.echo("Warning: " + note, err=True)
+        return False, note
+    return True, None
 
 
 def get_build_times_from_log(log_analysis: dict) -> dict[str, float]:

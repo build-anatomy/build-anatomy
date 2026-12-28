@@ -38,7 +38,7 @@ src/build_anatomy/
 ├── graph.py            # Graphviz dependency visualization
 ├── report.py           # Report data model and markdown sections
 ├── site_generator.py   # Zensical site generation
-├── timeline.py         # Static PNG timeline visualization (matplotlib)
+├── timeline.py         # Standalone SVG timeline visualization
 └── tracing.py          # Chrome trace format (trace.json) generation
 
 src/build_anatomy/_vendor/ninjatracing/  # Vendored log converter
@@ -62,7 +62,6 @@ src/build_anatomy/_vendor/ninjatracing/  # Vendored log converter
 
 Managed via pixi.toml. Key dependencies:
 - click (CLI)
-- pandas (data analysis)
 - graphviz (visualization)
 - zensical (report generation)
 

@@ -2,7 +2,7 @@
 
 import json
 
-import pandas as pd
+from build_anatomy.model import Action
 import pytest
 
 from build_anatomy.ninja_parser import parse_ninja_file
@@ -17,21 +17,18 @@ def manifest(tmp_path, text):
 
 
 def log(*commands):
-    rows = []
-    for i, (outputs, start, end) in enumerate(commands):
-        for output in outputs.split(","):
-            rows.append(
-                {
-                    "command_id": i,
-                    "build_id": 0,
-                    "target": output,
-                    "start_ms": int(start * 1000),
-                    "end_ms": int(end * 1000),
-                }
-            )
-    return pd.DataFrame(
-        rows, columns=["command_id", "build_id", "target", "start_ms", "end_ms"]
-    )
+    return [
+        Action(
+            str(i),
+            outputs=outputs.split(","),
+            state="success",
+            start_ns=round(start * 1e9),
+            end_ns=round(end * 1e9),
+            duration_ns=round((end - start) * 1e9),
+            clock="invocation-0",
+        )
+        for i, (outputs, start, end) in enumerate(commands)
+    ]
 
 
 def test_dependency_path_slack_and_observed_wait_are_separate(tmp_path):
@@ -226,7 +223,7 @@ def test_zero_duration_empty_and_combined_invocations(tmp_path):
         assert data["average_jobs"] == 0
         assert "nan" not in render_parallelism(data).lower()
     frame = log(("a", 0, 1), ("b", 1, 2))
-    frame.loc[1, "build_id"] = 1
+    frame[1].clock = "invocation-1"
     assert analyze_parallelism(frame)["model"]["status"] == "inconsistent"
 
 

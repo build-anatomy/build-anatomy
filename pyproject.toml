@@ -20,11 +20,8 @@ authors = [
 dependencies = [
     "jsonschema>=4.23,<5",
     "click>=8.1",
-    "rich>=13.0",
-    "pandas>=2.0",
     "packaging>=23",
     "graphviz>=0.20",
-    "matplotlib>=3.7",
     "zensical>=0.1.7",
 ]
 

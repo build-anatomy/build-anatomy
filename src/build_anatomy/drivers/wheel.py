@@ -101,9 +101,61 @@ def verify_cmake_release(build: Path) -> dict:
     return {"configuration": "Release", "generator": "Ninja", "compile_flags": flags}
 
 
+def check_wheel_python(
+    python: str, environment: dict[str, str], *, default: bool
+) -> None:
+    """Check only the selected wheel interpreter, without installing anything.
+
+    uv tool environments need not contain pip. Report generation never calls
+    this check and continues to use the analyzer's own renderer interpreter.
+    """
+    selected = (
+        "default analyzer interpreter" if default else "explicit --python interpreter"
+    )
+    label = f"{selected} {python!r}"
+    probe = [
+        python,
+        "-c",
+        "import importlib.util; print('pip-present' if importlib.util.find_spec('pip') else 'pip-missing')",
+    ]
+    try:
+        result = subprocess.run(probe, env=environment, text=True, capture_output=True)
+    except OSError as exc:
+        raise ValueError(
+            f"Cannot execute wheel-building {label}: {exc}. Select a working Python with --python."
+        ) from exc
+    status = result.stdout.strip()
+    if result.returncode or status not in {"pip-present", "pip-missing"}:
+        detail = (result.stderr or result.stdout).strip()
+        raise ValueError(
+            f"Invalid wheel-building {label}: {detail or 'Python probe failed'}. Select a working Python with --python."
+        )
+    remedy = (
+        "Select a prepared interpreter containing pip with --python .venv/bin/python."
+    )
+    if default:
+        remedy += " For an isolated uv tool, use uvx --with pip build-anatomy build ... instead."
+    else:
+        remedy += " Adding --with pip to uvx does not change this separately selected interpreter."
+    if status == "pip-missing":
+        raise ValueError(f"pip is not installed in the {label}. {remedy}")
+    # Use -m, never PATH's pip, with the same environment as the actual build.
+    result = subprocess.run(
+        [python, "-m", "pip", "--version"],
+        env=environment,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()
+        raise ValueError(
+            f"pip is installed but failed in the {label}: {detail or 'pip --version failed'}. Repair pip in that environment. {remedy}"
+        )
+
+
 def build_wheel(
     source: str | Path,
-    python: str | Path,
+    python: str | Path | None,
     build_dir: Path,
     output: Path,
     *,
@@ -126,7 +178,9 @@ def build_wheel(
     if profile not in BACKENDS:
         raise ValueError(f"Unsupported wheel profile {profile}")
     build_dir, output = Path(build_dir).resolve(), Path(output).resolve()
-    python = str(Path(python).absolute())
+    default_python = python is None
+    # Resolving a venv's symlink would silently select its base installation.
+    python = str(Path(python or sys.executable).absolute())
     if build_dir == output or output.is_relative_to(build_dir):
         raise ValueError("Output directory must not be inside the build directory")
     if (
@@ -152,8 +206,14 @@ def build_wheel(
     )
     if profile == "meson-python" and any(not a.startswith("-D") for a in setup_args):
         raise ValueError("Meson wheel setup arguments must be -D options")
-    output.mkdir(parents=True, exist_ok=True)
     temporary = output / "pip-temp"
+    env = dict(os.environ if environment is None else environment)
+    env["PATH"] = str(Path(python).parent) + os.pathsep + env.get("PATH", "")
+    env.update(CCACHE_DISABLE="1", SCCACHE_DISABLE="1", TMPDIR=str(temporary))
+    if profile == "scikit-build-core":
+        env["CMAKE_GENERATOR"] = "Ninja"
+    check_wheel_python(python, env, default=default_python)
+    output.mkdir(parents=True, exist_ok=True)
     temporary.mkdir()
     args = [
         python,
@@ -184,11 +244,6 @@ def build_wheel(
     elif jobs is not None:
         args.append(f"-Ccompile-args=-j{jobs}")
     args += options
-    env = dict(os.environ if environment is None else environment)
-    env["PATH"] = str(Path(python).parent) + os.pathsep + env.get("PATH", "")
-    env.update(CCACHE_DISABLE="1", SCCACHE_DISABLE="1", TMPDIR=str(temporary))
-    if profile == "scikit-build-core":
-        env["CMAKE_GENERATOR"] = "Ninja"
     config = {
         "command": args,
         "log": str(output / "wheel.log"),
@@ -270,7 +325,7 @@ def build_wheel(
         if not isolation:
             dependencies.update(
                 subprocess.check_output(
-                    [python, "-m", "pip", "list", "--format=freeze"], text=True
+                    [python, "-m", "pip", "list", "--format=freeze"], text=True, env=env
                 ).splitlines()
             )
         from .common import _output
@@ -337,9 +392,13 @@ def run_local(
     compilers=None,
     settings=None,
     site_url=None,
-    include_graph=True,
+    include_graph=None,
     isolation=True,
 ):
+    if include_graph is True:
+        from ..graph import require_dot
+
+        require_dot()
     if output.exists():
         raise ValueError("Use a new output directory")
     if targets:

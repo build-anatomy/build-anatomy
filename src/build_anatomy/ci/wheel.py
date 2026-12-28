@@ -2,7 +2,7 @@
 
 The controller mounts source/results at their host absolute paths so resource
 records can be matched on the host. This module imports only stdlib and capture;
-NumPy/pandas/Zensical belong to the separate, trusted report environment.
+Zensical and the analysis stack belong to the separate, trusted report environment.
 """
 
 from __future__ import annotations

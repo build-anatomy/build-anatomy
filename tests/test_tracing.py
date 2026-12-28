@@ -75,5 +75,23 @@ def test_same_command_at_different_times(tmp_path: Path) -> None:
     log = tmp_path / ".ninja_log"
     log.write_text("# ninja log v7\n0\t10\t0\ta\taaa\n10\t20\t0\tb\taaa\n")
     df = parse_ninja_log(log)
-    assert df["command_id"].nunique() == 2
+    assert len({a.id for a in df}) == 2
     assert len(json.loads(generate_trace_json(log, tmp_path).read_text())) == 2
+
+
+def test_trace_resource_details_use_only_accepted_measurements():
+    from build_anatomy.model import Action, ResourceObservation
+    from build_anatomy.tracing import action_events
+
+    action = Action("compile", outputs=["a.o"], start_ns=0, end_ns=1_000_000_000)
+    record = ResourceObservation(
+        "capture",
+        action_id="compile",
+        association="accepted",
+        compiler_cpu_ns=500_000_000,
+        peak_process_rss_bytes=2**20,
+    )
+    (event,) = action_events([action], [record])
+    assert event["args"] == {"Compiler CPU (s)": 0.5, "Peak process RSS (MiB)": 1}
+    record.association = "unmatched"
+    assert action_events([action], [record])[0]["args"] == {}

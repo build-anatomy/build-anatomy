@@ -207,3 +207,39 @@ def test_report_passes_wheel_size(sample_build_dir: Path, monkeypatch) -> None:
     assert reports[0].wheel_path == wheel
     assert reports[0].wheel_size_bytes == wheel.stat().st_size
     assert reports[0].parallelism["configured_jobs"] == 8
+
+
+def test_help_and_version_do_not_import_analysis_stack():
+    import subprocess
+    import sys
+
+    # Fail on the import itself; startup tests must not use timing thresholds.
+    script = """
+import sys
+class Block:
+    def find_spec(self, name, *args):
+        if name.split('.')[0] in {'pandas', 'numpy', 'rich', 'graphviz', 'jsonschema', 'pyarrow', 'zensical'} or name in {'build_anatomy.analyzer', 'build_anatomy.pipeline', 'build_anatomy.site_generator'}:
+            raise AssertionError('Unexpected eager import: ' + name)
+sys.meta_path.insert(0, Block())
+from build_anatomy.cli import main
+main()
+"""
+    for args in (["--help"], ["--version"], ["report", "--help"], ["build", "--help"]):
+        result = subprocess.run(
+            [sys.executable, "-c", script, *args], capture_output=True, text=True
+        )
+        assert result.returncode == 0, result.stderr
+
+
+def test_literal_brackets_and_click_color(tmp_path):
+    path = tmp_path / "[green]literal[/green]"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# ninja log v7\n0\t5\t0\tx.o\ta\n")
+    from click.testing import CliRunner
+    from build_anatomy.cli import main
+
+    plain = CliRunner().invoke(main, ["analyze", str(path)])
+    colored = CliRunner().invoke(main, ["analyze", str(path)], color=True)
+    assert plain.exit_code == colored.exit_code == 0
+    assert str(path) in plain.output and str(path) in colored.output
+    assert "\x1b[" not in plain.output and "\x1b[" in colored.output

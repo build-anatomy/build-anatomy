@@ -75,9 +75,10 @@ class BuildReport:
     build_machine_cpu: str | None = None
 
     # Generated assets
+    graph_note: str | None = None
     graph_svg_path: Path | None = None
     trace_json_path: Path | None = None
-    timeline_png_path: Path | None = None
+    timeline_path: Path | None = None
     trace_events: list[dict] | None = None
 
     @classmethod
@@ -103,7 +104,7 @@ class BuildReport:
         title="Build Report",
         wheel_path=None,
         ninja_jobs=None,
-        log_df=None,
+        actions=None,
         metadata=None,
         profile="auto",
         run=None,
@@ -117,7 +118,7 @@ class BuildReport:
             build_dir,
             wheel_path,
             ninja_jobs,
-            log_df,
+            actions,
             metadata,
             profile,
             run,
@@ -409,7 +410,7 @@ class SummarySection:
         if report.trace_json_path and report.trace_json_path.exists():
             trace_data = report.trace_json_path.read_text()
             lines.extend(
-                self._generate_perfetto_section(trace_data, report.timeline_png_path)
+                self._generate_perfetto_section(trace_data, report.timeline_path)
             )
 
         if report.slowest_targets:
@@ -436,16 +437,18 @@ class SummarySection:
         return "\n".join(lines)
 
     def _generate_perfetto_section(
-        self, trace_data: str, timeline_png_path: Path | None = None
+        self, trace_data: str, timeline_path: Path | None = None
     ) -> list[str]:
         """Generate the Perfetto trace viewer section with embedded trace data.
 
         Args:
             trace_data: JSON string of the trace data to embed
-            timeline_png_path: Optional path to the timeline PNG image
+            timeline_path: Optional path to the timeline SVG image
         """
         # JavaScript for opening trace in Perfetto via postMessage
         # Trace data is embedded directly to work with file:// protocol
+        # Escape HTML's script terminator even inside JSON string values.
+        trace_data = trace_data.replace("<", "\\u003c")
         perfetto_js = f"""
 <script>
 const TRACE_DATA = {trace_data};
@@ -500,11 +503,12 @@ function openInPerfetto() {{
             "",
         ]
 
-        # Add timeline PNG if available
-        if timeline_png_path and timeline_png_path.exists():
+        # Embed generated SVG as a separate document: hover titles remain usable.
+        if timeline_path and timeline_path.exists():
             lines.extend(
                 [
-                    f"![Build Timeline]({timeline_png_path.name})",
+                    ' <object type="image/svg+xml" data="timeline.svg" style="width:100%" aria-label="Build timeline"></object>',
+                    "[Download timeline SVG](timeline.svg)",
                     "",
                 ]
             )
@@ -720,6 +724,8 @@ class DependencySection:
 
             lines.append("")
 
+        if report.graph_note:
+            lines.extend([report.graph_note, ""])
         # Include graph if available
         if report.graph_svg_path:
             lines.extend(

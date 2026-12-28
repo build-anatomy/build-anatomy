@@ -2,33 +2,38 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    import pandas as pd
+from dataclasses import replace
+from collections.abc import Iterable
 
 from . import Action, ResourceObservation, Dependency
 
 
-def collect_actions(frame: pd.DataFrame | None, timing: dict | None, ninja=None):
-    actions: list[Action] = []
-    by_output: dict[str, list[str]] = {}
-    if frame is not None:
-        for number, (_, rows) in enumerate(frame.groupby("command_id", sort=False)):
-            first = rows.iloc[0]
-            action = Action(
-                id=f"execution-{number}",
-                outputs=sorted(rows["target"].tolist()),
-                state="success",
-                start_ns=int(first["start_ms"]) * 1_000_000,
-                end_ns=int(first["end_ms"]) * 1_000_000,
-                duration_ns=int(first["duration_ms"]) * 1_000_000,
-                clock=f"ninja-invocation-{first['build_id']}",
-                resolution_ns=1_000_000,
-            )
-            actions.append(action)
-            for output in action.outputs:
-                by_output.setdefault(output, []).append(action.id)
+def action_indexes(
+    actions: Iterable[Action],
+) -> tuple[dict[str, Action], dict[str, set[str]]]:
+    """Index top-level measured work without collapsing repeated output names."""
+    by_id = {
+        a.id: a for a in actions if a.duration_ns is not None and a.parent_id is None
+    }
+    by_output: dict[str, set[str]] = {}
+    for action in by_id.values():
+        for output in action.outputs:
+            by_output.setdefault(output, set()).add(action.id)
+    return by_id, by_output
+
+
+def cumulative_work_ns(
+    by_id: dict[str, Action], by_output: dict[str, set[str]], outputs: Iterable[str]
+) -> int:
+    # Union execution identities, not filenames: one command may emit many
+    # outputs and an output may be written by more than one execution.
+    ids = {i for output in outputs for i in by_output.get(output, ())}
+    return sum(by_id[i].duration_ns or 0 for i in ids)
+
+
+def collect_actions(executions: list[Action] | None, timing: dict | None, ninja=None):
+    actions = [replace(a) for a in executions or []]
+    by_id, by_output = action_indexes(actions)
     nodes: dict[str, str] = {}
     dependencies = []
     if ninja is not None:
@@ -36,8 +41,8 @@ def collect_actions(frame: pd.DataFrame | None, timing: dict | None, ninja=None)
             node = f"command-{i}"
             for output in stmt.outputs:
                 nodes[output] = node
-            executions = {i for o in stmt.outputs for i in by_output.get(o, [])}
-            if not executions:
+            matched_ids = {i for o in stmt.outputs for i in by_output.get(o, [])}
+            if not matched_ids:
                 actions.append(
                     Action(
                         id=f"configured-{i}",
@@ -47,11 +52,11 @@ def collect_actions(frame: pd.DataFrame | None, timing: dict | None, ninja=None)
                         graph_node=node,
                     )
                 )
-            for action in actions:
-                if action.id in executions:
-                    action.graph_node = node
-                    action.inputs = list(stmt.inputs)
-                    action.kind = stmt.rule
+            for action_id in matched_ids:
+                action = by_id[action_id]
+                action.graph_node = node
+                action.inputs = list(stmt.inputs)
+                action.kind = stmt.rule
         for i, stmt in enumerate(ninja.build_statements):
             for kind, values in (
                 ("explicit", stmt.inputs),
@@ -75,7 +80,7 @@ def collect_actions(frame: pd.DataFrame | None, timing: dict | None, ninja=None)
     }
     accepted = {}
     for action in actions:
-        record = measured.get(tuple(action.outputs))
+        record = measured.get(tuple(sorted(action.outputs)))
         # Raw capture already rejected repeated outputs and ambiguous matches.
         if record and action.state == "success":
             action.resource_ids = [record["capture_id"]]
@@ -85,37 +90,6 @@ def collect_actions(frame: pd.DataFrame | None, timing: dict | None, ninja=None)
         for r in (timing or {}).get("resource_observations", [])
     ]
     return actions, resources, dependencies
-
-
-def action_frame(actions: list[Action]) -> pd.DataFrame:
-    import pandas as pd
-
-    rows = []
-    for number, action in enumerate(actions):
-        if action.start_ns is None or action.end_ns is None:
-            continue
-        for output in action.outputs:
-            rows.append(
-                dict(
-                    start_ms=action.start_ns / 1_000_000,
-                    end_ms=action.end_ns / 1_000_000,
-                    duration_ms=(action.duration_ns or 0) / 1_000_000,
-                    target=output,
-                    command_id=number,
-                    build_id=action.clock,
-                )
-            )
-    return pd.DataFrame(
-        rows,
-        columns=[
-            "start_ms",
-            "end_ms",
-            "duration_ms",
-            "target",
-            "command_id",
-            "build_id",
-        ],
-    )
 
 
 def action_totals(actions: list[Action], resources: list[ResourceObservation]) -> dict:

@@ -8,14 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-import pandas as pd
 
 from .analyzer import parse_ninja_log, analyze_log_records
 from .ninja_parser import NinjaBuildFile, parse_ninja_file
 from .report import BuildReport
 from .build_metadata import BuildMetadata
 from .buildsystems import read_metadata
-from .model import BuildRun
+from .model import Action, BuildRun
 
 
 @dataclass
@@ -33,7 +32,7 @@ class BuildInputs:
 class BuildSnapshot:
     inputs: BuildInputs
     ninja: NinjaBuildFile | None
-    executions: pd.DataFrame | None
+    executions: list[Action] | None
     timing: dict | None
     metadata: BuildMetadata
     run: BuildRun | None = None
@@ -76,7 +75,7 @@ def derive(snapshot: BuildSnapshot):
         build_dir=inputs.build_dir,
         wheel_path=inputs.wheel,
         ninja_jobs=inputs.ninja_jobs,
-        log_df=snapshot.executions,
+        actions=snapshot.executions,
         metadata=snapshot.metadata,
         profile=inputs.profile,
         run=snapshot.run,
@@ -160,32 +159,28 @@ def render(
     output: Path,
     *,
     site_url: str | None = None,
-    include_graph: bool = True,
+    include_graph: bool | None = None,
     build: bool = True,
 ) -> Path:
-    from .graph import generate_dot, render_graph, get_build_times_from_log
+    from .graph import get_build_times_from_log
     from .site_generator import generate_site
 
     report.site_url = site_url
     times = get_build_times_from_log(snapshot.timing) if snapshot.timing else None
-    if include_graph and snapshot.ninja:
-        (output / "docs").mkdir(parents=True, exist_ok=True)
-        report.graph_svg_path = render_graph(
-            generate_dot(snapshot.ninja, build_times=times),
-            output / "docs/deps",
-            format="svg",
-        )
     log = None
     if snapshot.run is not None:
         from .tracing import action_events
 
-        report.trace_events = action_events(snapshot.run.actions)
+        report.trace_events = action_events(
+            snapshot.run.actions, snapshot.run.resources
+        )
     else:
         log = snapshot.inputs.build_dir / ".ninja_log"
     return generate_site(
         report,
         output,
         build=build,
+        include_graph=include_graph,
         ninja_build=snapshot.ninja,
         build_times=times,
         ninja_log_path=log if log is not None and log.exists() else None,
@@ -196,7 +191,7 @@ def from_run(run: BuildRun) -> BuildSnapshot:
     """Adapt validated observations without opening their recorded paths."""
     from .build_metadata import BuildPaths
     from .ninja_parser import BuildStatement
-    from .model.actions import action_frame, action_totals
+    from .model.actions import action_totals
 
     data = run.extensions["build-anatomy/1"]["data"]
     meta = data["metadata"]
@@ -256,11 +251,10 @@ def from_run(run: BuildRun) -> BuildSnapshot:
     wheel = next((a for a in run.artifacts if a.kind == "wheel"), None)
     if wheel:
         inputs.wheel = Path(wheel.path)  # logical display name, never read
-    frame = action_frame(run.actions)
     return BuildSnapshot(
         inputs,
         ninja,
-        frame if measurements else None,
+        run.actions if measurements else None,
         timing if measurements else None,
         metadata,
         run,

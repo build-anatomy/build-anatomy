@@ -52,7 +52,7 @@ def analyze_observations(
     build_dir=None,
     wheel_path=None,
     ninja_jobs=None,
-    log_df=None,
+    actions=None,
     metadata=None,
     profile="auto",
     run=None,
@@ -114,17 +114,17 @@ def analyze_observations(
 
         load_dependencies(build_dir, ninja_build)
 
-    if log_df is not None or (
+    if actions is not None or (
         run is None and build_dir and (build_dir / ".ninja_log").exists()
     ):
         from .analyzer import parse_ninja_log
         from .parallelism import analyze_parallelism
 
-        if log_df is None:
+        if actions is None:
             assert build_dir is not None
-            log_df = parse_ninja_log(build_dir / ".ninja_log")
+            actions = parse_ninja_log(build_dir / ".ninja_log")
         report.parallelism = analyze_parallelism(
-            log_df,
+            actions,
             ninja_build,
             jobs=ninja_jobs
             if ninja_jobs is not None
@@ -169,7 +169,7 @@ def analyze_observations(
         metadata,
         report.native_analysis,
         ninja_build,
-        log_df,
+        actions,
         build_dir,
         report.profile,
         explicit_python=profile == "meson-python",

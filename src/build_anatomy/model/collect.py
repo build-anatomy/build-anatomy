@@ -170,7 +170,7 @@ def collect_run(snapshot: BuildSnapshot) -> BuildRun:
         machine.os = machine.os or recorded.get("system")
         machine.architecture = machine.architecture or recorded.get("cpu_family")
     reasons = []
-    if snapshot.executions is None or snapshot.executions.empty:
+    if not snapshot.executions:
         reasons.append("timing-unavailable")
     if snapshot.ninja is None:
         reasons.append("graph-unavailable")

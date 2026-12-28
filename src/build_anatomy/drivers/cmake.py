@@ -22,10 +22,14 @@ def run_native(
     compilers=None,
     settings=None,
     site_url=None,
-    include_graph=True,
+    include_graph=None,
     title=None,
 ) -> int:
     source, build_dir, output = source.resolve(), build_dir.resolve(), output.resolve()
+    if include_graph is True:
+        from ..graph import require_dot
+
+        require_dot()
     if not (source / "CMakeLists.txt").is_file():
         raise ValueError(f"No CMakeLists.txt in {source}")
     if build_dir.exists() or output.exists():

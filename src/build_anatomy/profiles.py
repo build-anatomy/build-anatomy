@@ -42,7 +42,7 @@ def project_extensions(
     metadata,
     native,
     build,
-    log_df,
+    actions,
     build_dir,
     profile,
     *,
@@ -54,7 +54,7 @@ def project_extensions(
         from .python_artifacts import cmake_extensions
 
         return cmake_extensions(
-            metadata, native, build, build_dir, wheel_contents, log_df, outputs=outputs
+            metadata, native, build, build_dir, wheel_contents, actions, outputs=outputs
         )
     if profile != "meson-python":
         return []
@@ -64,9 +64,9 @@ def project_extensions(
         # Explicit Python context permits the historical untagged-name fallback.
         return (
             analyze_extension_modules(
-                build, log_df, build_dir, metadata, outputs=outputs
+                build, actions, build_dir, metadata, outputs=outputs
             )
-            if build is not None and log_df is not None
+            if build is not None and actions is not None
             else []
         )
     work = {t["id"]: t for t in (native or {}).get("targets", [])}

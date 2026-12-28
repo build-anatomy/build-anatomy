@@ -349,6 +349,9 @@ def main() -> None:
         )
         smoke_install(wheel, work / "wheel-install", project["version"], report=True)
         smoke_install(sdist, work / "sdist-install", project["version"], report=False)
+        from uv_smoke import smoke
+
+        smoke(wheel, work / "uv-install", project["version"])
         # Export only after every check passes. A failed run cannot leave stale
         # or half-validated artifacts for the release job to upload.
         output.parent.mkdir(parents=True, exist_ok=True)
