@@ -75,28 +75,30 @@ original paths. All raw targets remain available in the JSON and full reports.
 
 ### Hosting and downloads
 
-Both **Build Reports** and **PR Build Report** have a `deploy` job with an explicit
-`needs` dependency on their build jobs. They call the reusable **Publish Reports**
-workflow within the same workflow run; there is no separate `workflow_run`
-trigger. Configure this repository's Pages source as **GitHub Actions** once.
-The publisher reconstructs the site from retained artifacts, keeping the latest
-release/dev reports for each package and up to ten recent PR reports, under:
+**CI** is the sole Pages publisher, after validation passes on a push to `main`.
+The report workflows only upload artifacts. Configure the repository's Pages
+source as **GitHub Actions** once. Main CI calls the reusable **Publish Reports**
+workflow to rebuild the documentation and assemble the latest retained release/dev
+reports and up to ten recent PR reports, under:
 
 ```text
 prs/OWNER/REPOSITORY/PR/RUN_ID-ATTEMPT/ARCHITECTURE/
 ```
 
-The existing package build workflow uses the same publisher, so neither kind of
-report overwrites the other. Publication is serialized and bounded below the
-Pages size limit. Reports disappear from the catalog after their underlying
-artifacts expire and the next publication runs. The publisher checks the
-originating repository, default branch, event, and workflow for every artifact;
-it extracts static files and never executes artifact scripts or PR code.
-The build jobs have read-only permissions; only the dependent deployment job
-can deploy. Deployment runs only for default-branch scheduled catalog or manual builds, including
-partial build failures, and is skipped for pull-request validation and cancelled
-runs. The publisher accepts completed historical runs and the explicitly supplied
-current run, whose build jobs have finished but whose deployment is still active.
+New PR reports are downloadable immediately. Their public links appear at the
+next main deployment. To publish sooner, rerun the latest successful main CI
+run, including assembly; retrying only the final Pages deploy job reuses the
+previous site artifact. This does not rebuild upstream projects.
+
+The publisher reconstructs the whole site, so documentation and reports do not
+overwrite one another. Publication is serialized and bounded below the Pages
+size limit. Reports disappear from the catalog after their underlying artifacts
+expire and the next publication runs. The publisher verifies repository, default
+branch, event and workflow for each artifact and accepts only completed report
+runs in this flow. It extracts static files without executing artifact scripts
+or PR code. Build jobs have read-only permissions; only main CI's dependent
+publication jobs receive Pages permissions. PR validation, manual report jobs
+and scheduled report jobs cannot deploy.
 
 Each manual run uploads two artifacts with 90-day retention:
 

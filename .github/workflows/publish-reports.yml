@@ -1,18 +1,12 @@
 name: Publish Reports
 
-# Called as a dependent job, not a second workflow_run-triggered run. This
-# keeps the build/upload -> deploy dependency visible in each caller's graph.
+# Only main CI calls this workflow, after its validation jobs pass.
 on:
   workflow_call:
-    inputs:
-      assemble_only:
-        type: boolean
-        default: false
 
 permissions: {}
 
-# One shared publisher reconstructs the complete catalog. Publishing a PR report
-# must not erase the existing package reports (or race another deployment).
+# Serialize complete-site deployments; docs and retained reports ship together.
 concurrency:
   group: publish-reports
   cancel-in-progress: false
@@ -20,9 +14,9 @@ concurrency:
 jobs:
   assemble:
     if: >-
+      github.event_name == 'push' &&
       github.ref_name == github.event.repository.default_branch &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'schedule' && github.workflow == 'Build Reports'))
+      github.workflow == 'CI'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
@@ -46,16 +40,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPORT_REPOSITORY: ${{ github.repository }}
-          REPORT_RUN_ID: ${{ github.run_id }}
-          ASSEMBLE_ONLY: ${{ inputs.assemble_only || false }}
         run: |
-          options=()
-          if [ "$ASSEMBLE_ONLY" = true ]; then
-            options+=(--require-complete-catalog)
-          fi
           pixi run python -m build_anatomy.ci.publish \
             --repository "$REPORT_REPOSITORY" --output combined-site --keep 10 \
-            --current-run "$REPORT_RUN_ID" "${options[@]}"
+            --allow-empty-catalog
       - name: Build and attach trusted documentation
         env:
           DOCS_PUBLIC_ROOT: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/

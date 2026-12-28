@@ -11,27 +11,35 @@ metrics apply only to Python projects.
 **Build Reports** runs 24 fresh Linux ARM64 builds every Tuesday at 04:23 UTC
 and on full manual dispatches. Release and dev share one runner per project
 (12 jobs). Select **native_demos** for a native-only refresh (six jobs, 12 builds).
-Ordinary main pushes and pull requests do not compile the showcase or deploy Pages.
-A main push therefore does **not** update the public site. To force a refresh,
-open **Actions → Build Reports → Run workflow**, select the default branch and
-leave **native_demos** unchecked, or run:
+Pull requests validate documentation without deploying. A successful **CI** run
+for a push to `main` builds the manual, assembles retained report artifacts and
+publishes the whole site. It does not compile any showcase projects.
+
+To refresh the measurements, open **Actions → Build Reports → Run workflow** on
+main, leaving **native_demos** unchecked, or run:
 
 ```bash
 gh workflow run build-reports.yml --ref main
 ```
 
-For landing-page and comparison changes, select **assemble_only** (or pass
-`-f assemble_only=true`) to reuse validated retained HTML without compiling.
-It cannot update individual report templates or charts. Both channels of every
-active project must already be retained; otherwise run a full refresh first.
-Do not combine it with **native_demos**.
+Weekly and manual report jobs only upload artifacts. New reports become public
+at the next main CI deployment. To publish newly completed reports sooner,
+rerun the latest successful main CI run; no new commit or upstream build is
+needed. Rerun its `deploy / assemble` job and dependent `deploy / publish` job,
+or rerun the whole CI workflow. Retrying only `deploy / publish` reuses its
+previously assembled site and therefore does not pick up new artifacts.
+Prefer the latest main run so its documentation and homepage sources are current.
 
-Overlapping refreshes queue rather than interrupt a publication. Report and data
-artifacts retain their 90-day lifetime; missing slots and reports older than two
-weeks produce publication warnings. The offline fixtures remain in regular CI. Publication waits for both matrices and
-retains each project's latest successful artifacts, including after partial
-failures or native-only refreshes. The separate PR comparison workflow remains
-**meson-python only**.
+The former `assemble_only` dispatch input has been removed. Assembly is now part
+of main CI. It warns about missing or stale report slots but can publish docs
+even before the first showcase build or after report artifacts have expired.
+
+Overlapping report refreshes queue rather than interrupt a build. Report and
+data artifacts retain their 90-day lifetime. The publisher selects each slot’s
+latest successful retained report from completed default-branch report workflows,
+including after partial failures and native-only refreshes. The separate PR
+comparison workflow remains **meson-python only**. All Pages deployments are
+serialized through the single publisher.
 
 Native reports publish at `native/{project}/{release,dev}/`; Python URLs remain
 `{package}/{release,dev}/`. FreeType, Matplotlib, PyWavelets and scikit-image are
@@ -169,17 +177,15 @@ release/dev selection, PR jobs and final catalog assembly are kept separate so
 they can move later. No hosted history, custom domain or new project routes are
 currently configured.
 
-## Documentation and rollout
+## Documentation publication
 
-The shared publisher builds the manual from its trusted source checkout after
-catalog assembly and installs it at `docs/index.html`. Both catalog and PR
-publications include it, with no second Pages deployment or upstream build.
+Main CI is the sole publisher. After all core validation jobs pass, its deploy
+job assembles retained reports, builds the manual from the same trusted checkout
+and installs it at `docs/index.html`. PRs test the docs but never deploy. Weekly
+and manual report workflows never build or publish the manual.
 The [publisher interface](https://github.com/build-anatomy/build-anatomy/blob/main/docs/ci-operations.md#documentation-publisher-interface)
 describes its static tree, base URL input and independent staging procedure.
 
-After merging documentation changes, dispatch **Build Reports** on main with
-`assemble_only=true` if all release/dev artifacts are retained. Otherwise use a
-full refresh; do not bypass the complete-catalog guard. Check the manual index,
-a deep guide, search and example links, then verify the manual survives the next
-manual PR-comparison publication. No repository settings change is required.
-Deploy the documentation before releasing metadata that links to it.
+No manual dispatch is needed after a docs merge. Check the main CI deployment,
+manual index, a deep guide, search and example links. Deploy the documentation
+before releasing package metadata that links to it.

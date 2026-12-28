@@ -14,7 +14,8 @@ accepts `--public-root https://example.test/` and needs no report collection,
 GitHub credentials, compiler or upstream source downloads. Essential assets are
 inside that output; it can later be transferred as a versioned artifact.
 
-The shared trusted publisher assembles the catalog first, builds documentation
+After all core checks pass on a push to main, the trusted CI publisher
+assembles retained reports first, builds documentation
 outside `combined-site/`, then runs:
 
 ```bash
@@ -25,7 +26,8 @@ This reserves `combined-site/docs/`, rejects collisions and symlinks, and checks
 the homepage/manual against the assembled tree before upload. It never uses docs
 sources or configuration from retained reports or PR artifacts. Missing optional
 example slots produce warnings during partial recovery; missing manual pages or
-assets fail. Both catalog and PR workflows use this same publisher.
+assets fail. Report workflows only upload artifacts; main CI is the only caller
+of this publisher. Documentation publication also works with no retained reports.
 
 To stage under a different root locally, first create a catalog entry point at
 `preview/index.html`, then:
@@ -42,11 +44,17 @@ installation; existing `docs/` content is never merged. No domain/DNS change is
 required, and the documentation builder contains no catalog recipes or collection
 logic. The default root remains the current project Pages location.
 
-## First documentation deployment
+## Deployment triggers
 
-After merging, dispatch **Build Reports** on main with `assemble_only=true` when
-the complete retained catalog is available. If slots have expired, use a full
-refresh rather than bypassing the guard. Check `/docs/`, a deep quickstart URL,
-search, homepage/example links and a subsequent manual PR-report publication.
-This is the existing single publisher; no separate docs deployment can erase
-reports. Deploy the manual before publishing release metadata pointing to it.
+PR CI builds and tests the docs without publishing. On a push/merge to main,
+CI waits for all core checks, then publishes the manual and retained reports
+together. No Build Reports dispatch is required for documentation changes.
+Scheduled and manual report jobs only upload artifacts; their new reports appear
+on the next main deployment. Rerun the latest successful main CI run (including
+assembly) to publish them sooner without a source change. Retrying just the final
+Pages deployment reuses its old site artifact.
+
+Check `/docs/`, a deep quickstart URL, search and homepage/example links after
+the first main deployment. Publish the manual before releasing metadata pointing
+to it. There is one serialized site publisher and no separate docs deployment
+that could erase the catalog. No upstream compilation occurs during publication.

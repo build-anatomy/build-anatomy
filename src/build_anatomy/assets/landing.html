@@ -81,7 +81,7 @@
           <ol class="setup-steps">
             <li><strong>Fork the repository and enable Actions.</strong> The manual workflow runs from your fork’s default branch.</li>
             <li><strong>Run “PR Build Report”.</strong> Choose a repository (<code>scipy</code>, <code>numpy</code>, or <code>owner/repo</code>), PR number, and native Linux architecture. Keep the baseline enabled for a comparison.</li>
-            <li><strong>Download or publish.</strong> Download the report artifact and open <code>index.html</code>. For hosting, set Pages → Source to “GitHub Actions”; the shared publisher assembles your report catalog.</li>
+            <li><strong>Download or publish.</strong> Download the report artifact and open <code>index.html</code>. With Pages set to “GitHub Actions”, the next successful main CI deployment adds it to the catalog. Rerun the latest main CI run to publish sooner.</li>
           </ol>
           <p class="setup-tip">The workflow supports <strong>meson-python projects only</strong>, with wheel profiles for SciPy and NumPy. Projects with additional build requirements may need a custom profile.</p>
           <a class="text-link" href="docs/operations/pr-reports/">Workflow setup and build details <span aria-hidden="true">↗</span></a>
