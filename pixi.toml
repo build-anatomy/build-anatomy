@@ -11,6 +11,8 @@ build = { cmd = "pip install -e . --no-build-isolation", depends-on = ["graphviz
 test = { cmd = "pytest tests/", depends-on = ["build"] }
 lint = "ruff check src/ tests/"
 format = "ruff format src/ tests/"
+format-check = "ruff format --check src tests"
+typecheck = "pyrefly check"
 ipython = "ipython"
 
 # Tasks that invoke `build-anatomy`. Assume `build` was run before
@@ -37,6 +39,7 @@ python-graphviz = ">=0.20"
 zensical = ">=0.1.7"
 matplotlib = ">=3.7"
 ninja = ">=1.13.2,<2"
+pyrefly = ">=1.5,<2"
 
 [feature.build-deps.dependencies]
 python = "*"

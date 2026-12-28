@@ -442,10 +442,12 @@ def compare_headers(
         new_units = {new_unit_keys[i] for i in new["unit_ids"]} if new else set()
         added, removed = new_units - old_units, old_units - new_units
         if added or removed:
+            item = new if new is not None else old
+            assert item is not None  # Iterating the union of both dictionaries.
             changes.append(
                 dict(
-                    path=(new or old)["path"],
-                    dependency=(new or old)["dependency"],
+                    path=item["path"],
+                    dependency=item["dependency"],
                     added=len(added),
                     removed=len(removed),
                     before=len(old_units),

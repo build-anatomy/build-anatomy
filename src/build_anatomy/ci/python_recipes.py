@@ -15,7 +15,6 @@ def profile_for(package: str) -> str:
 
 
 def settings(package: str, prefix: Path) -> tuple[list[str], dict[str, str]]:
-    prefix = str(prefix)
     common = [f"-DCMAKE_PREFIX_PATH={prefix}"]
     if package == "pyzmq":
         return common + [

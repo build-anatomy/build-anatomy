@@ -140,6 +140,7 @@ def generate_docs_directory(
                 (docs_dir / export).unlink(missing_ok=True)
                 (output_dir / "site" / export).unlink(missing_ok=True)
     if "build_targets" in selected:
+        assert report.native_analysis is not None
         from .native_page import render_target
         from .target_settings import TargetSettings
 

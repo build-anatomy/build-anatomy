@@ -22,6 +22,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.87.0
+          environments: workflow-lint
+
+      - name: Check workflow syntax
+        run: pixi run -e workflow-lint check-workflows
+
       - name: Verify action lockfile
         uses: github/gh-actions-lock@verify/v0.5.1
 

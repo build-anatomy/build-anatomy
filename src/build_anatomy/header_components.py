@@ -83,9 +83,8 @@ def _automatic(header: dict) -> tuple[str, str, str]:
     if header["kind"] == "system":
         return "system", "toolchain", "System / toolchain"
     local = key.startswith(("source:", "build:"))
-    relative = key.split(":", 1)[1] if local else None
     if local:
-        parts = relative.split("/")
+        parts = key.split(":", 1)[1].split("/")
         lower = [p.lower() for p in parts]
         for i, part in enumerate(lower[:-2]):
             if part in _VENDOR:

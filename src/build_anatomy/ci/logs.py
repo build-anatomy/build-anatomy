@@ -21,6 +21,7 @@ def run_logged(args: list[str], log: Path, *, cwd=None, env=None, on_line=None) 
             encoding="utf-8",
             errors="replace",
         ) as proc:
+            assert proc.stdout is not None  # stdout=PIPE above.
             for line in proc.stdout:
                 if on_line is not None:
                     on_line(line)

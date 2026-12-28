@@ -206,6 +206,7 @@ def build_wheel(
         str(config_path),
     ]
     start = time.monotonic()
+    metadata = None
     try:
         if capture:
             from ..capture import capture_build
@@ -236,6 +237,8 @@ def build_wheel(
             from ..buildsystems.cmake import read_metadata
 
             metadata = read_metadata(build_dir)
+            if metadata.paths.source is None:
+                raise ValueError("CMake metadata has no source root")
             source_root = Path(metadata.paths.source)
         else:
             from ..ci.wheel import verify_release
@@ -296,6 +299,7 @@ def build_wheel(
             jobs=jobs,
         )
         if profile == "scikit-build-core":
+            assert metadata is not None
             from ..python_artifacts import python_exports
 
             evidence["python_exports"] = {

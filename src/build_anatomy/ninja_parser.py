@@ -256,7 +256,7 @@ def parse_ninja_file(path: str | Path) -> NinjaBuildFile:
     root = path.parent
     result = NinjaBuildFile()
     active: set[Path] = set()
-    dynamic: list[tuple[BuildStatement, Mapping[str, str], dict[str, str]]] = []
+    dynamic: list[tuple[BuildStatement, ChainMap[str, str], dict[str, str]]] = []
 
     def read_file(filename: Path, variables: ChainMap, rules: ChainMap) -> None:
         filename = filename.resolve()

@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import pandas as pd
 
 from .analyzer import parse_ninja_log, analyze_log_records
-from .ninja_parser import parse_ninja_file
+from .ninja_parser import NinjaBuildFile, parse_ninja_file
 from .report import BuildReport
 from .build_metadata import BuildMetadata
 from .buildsystems import read_metadata
@@ -29,8 +30,8 @@ class BuildInputs:
 @dataclass
 class BuildSnapshot:
     inputs: BuildInputs
-    ninja: object
-    executions: object
+    ninja: NinjaBuildFile | None
+    executions: pd.DataFrame | None
     timing: dict | None
     metadata: BuildMetadata
 

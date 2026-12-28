@@ -136,6 +136,7 @@ class BuildReport:
             from .parallelism import analyze_parallelism
 
             if log_df is None:
+                assert build_dir is not None
                 log_df = parse_ninja_log(build_dir / ".ninja_log")
             report.parallelism = analyze_parallelism(
                 log_df,

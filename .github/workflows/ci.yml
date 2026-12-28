@@ -32,6 +32,12 @@ jobs:
       - name: Lint
         run: pixi run lint
 
+      - name: Check formatting
+        run: pixi run format-check
+
+      - name: Type check
+        run: pixi run typecheck
+
       - name: Test
         run: pixi run test
 

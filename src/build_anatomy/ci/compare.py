@@ -220,8 +220,10 @@ def target_table(
                         + "</ul>"
                     )
             why += "</details>"
+        name = b if b is not None else a
+        assert name is not None  # The row comes from at least one side.
         rows.append(
-            f"<tr><td>{target_label(b or a, full_path=tooltip)}{status}{why}</td>{values}</tr>"
+            f"<tr><td>{target_label(name, full_path=tooltip)}{status}{why}</td>{values}</tr>"
         )
     return table(
         [

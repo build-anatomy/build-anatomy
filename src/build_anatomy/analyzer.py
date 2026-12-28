@@ -156,7 +156,11 @@ def analyze_extension_modules(
             for output in stmt.outputs
         }
         log_df = log_df.assign(
-            command_id=[producers.get(target, (target,)) for target in log_df["target"]]
+            command_id=pd.Series(
+                [producers.get(target, (target,)) for target in log_df["target"]],
+                index=log_df.index,
+                dtype=object,
+            )
         )
 
     results: list[dict[str, Any]] = []

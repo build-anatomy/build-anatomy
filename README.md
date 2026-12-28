@@ -898,3 +898,9 @@ Archived pre-rename packaging sidecars remain readable; newly produced builds
 use `build-anatomy-packaging.json`. Report schemas and artifact identifiers are
 unchanged. Old Pages URLs do not redirect; update external links after the new
 deployment is verified.
+
+Development checks: `pixi run lint`, `pixi run format-check`, `pixi run typecheck`,
+and `pixi run test`. Type coverage and deferred modules are documented in
+[docs/typechecking.md](docs/typechecking.md). Run
+`pixi run -e workflow-lint lint-workflows` for actionlint and offline zizmor; CI
+also keeps the existing online zizmor audit and annotations.

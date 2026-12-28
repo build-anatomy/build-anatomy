@@ -159,7 +159,7 @@ def generate_timeline_image(
     )
     submodules = sorted(s for s in submodules_with_none if s is not None)
     cmap = plt.get_cmap(colormap)
-    submodule_colors: dict[str | None, str] = {}
+    submodule_colors: dict[str | None, str | tuple[float, float, float, float]] = {}
     color_idx = 0
     for submod in submodules:
         if submod == "submodules":

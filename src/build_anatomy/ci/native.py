@@ -209,8 +209,9 @@ def run(
             return status
         site = output / "run/report/site"
         document = json.loads((site / "metrics.json").read_text())
-        metadata["timings_s"] = document["metadata"]["timings_s"]
-        metadata["timings_s"]["checkout"] = checkout_s
+        timings = document["metadata"]["timings_s"]
+        timings["checkout"] = checkout_s
+        metadata["timings_s"] = timings
         info = read_metadata(output / "build", system)
         version = info.project_version
         if recipe.get("version_file"):

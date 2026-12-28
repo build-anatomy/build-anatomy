@@ -87,3 +87,9 @@ Managed via pixi.toml. Key dependencies:
   infer modules from all MODULE targets or join wheel members by basename.
 - Python catalogs select meson-python or scikit-build-core explicitly. The manylinux
   PR comparison workflow remains meson-python-only. Preserve old Meson manifests.
+
+Development checks: `pixi run lint`, `pixi run format-check`, `pixi run typecheck`,
+and `pixi run test`. Type coverage and deferred modules are documented in
+[docs/typechecking.md](docs/typechecking.md). Run
+`pixi run -e workflow-lint lint-workflows` for actionlint and offline zizmor; CI
+also keeps the existing online zizmor audit and annotations.

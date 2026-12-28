@@ -109,7 +109,8 @@ def package_entry(manifest: dict, package: str, channel: str, run: dict) -> dict
     if (
         package not in PACKAGES
         or manifest.get("profile", default) != profile
-        or manifest.get("backend", BACKENDS.get(default)) != BACKENDS[profile]
+        or manifest.get("backend", BACKENDS[default] if default is not None else None)
+        != BACKENDS[profile]
     ):
         raise ValueError("Package backend does not match the trusted recipe")
     if (
@@ -307,6 +308,9 @@ def publish(
                     entry = native_entry(manifest, *native_key, run)
                     path = entry["path"]
                 else:
+                    assert (
+                        package_key is not None
+                    )  # Non-package names were filtered above.
                     package, channel = package_key
                     if channel == "legacy":
                         entry = {

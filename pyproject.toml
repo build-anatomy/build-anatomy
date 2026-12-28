@@ -53,3 +53,20 @@ force-exclude = true
 [tool.ruff.lint]
 # Keep the lint baseline explicit across Ruff upgrades.
 select = ["E4", "E7", "E9", "F"]
+
+[tool.pyrefly]
+python-version = "3.11"
+project-includes = ["src/build_anatomy/**/*.py"]
+# Complete-module baseline; deferred modules and counts are in docs/typechecking.md.
+project-excludes = [
+    "src/build_anatomy/_vendor/**",
+    "src/build_anatomy/ci/wheel.py",
+    "src/build_anatomy/compiler_dependencies.py",
+    "src/build_anatomy/diagnostics.py",
+    "src/build_anatomy/drivers/common.py",
+    "src/build_anatomy/native_targets.py",
+    "src/build_anatomy/parallelism.py",
+    "src/build_anatomy/profiles.py",
+    "src/build_anatomy/target_settings.py",
+    "src/build_anatomy/wheel_size.py",
+]
