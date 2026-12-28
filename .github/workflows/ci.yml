@@ -12,6 +12,21 @@ permissions:
   contents: read
 
 jobs:
+  distributions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.87.0
+          environments: dist
+
+      - name: Validate distributions and installed CLI on Python 3.11
+        run: pixi run dist
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:

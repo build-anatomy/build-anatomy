@@ -27,9 +27,14 @@ archive or remove the old log before starting a clean build.
 ## Live demo
 
 The planned report catalog is **https://build-anatomy.github.io/build-anatomy/**.
-The repository transfer and first deployment there are pending.
+The repository transfer is complete; the first deployment there is pending.
 
 ## Quick start
+
+After the first PyPI release, install with `pip install build-anatomy` or
+`uv tool install build-anatomy`. **These commands are not available yet.**
+Python 3.11 or newer is required. Install Graphviz (`dot`) separately for
+rendered dependency graphs; the Python `graphviz` package does not provide it.
 
 Install with [pixi](https://pixi.sh):
 
@@ -845,6 +850,9 @@ saved in each revision's `container.log`; the raw artifact preserves it on failu
 pixi run test      # Run test suite
 pixi run lint      # Run ruff linter
 pixi run format    # Format code with ruff
+pixi run format-check  # Check formatting without modifying files
+pixi run typecheck     # Check the documented Pyrefly baseline
+pixi run dist          # Build and validate wheel/sdist and clean installs on Python 3.11
 pixi run -e workflow-lint lint-workflows  # Check workflow syntax and security locally
 pixi run -e browser-tests install-browser  # Download Chromium once
 pixi run -e browser-tests test-browser     # Test sorting and instant navigation
@@ -852,6 +860,13 @@ pixi run -e browser-tests test-browser     # Test sorting and instant navigation
 
 Browser tests can use an existing Chromium installation by setting
 `BUILD_ANATOMY_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
+
+Type coverage and deferred modules are documented in [docs/typechecking.md](docs/typechecking.md).
+The distribution task exports exactly one wheel and one sdist to a fresh `dist/`
+only after validation succeeds. For another run, choose a fresh directory with
+`pixi run dist --outdir /path/to/new-output`. It uses isolated build environments,
+then installs each archive in a clean virtual environment outside the checkout.
+See [docs/releasing.md](docs/releasing.md) for the release process and first-release setup.
 
 Generate `.github/workflows/actions.lock` to lock GitHub Actions dependencies,
 including transitive action dependencies. After changing a workflow's `uses:`
@@ -898,9 +913,3 @@ Archived pre-rename packaging sidecars remain readable; newly produced builds
 use `build-anatomy-packaging.json`. Report schemas and artifact identifiers are
 unchanged. Old Pages URLs do not redirect; update external links after the new
 deployment is verified.
-
-Development checks: `pixi run lint`, `pixi run format-check`, `pixi run typecheck`,
-and `pixi run test`. Type coverage and deferred modules are documented in
-[docs/typechecking.md](docs/typechecking.md). Run
-`pixi run -e workflow-lint lint-workflows` for actionlint and offline zizmor; CI
-also keeps the existing online zizmor audit and annotations.

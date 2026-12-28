@@ -11,6 +11,7 @@ Use `pixi run` for all development tasks:
 - `pixi run build` - Install package in editable mode
 - `pixi run test` - Run pytest test suite
 - `pixi run lint` - Run ruff linter
+- `pixi run dist` - Validate wheel/sdist and clean Python 3.11 installs; requires a fresh output directory
 - `pixi run -e native-build cmake-smoke` - Build/replay the offline CMake fixture
 - `pixi run -e wheel-smoke scikit-build-smoke` - Build/replay the offline Python wheel fixture
 - `pixi run -e native-build native-smoke` - Build the offline native Meson fixture, with and without capture
@@ -93,3 +94,6 @@ and `pixi run test`. Type coverage and deferred modules are documented in
 [docs/typechecking.md](docs/typechecking.md). Run
 `pixi run -e workflow-lint lint-workflows` for actionlint and offline zizmor; CI
 also keeps the existing online zizmor audit and annotations.
+
+Release preparation and maintainer-only publishing steps are documented in
+[docs/releasing.md](docs/releasing.md). Never hand-edit the Actions lockfile.

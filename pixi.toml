@@ -9,9 +9,9 @@ version = "0.1.0"
 graphviz-setup = "dot -c"  # workaround for graphviz-feedstock#152 on macOS arm64
 build = { cmd = "pip install -e . --no-build-isolation", depends-on = ["graphviz-setup"] }
 test = { cmd = "pytest tests/", depends-on = ["build"] }
-lint = "ruff check src/ tests/"
-format = "ruff format src/ tests/"
-format-check = "ruff format --check src tests"
+lint = "ruff check src/ tests/ tools/"
+format = "ruff format src/ tests/ tools/"
+format-check = "ruff format --check src tests tools"
 typecheck = "pyrefly check"
 ipython = "ipython"
 
@@ -58,6 +58,21 @@ cmake-wheel = { features = ["cmake-wheel-deps"], no-default-feature = true }
 wheel-smoke = { features = ["cmake-wheel-deps", "wheel-smoke-deps"] }
 workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
 browser-tests = { features = ["browser-tests"] }
+dist = { features = ["dist"], no-default-feature = true }
+
+# Exercise the supported Python floor against built distributions, not the
+# editable development install. This also keeps release tooling out of runtime.
+[feature.dist.dependencies]
+python = "3.11.*"
+python-build = ">=1.3,<2"
+twine = ">=7,<8"
+flit-core = ">=3.11,<5"
+packaging = ">=23"
+pip = ">=25"
+graphviz = ">=12"
+
+[feature.dist.tasks]
+dist = "python tools/validate_dist.py"
 
 [feature.browser-tests.dependencies]
 playwright-python = ">=1.56"
