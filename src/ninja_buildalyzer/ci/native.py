@@ -1,4 +1,4 @@
-"""Build pinned release/development Meson projects for the public catalog."""
+"""Build pinned release/development Meson or CMake projects for the public catalog."""
 
 from __future__ import annotations
 
@@ -11,10 +11,14 @@ import platform
 import shutil
 import subprocess
 import tomllib
+import time
+import re
 
 from .github import sha
 from .logs import run_logged
 from ..drivers.meson import run_native
+from ..drivers.cmake import run_native as run_cmake
+from ..buildsystems import read_metadata
 
 CHANNELS = ("release", "dev")
 
@@ -30,6 +34,9 @@ def recipe_for(project, channel="dev"):
     project_recipe = recipes()[project]
     result = {k: v for k, v in project_recipe.items() if k not in CHANNELS}
     result.update(project_recipe[channel])
+    result.setdefault("build_system", "meson")
+    if result["build_system"] not in {"meson", "cmake"}:
+        raise ValueError("Unsupported native build system")
     sha(result["revision"])
     return result
 
@@ -49,6 +56,8 @@ def run(
     site_url=None,
 ):
     recipe = recipe_for(project, channel)
+    system = recipe["build_system"]
+    checkout_started = time.monotonic()
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     metadata = dict(
@@ -56,7 +65,9 @@ def run(
         kind="native",
         project=project,
         channel=channel,
-        profile="meson",
+        profile=system,
+        generator="Ninja",
+        source_mode="provided" if source is not None else "checkout",
         repository=recipe["repository"],
         version=recipe["version"],
         source=dict(
@@ -134,6 +145,7 @@ def run(
             recipe["committed_at"]
         ):
             raise ValueError("Pinned source date does not match the commit")
+        checkout_s = time.monotonic() - checkout_started
         metadata["environment"] = dict(
             architecture=platform.machine(),
             system=platform.system(),
@@ -145,8 +157,15 @@ def run(
                 for k, v in compilers.items()
                 if v
             },
-            setup_args=["--buildtype=release", *recipe["setup_args"]],
-            profile="conda-forge-meson-v1",
+            setup_args=[
+                "--buildtype=release"
+                if system == "meson"
+                else "-DCMAKE_BUILD_TYPE=Release",
+                *recipe["setup_args"],
+            ],
+            profile=f"conda-forge-{system}-v1",
+            generator="Ninja",
+            build_system=system,
         )
         cpuinfo = Path("/proc/cpuinfo")
         if cpuinfo.exists():
@@ -174,7 +193,8 @@ def run(
                 p.stem for p in (Path(prefix) / "conda-meta").glob("*.json")
             )
         label = recipe.get("tag", f"{recipe.get('branch')} @ {revision[:10]}")
-        status = run_native(
+        driver = run_cmake if system == "cmake" else run_native
+        status = driver(
             source,
             output / "build",
             output / "run",
@@ -190,14 +210,28 @@ def run(
         site = output / "run/report/site"
         document = json.loads((site / "metrics.json").read_text())
         metadata["timings_s"] = document["metadata"]["timings_s"]
-        info = json.loads(
-            (output / "build/meson-info/intro-projectinfo.json").read_text()
-        )
-        metadata["build_version"] = info["version"]
-        if info["version"] != recipe["version"]:
-            raise ValueError(
-                f"Built version {info['version']} does not match pin {recipe['version']}"
+        metadata["timings_s"]["checkout"] = checkout_s
+        info = read_metadata(output / "build", system)
+        version = info.project_version
+        if recipe.get("version_file"):
+            # Some projects never set project(VERSION), so File API correctly
+            # leaves it unknown. The catalog verifies a recipe-specific source
+            # declaration at the already verified SHA; the generic reader does
+            # not try to parse arbitrary CMake code or guess a version.
+            matches = re.findall(
+                recipe["version_pattern"], (source / recipe["version_file"]).read_text()
             )
+            if len(matches) != 1:
+                raise ValueError("Cannot verify the pinned project's source version")
+            version = matches[0]
+        metadata["build_version"] = version
+        if version != recipe["version"]:
+            raise ValueError(
+                f"Built version {version} does not match pin {recipe['version']}"
+            )
+        metadata["report_size_bytes"] = sum(
+            p.stat().st_size for p in site.rglob("*") if p.is_file()
+        )
         metadata["generated_at"] = datetime.now(timezone.utc).isoformat()
         document["metadata"] = metadata
         (site / "metrics.json").write_text(json.dumps(document, indent=2) + "\n")

@@ -84,3 +84,58 @@ branch = "master"
 version = "1.18.7"
 revision = "2b02ee86bd1595c1a354ec676324f7a323189fd3"
 committed_at = "2026-11-28T12:47:25+00:00"
+
+[ninja]
+build_system = "cmake"
+name = "Ninja"
+setup_args = ["-DBUILD_TESTING=OFF"]
+version_file = "src/version.cc"
+version_pattern = "kNinjaVersion = \"([^\"]+)\""
+repository = "https://github.com/ninja-build/ninja.git"
+[ninja.release]
+version = "1.13.2"
+revision = "3441b633c2fe2c494e958780ba0f4227b1327634"
+committed_at = "2025-11-20T16:26:20Z"
+tag = "v1.13.2"
+released_at = "2025-11-20T16:51:20Z"
+[ninja.dev]
+version = "1.14.0.git"
+revision = "c81aa3f9d4656974ddff6fa108705dc266b7cebf"
+committed_at = "2026-12-19T11:47:11Z"
+branch = "master"
+
+[libjpeg-turbo]
+build_system = "cmake"
+name = "libjpeg-turbo"
+setup_args = ["-DENABLE_SHARED=ON", "-DENABLE_STATIC=ON", "-DWITH_SIMD=ON", "-DWITH_TOOLS=ON"]
+version_file = "CMakeLists.txt"
+version_pattern = "set\\(VERSION ([^)]+)\\)"
+repository = "https://github.com/libjpeg-turbo/libjpeg-turbo.git"
+[libjpeg-turbo.release]
+version = "3.2.2"
+revision = "1c00544ba99ec151c3f4aa3c93c099f9079950cc"
+committed_at = "2026-12-15T19:27:54Z"
+tag = "3.2.2"
+released_at = "2026-12-17T15:17:47Z"
+[libjpeg-turbo.dev]
+version = "3.2.3"
+revision = "a09e1684e478f24a7d37b2413e4e4367b0157541"
+committed_at = "2026-12-18T16:57:07Z"
+branch = "main"
+
+[catch2]
+build_system = "cmake"
+name = "Catch2"
+setup_args = ["-DCMAKE_CXX_EXTENSIONS=OFF", "-DCMAKE_CXX_STANDARD_REQUIRED=ON", "-DCATCH_DEVELOPMENT_BUILD=ON", "-DBUILD_TESTING=ON", "-DCATCH_BUILD_TESTING=ON", "-DCATCH_BUILD_EXAMPLES=OFF", "-DCATCH_BUILD_BENCHMARKS=OFF", "-DCATCH_BUILD_EXTRA_TESTS=OFF"]
+repository = "https://github.com/catchorg/Catch2.git"
+[catch2.release]
+version = "3.16.1"
+revision = "08092139210881f01a34e60c5f2fd6afa0ea4024"
+committed_at = "2026-10-08T12:49:50Z"
+tag = "v3.16.1"
+released_at = "2026-10-08T12:53:15Z"
+[catch2.dev]
+version = "3.16.1"
+revision = "12dc2822284d23dae8cada9783a5aada50ceb1b8"
+committed_at = "2026-12-26T21:34:37Z"
+branch = "devel"

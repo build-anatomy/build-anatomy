@@ -121,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [git, cairo, harfbuzz]
+        project: [git, cairo, harfbuzz, ninja, libjpeg-turbo, catch2]
         channel: [release, dev]
     steps:
       - uses: actions/checkout@v7.0.1

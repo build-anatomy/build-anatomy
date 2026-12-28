@@ -149,7 +149,7 @@ def native_entry(manifest: dict, project: str, channel: str, run: dict) -> dict:
         or manifest.get("kind") != "native"
         or manifest.get("project") != project
         or manifest.get("channel") != channel
-        or manifest.get("profile") != "meson"
+        or manifest.get("profile") != recipes()[project].get("build_system", "meson")
         or manifest.get("repository") != recipes()[project]["repository"]
         or manifest.get("status") != "success"
         or not isinstance(manifest.get("version"), str)
@@ -179,6 +179,7 @@ def native_entry(manifest: dict, project: str, channel: str, run: dict) -> dict:
         or environment["system"] != "Linux"
         or not environment["compilers"]
         or not environment["setup_args"]
+        or (manifest["profile"] == "cmake" and (manifest.get("generator") != "Ninja" or environment.get("generator") != "Ninja"))
     ):
         raise ValueError("Missing or unsupported native build context")
     return {

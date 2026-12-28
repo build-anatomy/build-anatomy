@@ -31,14 +31,17 @@ def native_manifest(project="git", channel="release", run_id=42):
         source["branch"] = recipe["branch"]
     environment = deepcopy(documents()[0]["metadata"]["environment"])
     environment.pop("python")
-    environment["profile"] = "conda-forge-meson-v1"
+    environment["profile"] = f"conda-forge-{recipe['build_system']}-v1"
+    environment["generator"] = "Ninja"
+    environment["build_system"] = recipe["build_system"]
     return dict(
         schema_version=1,
         kind="native",
         project=project,
         channel=channel,
         status="success",
-        profile="meson",
+        profile=recipe["build_system"],
+        generator="Ninja",
         version=recipe["version"],
         source=source,
         repository=recipe["repository"],
@@ -72,7 +75,10 @@ def test_recipe_profiles_are_pinned_and_do_not_download():
             recipe = native.recipe_for(project, channel)
             assert len(recipe["revision"]) == 40
             assert recipe["version"] and recipe["committed_at"]
-            assert "--wrap-mode=nodownload" in recipe["setup_args"]
+            if recipe["build_system"] == "meson":
+                assert "--wrap-mode=nodownload" in recipe["setup_args"]
+            else:
+                assert all(a.startswith("-D") for a in recipe["setup_args"])
             assert recipe.get("tag" if channel == "release" else "branch")
         assert native.recipe_for(project) == native.recipe_for(project, "dev")
     with pytest.raises(ValueError, match="Unknown channel"):
@@ -225,25 +231,32 @@ def test_native_artifact_allowlist_excludes_evidence_and_old_demos():
         assert native_artifact(name) is None
 
 
+@pytest.mark.parametrize("project", ["git", "ninja"])
 @pytest.mark.parametrize("current_kind", ["native", "python", "pr"])
-def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind):
+def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind, project):
     # Native-only refresh, then ordinary Python/PR publication: all retained
     # successful sites survive. Malformed newer reports never shadow older ones.
     artifacts = [
         (
             7,
-            "native-git-release-report",
+            f"native-{project}-release-report",
             44,
-            native_manifest(run_id=44) | {"status": "failed"},
+            native_manifest(project, run_id=44) | {"status": "failed"},
         ),
-        (6, "native-git-release-data", 44, None),
-        (5, "native-git-dev-report", 44, native_manifest(channel="dev", run_id=44)),
-        (4, "native-git-release-report", 43, native_manifest(run_id=43)),
+        (6, f"native-{project}-release-data", 44, None),
+        (5, f"native-{project}-dev-report", 44, native_manifest(project, channel="dev", run_id=44)),
+        (4, f"native-{project}-release-report", 43, native_manifest(project, run_id=43)),
         (3, "native-cairo-release-report", 41, native_manifest("cairo", run_id=41)),
         (2, "scipy-report", 42, None),
         (1, "pywavelets-report", 42, None),
         (9, "native-freetype-release-report", 41, native_manifest("freetype", run_id=41)),
         (10, "matplotlib-report", 42, None),
+    ]
+    # An expired newer snapshot and a mismatched manifest must not replace the
+    # older successful channel, for CMake just as for Meson.
+    artifacts[:0] = [
+        (11, f"native-{project}-release-report", 44, native_manifest(project, run_id=44)),
+        (12, f"native-{project}-release-report", 44, native_manifest(project, run_id=44) | {"profile": "wrong"}),
     ]
     from tests.test_ci import manifest as pr_manifest
 
@@ -271,12 +284,12 @@ def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind
 
         def pages(self, *args):
             return [
-                dict(id=i, name=n, workflow_run={"id": r}, expired=False)
+                dict(id=i, name=n, workflow_run={"id": r}, expired=i == 11)
                 for i, n, r, m in artifacts
             ]
 
         def download_artifact(self, artifact_id, destination):
-            assert artifact_id != 6
+            assert artifact_id not in {6, 11}
             m = next(m for i, n, r, m in artifacts if i == artifact_id)
             with zipfile.ZipFile(destination, "w") as archive:
                 archive.writestr("index.html", str(artifact_id))
@@ -285,7 +298,7 @@ def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind
 
     publish(Client(), tmp_path / "site", current_run_id=44)
     site = tmp_path / "site"
-    assert (site / "native/git/release/index.html").read_text() == "4"
+    assert (site / f"native/{project}/release/index.html").read_text() == "4"
     assert (site / "native/cairo/release/index.html").read_text() == "3"
     assert (site / "scipy/legacy/index.html").is_file()
     assert (site / "pywavelets/legacy/index.html").is_file()
@@ -295,10 +308,10 @@ def test_partial_refresh_preserves_reports_and_falls_back(tmp_path, current_kind
         assert name not in (site / "index.html").read_text()
     assert not list(site.rglob("*.log"))
     if current_kind == "pr":
-        assert not (site / "native/git/dev").exists()  # Wrong workflow is untrusted.
+        assert not (site / f"native/{project}/dev").exists()  # Wrong workflow is untrusted.
         assert (site / "prs/scipy/scipy/123/44-1/aarch64/index.html").exists()
     else:
-        assert (site / "native/git/dev/index.html").read_text() == "5"
+        assert (site / f"native/{project}/dev/index.html").read_text() == "5"
 
 
 def test_native_comparison_has_no_python_metrics_and_checks_context(tmp_path):
@@ -329,18 +342,15 @@ def test_catalog_groups_counts_dates_and_inactive_retention(tmp_path):
     reports.append(native_entry(native_manifest("freetype"), "freetype", "release", workflow_run("build-reports.yml")))
     write_landing(tmp_path, reports, "me/reports")
     html = (tmp_path / "index.html").read_text()
-    assert "12 reports available" in html
+    assert "18 reports available" in html
     titles = [
-        "Git",
-        "Cairo",
-        "HarfBuzz",
-        "NumPy",
-        "SciPy",
-        "scikit-learn",
+        "Git", "Cairo", "HarfBuzz",
+        "Ninja", "libjpeg-turbo", "Catch2",
+        "NumPy", "SciPy", "scikit-learn",
     ]
     positions = [html.index(f"<h3>{name}</h3>") for name in titles]
     assert positions == sorted(positions)
-    assert html.count('class="project-card') == 6
+    assert html.count('class="project-card') == 9
     assert (
         "Graphene" not in html
         and "PyWavelets" not in html
@@ -348,13 +358,13 @@ def test_catalog_groups_counts_dates_and_inactive_retention(tmp_path):
         and "FreeType" not in html
         and "Matplotlib" not in html
     )
-    for report in reports[:12]:
+    for report in reports[:18]:
         assert f'href="{report["path"]}/index.html"' in html
     assert "v2.56.1" in html and "26 Oct 2026" in html
-    assert "Latest release</strong>" not in html[: html.index('id="python-projects"')]
+    assert "Scientific Python · meson-python" in html and "Native · CMake" in html
     write_landing(tmp_path, [reports[0]], "me/reports")
     assert "1 reports available" in (tmp_path / "index.html").read_text()
-    write_landing(tmp_path, reports[6:12], "me/reports")
+    write_landing(tmp_path, [r for r in reports if r["kind"] == "package"], "me/reports")
     html = (tmp_path / "index.html").read_text()
     assert 'id="native-projects"' not in html
     assert "6 reports available" in html
@@ -375,15 +385,32 @@ def test_workflow_matrix_and_dependencies():
     assert set(jobs) == {"build-report", "native-report", "deploy"}
     assert set(python["strategy"]["matrix"]) == {"package", "channel"}
     assert set(meson["strategy"]["matrix"]) == {"project", "channel"}
-    assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 12
+    assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 18
     assert (
         python["if"]
         == "github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || !inputs.native_demos)"
     )
     assert meson["if"] == "github.event_name != 'pull_request'"
-    assert len(NATIVE_SHOWCASE) * 2 == 6  # native-only dispatch
+    assert len(NATIVE_SHOWCASE) * 2 == 12  # native-only dispatch
     assert set(jobs["deploy"]["needs"]) == {"build-report", "native-report"}
     assert "needs.native-report.result != 'skipped'" in jobs["deploy"]["if"]
     assert "!cancelled()" in jobs["deploy"]["if"]
     assert "default_branch" in jobs["deploy"]["if"]
     assert python["continue-on-error"] and meson["continue-on-error"]
+
+
+@pytest.mark.parametrize('project', ['ninja', 'libjpeg-turbo', 'catch2'])
+def test_cmake_manifest_requires_generator_context(project):
+    m = native_manifest(project)
+    run = workflow_run('build-reports.yml')
+    assert native_entry(m, project, 'release', run)['project'] == project
+    m['environment']['generator'] = 'Ninja Multi-Config'
+    with pytest.raises(ValueError, match='context'):
+        native_entry(m, project, 'release', run)
+
+
+def test_empty_catalog_has_no_empty_groups(tmp_path):
+    write_landing(tmp_path, [], 'me/reports')
+    html = (tmp_path/'index.html').read_text()
+    assert '0 reports available' in html
+    assert 'class="group-title"' not in html

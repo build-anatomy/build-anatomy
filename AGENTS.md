@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-ninja-buildalyzer is a build performance analysis tool for Meson/Ninja projects. It parses `.ninja_log` files and `build.ninja` files to provide timing analysis and dependency visualization.
+ninja-buildalyzer is a build performance analysis tool for Meson/Ninja and CMake/Ninja projects. It parses `.ninja_log` files and `build.ninja` files to provide timing analysis and dependency visualization.
 
 ## Development Commands
 
@@ -11,6 +11,7 @@ Use `pixi run` for all development tasks:
 - `pixi run build` - Install package in editable mode
 - `pixi run test` - Run pytest test suite
 - `pixi run lint` - Run ruff linter
+- `pixi run -e native-build cmake-smoke` - Build/replay the offline CMake fixture
 - `pixi run -e native-build native-smoke` - Build the offline native Meson fixture, with and without capture
 - `pixi run format` - Format code with ruff
 - `pixi run -e browser-tests install-browser` - Install Chromium for UI tests
@@ -65,7 +66,7 @@ Managed via pixi.toml. Key dependencies:
 ## Analysis boundaries
 
 - CLI and CI use `pipeline.py` for shared reading, analysis, metrics and rendering.
-- `buildsystems/meson.py` owns semantic reads of saved introspection. Readers must
+- `buildsystems/` selects saved Meson introspection or CMake File API metadata. Readers must
   never configure, compile or install a project; drivers are separate producers.
 - `BuildMetadata` and `BuildPaths` retain recorded roots for archived builds.
   Join outputs by normalized identity, never basename or display name.
@@ -73,7 +74,7 @@ Managed via pixi.toml. Key dependencies:
   header/PR invalidation must still exclude order-only scheduling edges.
 - Use `selected_sections` for capability-based navigation and page generation.
   Preserve existing Python metrics and extension URLs when adding native features.
-- Native showcase recipes pin release/dev SHAs, source dates and setup options
+- Native Meson/CMake showcase recipes pin release/dev SHAs, source dates and setup options
   together. They publish under native/{project}/{channel}/ through the same
   trusted artifact publisher as Python reports; raw evidence is never published.
 - Keep native and Python catalog selection separate from retained recipe registries.

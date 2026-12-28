@@ -1,6 +1,6 @@
 # ninja-buildalyzer
 
-Build performance analysis for native Meson/Ninja projects and Python projects
+Build performance analysis for native Meson or CMake projects using Ninja and Python projects
 using [meson-python](https://meson-python.readthedocs.io/), with optional compiler
 CPU and memory measurements. Generic Ninja trees retain timing and graph analysis.
 
@@ -113,13 +113,13 @@ sizes describe files in the build tree, **not installed package sizes**; no inst
 step or native package size estimate is performed. Cleaned artifacts have unknown
 sizes. `native-targets.json` exports the full attribution; CI metrics additionally
 contain compact native-target summaries. Old Python comparison metrics remain
-compatible. Native cross-revision comparison is not yet a separate UI.
+compatible. Native release/dev comparisons share the catalog comparison pages.
 
 ### Configure, capture and report in one command
 
-The optional driver requires Meson, Ninja, a suitable compiler and the report tools
-on PATH. The `native-build` Pixi environment supplies them; Meson is not an analysis
-runtime dependency:
+The optional drivers require Meson or CMake, Ninja, a suitable compiler and the
+report tools on PATH. The `native-build` Pixi environment supplies them; neither
+Meson nor CMake is an analysis runtime dependency:
 
 ```bash
 pixi run -e native-build build  # installs ninja-buildalyzer into this environment
@@ -129,9 +129,9 @@ pixi run -e native-build ninja-buildalyzer build tests/fixtures/native-meson \
 # Open /tmp/probe-run/report/site/index.html
 ```
 
-Both directories must be new (the build directory may be inside the run directory).
+Both directories must be new. For CMake, use separate build and run directories.
 The default is a release build, with Ninja's default parallelism. Repeat
-`--setup-arg=-Dname=value` for Meson options and `--target NAME` to select targets;
+`--setup-arg=-Dname=value` for setup options and `--target NAME` to select targets;
 `--jobs N` is optional, with zero meaning unlimited. Compiler commands may be
 prefixed or absolute paths, including conda-forge compiler names. Capture requires
 explicit `--cc`/`--cxx`/`--fc` or the corresponding `CC`/`CXX`/`FC` environment
@@ -143,7 +143,8 @@ including on macOS.
 Normal build output is streamed and retained in `setup.log` and `compile.log`.
 The run directory also holds provenance, optional resources, the report and a
 `data/build` snapshot for reanalysis. This snapshot includes nested Ninja manifests,
-Meson introspection, compilation commands and discovered dependencies; object files
+Meson introspection or CMake File API replies and cache, compilation commands
+and discovered dependencies; object files
 are excluded. Failures preserve logs and failed-build metadata without successful
 report metrics. Captured resource records retain their original provenance;
 `metrics.json` preserves the measured results even after build cleanup.
@@ -152,19 +153,62 @@ Run the small offline integration fixture with:
 
 ```bash
 pixi run -e native-build native-smoke
+pixi run -e native-build cmake-smoke
 ```
+
+### CMake
+
+**Ninja** is the supported generator. **Ninja Multi-Config** is not supported,
+nor are Make, Xcode or Visual Studio. Auto detection also recognizes CMake.
+
+```bash
+pixi run -e native-build ninja-buildalyzer build /path/to/source \
+  --profile cmake --build-dir /tmp/cmake-build --output-dir /tmp/cmake-run \
+  --capture --cc cc --cxx c++
+pixi run report /tmp/cmake-build --profile cmake -o /tmp/cmake-replay
+```
+
+CMake defaults to `Release` and exports `compile_commands.json`. Repeat
+`--setup-arg=-DNAME[:TYPE]=VALUE` for cache settings. Generator, directories,
+toolchain files and compiler/launcher overrides are rejected; select compilers
+with `--cc`, `--cxx`, `--fc` or their environment variables instead.
+
+Managed builds prepare empty `codemodel-v2`, `cache-v2` and `toolchains-v1` files
+in `.cmake/api/v1/query/client-ninja-buildalyzer/` **before** configuration. To
+include metadata in a future independently managed build, create those query
+files before its next configure. No CMake invocation or query creation occurs
+during analysis. Existing trees without replies still provide Ninja timing,
+graph, resource and dependency analysis, with a metadata coverage note.
+Analysis reads only the current reply generation and accepts other File API clients.
+Keep `.cmake/api/v1/reply/`, `CMakeCache.txt`, nested Ninja manifests and the log
+for offline replay. Raw cache files stay in the data archive, never the public
+site; only relevant cache fields are exported.
+
+Capture uses executable compiler wrappers for GCC/Clang discovery, compilation
+and linking, including paths with spaces. Configuration probes do not count as
+build commands. Archive tools, assembly and external generators may be unmeasured;
+CPU/RSS coverage stays explicit. Timing-only mode works without wrappers. Replay
+without resource inputs preserves command/target attribution, with CPU and RSS
+unknown. Reading a build does not rewrite it or save a new dependency snapshot.
+
+CMake target pages keep ordered File API compile/link/archive **fragments**,
+include paths and definitions separate from actual `compile_commands.json`
+invocations. Neither represents implicit compiler defaults. Object libraries
+retain their individual objects and shared work; they are not fictional archives.
+Native module libraries are not assumed to be Python extension modules.
 
 ### Published showcase snapshots
 
-The catalog presents three **Meson** projects first (Git, Cairo and HarfBuzz),
-followed by three **meson-python** projects (NumPy, SciPy and scikit-learn). Each
+The catalog has three rows: **Native · Meson** (Git, Cairo, HarfBuzz),
+**Native · CMake** (Ninja, libjpeg-turbo, Catch2), and **Scientific Python ·
+meson-python** (NumPy, SciPy, scikit-learn). Each project
 has separate release and development reports, plus a comparison when both
 reports contain compatible measurements. Native comparisons
 show command duration, compiler CPU and peak RSS; wheel and extension-module
 metrics apply only to Python projects.
 
-**Build Reports** runs 12 fresh Linux ARM64 builds on default-branch pushes and
-full manual dispatches. Select **native_demos** for a six-job native-only
+**Build Reports** runs 18 fresh Linux ARM64 builds on default-branch pushes and
+full manual dispatches. Select **native_demos** for a twelve-job native-only
 refresh. External builds are skipped on pull requests; the offline native fixture
 is tested in the regular CI workflow. Publication waits for both matrices and
 retains each project's latest successful artifacts, including after partial
@@ -183,7 +227,7 @@ Native source snapshots are pinned in
 [`native_projects.toml`](src/ninja_buildalyzer/ci/native_projects.toml). They are
 samples of release tags and default branches, not automatically updated upstream
 heads. Cards show source dates; comparison pages label report-generation dates
-separately. Both channels share Meson options:
+separately. Both channels share setup options:
 
 - Git keeps its executables, static libraries and generated headers. Rust,
   tests, documentation, GUI tools and optional integrations are disabled.
@@ -195,9 +239,17 @@ separately. Both channels share Meson options:
   bzip2 or tests. Its `zlib=system` option selects Pixi's library;
   `zlib=external` would instead build a source subproject.
 
+- Ninja builds its executable and object libraries, with re2c provided by Pixi.
+  GoogleTest downloads are avoided by disabling `BUILD_TESTING`. Ninja the
+  **project being measured** is distinct from the installed Ninja **executor**.
+- libjpeg-turbo retains shared/static libraries, tools, upstream test defaults,
+  precision variants and SIMD. ARM64 builds use NEON; x86 builds may need NASM.
+- Catch2 matches the `basic-tests` preset and builds Catch2, Catch2Main and SelfTest;
+  it does not run the upstream tests. Examples, benchmarks and extra tests are off.
+
 All builds use release settings, explicit compilers, compiler resource capture,
-Ninja's default parallelism and no compiler cache. `--wrap-mode=nodownload`
-prevents dependency downloads. External libraries and tools are locked in the
+Ninja's default parallelism and no compiler cache. Meson uses
+`--wrap-mode=nodownload`; CMake recipes avoid options that download dependencies. External libraries and tools are locked in the
 `native-build` Pixi environment, separately from Python wheel dependencies.
 
 ```bash
@@ -215,7 +267,8 @@ To refresh pins, fetch the upstream stable tag and default branch into a scratch
 checkout. Record the full peeled commit SHA (`git rev-parse TAG^{commit}`), source
 commit date (`git show -s --format=%cI SHA`), release tag date
 (`git for-each-ref --format='%(taggerdate:iso-strict)' refs/tags/TAG`), branch name
-and source version. Verify Meson options at **both** revisions, update the pins
+and source version (or the GitHub release publication date for a lightweight
+tag). Verify setup options at **both** revisions, update the pins
 and options together, and build both channels. Update native dependencies with
 Pixi and commit `pixi.lock` when needed. Never replace a failed fetch with a
 moving branch or an unverified archive. Cairo's canonical fetch URL is
@@ -229,13 +282,12 @@ construct a snapshot, analyze, serialize metrics, and optionally render a site.
 Metrics do not require Zensical or Graphviz execution. Configuration is resolved
 by callers; CI does not start loading configuration from analyzed checkouts.
 
-The Meson reader owns semantic introspection; Ninja owns commands, scheduling and
+The Meson and CMake readers own saved semantic metadata; Ninja owns commands, scheduling and
 invalidation. Header exposure and PR impact exclude order-only invalidation edges,
 while inclusive work and critical-path analysis retain scheduling prerequisites.
-Python extension attribution and wheel analysis are optional layers. A future
-CMake reader and native driver can reuse these analyses; a scikit-build-core driver
-would share that reader. Neither backend nor a public plugin interface is implemented
-in this release.
+Python extension attribution and wheel analysis are optional layers.
+`buildsystems.cmake.prepare_query` and `read_metadata` are reusable entry points
+for a future scikit-build-core driver; that packaging backend is not implemented.
 
 ## Compiler settings on target pages
 
@@ -541,7 +593,7 @@ so table sorting does not need a CDN connection and works after instant navigati
 
 ## Release and development reports
 
-**Build Reports** refreshes the [six-project showcase](#published-showcase-snapshots)
+**Build Reports** refreshes the [nine-project showcase](#published-showcase-snapshots)
 in two channels: twelve independent jobs with fresh build directories and
 compiler capture. Native projects use checked-in release/dev pins.
 
@@ -562,7 +614,7 @@ and `PACKAGE/dev/`, with both links on each project card. A failed build does
 not replace the last successful report. Original `PACKAGE/` bookmarks point to
 the available release (or development report if no release exists). Older
 unversioned artifacts remain accessible during the transition. Artifacts have
-90-day retention; a full **Build Reports** run refreshes all twelve reports.
+90-day retention; a full **Build Reports** run refreshes all eighteen reports.
 
 ### Comparing release and development
 
@@ -713,7 +765,7 @@ saved in each revision's `container.log`; the raw artifact preserves it on failu
 ## Requirements
 
 - Python >= 3.11
-- A Meson/Ninja build directory containing `.ninja_log` and `build.ninja`
+- A Meson/Ninja or CMake/Ninja build directory containing `.ninja_log` and `build.ninja`
 - The Graphviz `dot` executable for rendering dependency graphs (included in
   the Pixi environment; install Graphviz separately when using pip)
 

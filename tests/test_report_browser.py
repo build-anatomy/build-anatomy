@@ -769,7 +769,7 @@ def test_native_target_search_sort_and_details(browser, tmp_path, width):
     "width,columns",
     [(375, 1), (649, 1), (650, 2), (1000, 2), (1001, 3), (1024, 3), (1199, 3), (1200, 3), (1440, 3)],
 )
-def test_two_group_showcase_layout(browser, tmp_path, width, columns):
+def test_three_group_showcase_layout(browser, tmp_path, width, columns):
     from ninja_buildalyzer.ci.landing import write_landing
     from tests.test_native_catalog import catalog_entries
 
@@ -800,11 +800,11 @@ def test_two_group_showcase_layout(browser, tmp_path, width, columns):
             ),
         )
         page.goto((tmp_path / "index.html").as_uri())
-        expect(page.locator(".section-count")).to_have_text("12 reports available")
-        expect(page.locator("a.version-link")).to_have_count(12)
-        expect(page.locator(".compare-link")).to_have_count(6)
+        expect(page.locator(".section-count")).to_have_text("18 reports available")
+        expect(page.locator("a.version-link")).to_have_count(18)
+        expect(page.locator(".compare-link")).to_have_count(9)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        for selector in ("#native-projects", "#python-projects"):
+        for selector in ("#native-projects", "#python-projects", "#cmake-projects"):
             grid = page.locator(selector)
             assert (
                 grid.evaluate(
@@ -825,6 +825,7 @@ def test_two_group_showcase_layout(browser, tmp_path, width, columns):
                 assert max(tops) - min(tops) < 1
         assert (
             page.locator("#native-projects").bounding_box()["y"]
+            < page.locator("#cmake-projects").bounding_box()["y"]
             < page.locator("#python-projects").bounding_box()["y"]
         )
         for href in page.locator("#reports a").evaluate_all(

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore where native libraries, applications and Python extensions spend build time and memory with interactive Meson and Ninja reports.">
+  <meta name="description" content="Explore build time, memory use and binary size for native projects and Python extensions built with Meson or CMake and Ninja.">
   <title>ninja-buildalyzer · Understand your build</title>
   <link rel="stylesheet" href="assets/landing.css">
 </head>
@@ -24,7 +24,7 @@
         <p class="eyebrow">A closer look at your build</p>
         <h1 id="hero-title">Understand<br> your build.</h1>
         <p class="lead">Find the slow targets. See the memory costs.<br class="wide-only"> Know what changed.</p>
-        <p class="hero-description">Explore where native libraries, applications and Python extensions spend build time and memory with interactive Meson and Ninja reports.</p>
+        <p class="hero-description">Explore build time, memory use and binary size for native projects and Python extensions built with Meson or CMake and Ninja.</p>
         <div class="hero-actions"><a class="button primary" href="#reports">Explore the reports <span aria-hidden="true">↓</span></a><a class="button secondary" href="#setup">Analyze your build</a></div>
         <p class="hero-caption">Open source · Static HTML reports · Works locally and in CI</p>
       </div>
@@ -55,11 +55,9 @@
     </section>
 
     <section id="reports" class="section" aria-labelledby="reports-title">
-      <div class="section-heading"><div><p class="eyebrow">Meson and meson-python, under the hood</p><h2 id="reports-title">Explore the build reports</h2></div><span class="section-count">$package_count reports available</span></div>
+      <div class="section-heading"><div><p class="eyebrow">Meson, CMake and meson-python, under the hood</p><h2 id="reports-title">Explore the build reports</h2></div><span class="section-count">$package_count reports available</span></div>
       <p class="section-intro">Explore release and development snapshots built from source. Native projects use pinned revisions; source dates and commits identify each snapshot. Reports include sortable target tables, dependency graphs, and a build timeline.</p>
-      $native_section
-      <h3 class="group-title">meson-python</h3>
-      <div class="project-grid" id="python-projects">$project_cards</div>
+      $project_sections
       <p class="quiet-note">These are individual build snapshots, not a ranking of projects. Compare results with their compiler, build options, and runner in mind.</p>
     </section>
 
@@ -73,13 +71,18 @@
       <p class="eyebrow">Bring your own build</p><h2 id="setup-title">Make the next report yours.</h2>
       <p class="section-intro">Start with an existing build directory, or use a workflow to measure a pull request. The reports are static files you can open, share, or host yourself.</p>
       <div class="setup-grid">
-        <div class="setup-panel"><span class="setup-label">On your machine</span><h3>Analyze a Meson/Ninja build</h3>
+        <div class="setup-panel"><span class="setup-label">On your machine</span><h3>Analyze a Meson or CMake build</h3>
           <p>Install <a href="https://pixi.sh/">Pixi</a>, then point the report command at a build directory containing <code>build.ninja</code> and <code>.ninja_log</code>.</p>
           <pre><code>git clone https://github.com/rgommers/ninja-buildalyzer.git
 cd ninja-buildalyzer
 pixi run build
 pixi run report /path/to/builddir -o build-report</code></pre>
           <p>Open <code>build-report/site/index.html</code>. For a full-build profile, start from a clean build directory.</p>
+          <p>For richer CMake metadata and compiler measurements, use a fresh managed build:</p>
+          <pre><code>pixi run -e native-build ninja-buildalyzer build /path/to/source \
+  --profile cmake --build-dir /tmp/cmake-build \
+  --output-dir /tmp/cmake-report --capture --cc cc --cxx c++</code></pre>
+          <p>Existing CMake trees without File API replies still provide Ninja timing and dependency analysis. Ninja is the supported generator; Ninja Multi-Config is not supported.</p>
           <p class="setup-tip"><strong>Want memory and CPU measurements?</strong> Wrap the build with <code>ninja-buildalyzer capture</code> on Linux. <a href="https://github.com/rgommers/ninja-buildalyzer#measuring-compiler-memory-and-cpu-time">See compiler setup and examples ↗</a></p>
         </div>
         <div class="setup-panel" id="ci-setup"><span class="setup-label">In GitHub Actions</span><h3>Compare a pull request</h3>

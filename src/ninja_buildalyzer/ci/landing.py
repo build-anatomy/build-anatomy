@@ -62,8 +62,31 @@ PROJECTS = {
 # Active display order is independent of the retained recipe registries:
 # inactive projects keep their old URLs while artifacts remain available.
 PYTHON_SHOWCASE = ("numpy", "scipy", "scikit-learn")
-NATIVE_SHOWCASE = ("git", "cairo", "harfbuzz")
+MESON_SHOWCASE = ("git", "cairo", "harfbuzz")
+CMAKE_SHOWCASE = ("ninja", "libjpeg-turbo", "catch2")
+NATIVE_SHOWCASE = MESON_SHOWCASE + CMAKE_SHOWCASE
 NATIVE_PROJECTS = {
+    "ninja": (
+        "Ninja",
+        "nj",
+        "Build automation",
+        "See how Ninja builds its own executable from object libraries.",
+        "orange",
+    ),
+    "libjpeg-turbo": (
+        "libjpeg-turbo",
+        "jpg",
+        "Image compression",
+        "Explore SIMD code and the cost of supporting multiple sample precisions.",
+        "teal",
+    ),
+    "catch2": (
+        "Catch2",
+        "c2",
+        "C++ testing",
+        "Trace compilation work from the framework libraries into their self-tests.",
+        "purple",
+    ),
     "git": (
         "Git",
         "git",
@@ -205,27 +228,32 @@ def write_landing(
             )
         }
     )
-    native_section = ""
-    if any(natives.values()):
-        cards = "\n".join(
-            project_card(p, natives[p], (comparisons or {}).get(f"native/{p}"))
-            for p in NATIVE_SHOWCASE
-        )
-        native_section = (
-            '<h3 class="group-title">Meson</h3><div class="project-grid" id="native-projects">'
-            + cards
-            + "</div>"
-        )
+    sections = []
+    for label, identity, projects, entries, prefix in (
+        ("Native · Meson", "native-projects", MESON_SHOWCASE, natives, "native/"),
+        ("Native · CMake", "cmake-projects", CMAKE_SHOWCASE, natives, "native/"),
+        (
+            "Scientific Python · meson-python",
+            "python-projects",
+            PYTHON_SHOWCASE,
+            packages,
+            "",
+        ),
+    ):
+        if any(entries[p] for p in projects):
+            cards = "\n".join(
+                project_card(p, entries[p], (comparisons or {}).get(prefix + p))
+                for p in projects
+            )
+            sections.append(
+                f'<h3 class="group-title">{label}</h3><div class="project-grid" id="{identity}">{cards}</div>'
+            )
     prs = [r for r in reports if r["kind"] == "pr"]
     # Keep prose/templates out of the publisher's artifact selection logic.
     # A self-contained CSS/SVG page also works from downloaded artifacts or file://.
     template = Template((assets / "landing.html").read_text())
     html = template.substitute(
-        project_cards="\n".join(
-            project_card(p, packages[p], (comparisons or {}).get(p))
-            for p in PYTHON_SHOWCASE
-        ),
-        native_section=native_section,
+        project_sections="\n".join(sections),
         package_count=package_count,
         pr_cards="\n".join(pr_card(r) for r in prs)
         if prs

@@ -129,6 +129,8 @@ def context(base: dict, dev: dict) -> tuple[bool, list[str]]:
         "cpu_model",
         "profile",
     )
+    if base.get("profile") == "cmake" or dev.get("profile") == "cmake":
+        fields += ("generator", "build_system")
     if base.get("kind") != "native":
         fields += ("python",)
     a, b = base.get("environment", {}), dev.get("environment", {})
