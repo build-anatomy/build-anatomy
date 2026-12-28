@@ -34,3 +34,9 @@ Public context is an allowlist, not a copy of raw compiler commands or environme
 1. Context schemas/codecs and safe baseline verification: model and package writer
    regression tests; ordinary unit and type checks. Installed-schema coverage is
    checked by the distribution inventory suite.
+
+Stage 2 verification: normalized execution IDs preserve multi-output commands
+and repeated executions; accepted resource associations survive deleted outputs,
+while raw reimports still reject stale signatures. Nested timing scopes do not
+inflate totals, and missing measurements remain null. Focused capture/model tests,
+full suite (627 passed, 15 skipped), lint, formatting and type checks passed.

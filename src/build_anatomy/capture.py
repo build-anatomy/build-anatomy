@@ -132,6 +132,7 @@ def attach_resources(
     targets: list[dict[str, Any]],
     build_dir: Path,
     directory: Path,
+    observations: list[dict] | None = None,
 ) -> dict[str, int]:
     """Join successful measurements to Ninja executions using their outputs.
 
@@ -143,6 +144,8 @@ def attach_resources(
     if manifest.get("schema_version") != 1:
         raise ValueError("Unsupported resource capture schema")
     by_output: dict[Path, dict[str, Any]] = {}
+    if observations is None:
+        observations = []
     summary = {"recorded": 0, "matched": 0, "failed": 0, "unmatched": 0}
     for path in sorted((directory / "records").glob("*.json")):
         record = json.loads(path.read_text())
@@ -157,15 +160,30 @@ def attach_resources(
         ):
             continue
         summary["recorded"] += 1
+        observation = {
+            "id": record["id"],
+            "association": "unmatched",
+            "reason": "no-matching-execution",
+            "compiler_cpu_ns": round(
+                (record.get("user_s", 0) + record.get("system_s", 0)) * 1_000_000_000
+            )
+            if "user_s" in record and "system_s" in record
+            else None,
+            "peak_process_rss_bytes": record.get("peak_process_rss_bytes"),
+        }
+        observations.append(observation)
         if record["exit_code"] != 0:
+            observation["reason"] = "failed-execution"
             summary["failed"] += 1
             continue
         if not record.get("output"):
+            observation["reason"] = "missing-output-identity"
             continue
         output = (Path(record["cwd"]) / record["output"]).resolve()
         if record.get("output_signature") is None or record[
             "output_signature"
         ] != _measure.output_signature(output):
+            observation["reason"] = "missing-or-stale-output"
             continue
         if (
             output not in by_output
@@ -181,7 +199,16 @@ def attach_resources(
         for target in targets
         for name in target.get("outputs", [target["name"]])
     )
+    observations_by_id = {r["id"]: r for r in observations}
     for target in targets:
+        repeated = [
+            by_output.get((build_dir / name).resolve())
+            for name in target.get("outputs", [target["name"]])
+            if output_counts[(build_dir / name).resolve()] > 1
+        ]
+        for record in repeated:
+            if record:
+                observations_by_id[record["id"]]["reason"] = "repeated-output"
         # Multi-output Ninja edges have one duration and one measurement. Match
         # any output, but never multiply a command's CPU time by its output count.
         candidates = {
@@ -191,13 +218,22 @@ def attach_resources(
             if (record := by_output.get((build_dir / name).resolve())) is not None
         }
         if len(candidates) != 1:
+            for record_id in candidates:
+                observations_by_id[record_id]["reason"] = "ambiguous-captures"
             continue
         record = next(iter(candidates.values()))
         target.update(
+            capture_id=record["id"],
             peak_process_rss_bytes=record["peak_process_rss_bytes"],
             cpu_s=record["user_s"] + record["system_s"],
         )
         matched_ids.add(record["id"])
         summary["matched"] += 1
     summary["unmatched"] = summary["recorded"] - summary["failed"] - len(matched_ids)
+    for observation in observations:
+        if observation["id"] in matched_ids:
+            observation.update(association="accepted", reason=None)
+    # Persistable accepted matches are produced only after signature validation.
+    # Raw replay continues to use the checks above; normalized replay uses these
+    # observations and never probes or rematches files at its new location.
     return summary

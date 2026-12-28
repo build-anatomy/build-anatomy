@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/dependency.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "producer": {
+      "type": "string"
+    },
+    "consumer": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "explicit",
+        "implicit",
+        "discovered",
+        "order-only",
+        "validation"
+      ]
+    },
+    "granularity": {
+      "const": "configured-command"
+    },
+    "completeness": {
+      "enum": [
+        "observed",
+        "partial"
+      ]
+    }
+  },
+  "required": [
+    "producer",
+    "consumer",
+    "kind",
+    "granularity",
+    "completeness"
+  ]
+}
