@@ -168,3 +168,18 @@ analysis, the manual and four real integration checks. Showcase-specific recipes
 release/dev selection, PR jobs and final catalog assembly are kept separate so
 they can move later. No hosted history, custom domain or new project routes are
 currently configured.
+
+## Documentation and rollout
+
+The shared publisher builds the manual from its trusted source checkout after
+catalog assembly and installs it at `docs/index.html`. Both catalog and PR
+publications include it, with no second Pages deployment or upstream build.
+The [publisher interface](https://github.com/build-anatomy/build-anatomy/blob/main/docs/ci-operations.md#documentation-publisher-interface)
+describes its static tree, base URL input and independent staging procedure.
+
+After merging documentation changes, dispatch **Build Reports** on main with
+`assemble_only=true` if all release/dev artifacts are retained. Otherwise use a
+full refresh; do not bypass the complete-catalog guard. Check the manual index,
+a deep guide, search and example links, then verify the manual survives the next
+manual PR-comparison publication. No repository settings change is required.
+Deploy the documentation before releasing metadata that links to it.

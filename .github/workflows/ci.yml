@@ -84,11 +84,17 @@ jobs:
       - name: Test
         run: pixi run test
 
+      - name: Build and check documentation
+        run: pixi run docs-build
+
       - name: Install browser
         run: pixi run -e browser-tests python -m playwright install --with-deps chromium
 
       - name: Test interactive report
         run: pixi run -e browser-tests test-browser
+
+      - name: Test documentation navigation
+        run: pixi run -e browser-tests python -m pytest tests/test_docs_browser.py
 
       - name: Test native Meson build and archived analysis
         run: pixi run -e native-build native-smoke

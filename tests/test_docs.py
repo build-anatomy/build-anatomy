@@ -1,5 +1,6 @@
 """Exercise the manual's commands and mounted links without upstream builds."""
 
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import sys
 import pytest
 
 from tools.check_docs import check_links
-from tools.docs import ROOT, build
+from tools.docs import ROOT, build, install
 
 
 @pytest.mark.parametrize("mount", ["/build-anatomy/", "/"])
@@ -87,6 +88,33 @@ def test_cli_reference_includes_current_commands():
     for name in main.commands:
         assert f"## {name}\n" in help_text
         assert f"build-anatomy {name}" in help_text
+
+
+def test_install_keeps_catalog_and_rejects_collisions(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    site, manual = Path("site"), Path("manual")
+    site.mkdir()
+    manual.mkdir()
+    original = '<h1>Catalog</h1><a href="docs/">Documentation</a>'
+    (site / "index.html").write_text(original)
+    (manual / "index.html").write_text('<a href="../index.html">Catalog</a>')
+    install(site, manual, "https://example.test/project/")
+    assert (site / "index.html").read_text() == original
+    assert (site / "docs/index.html").is_file()
+    with pytest.raises(ValueError, match="namespace"):
+        install(site, manual, "https://example.test/project/")
+
+
+def test_install_rejects_symlinks(tmp_path):
+    site, manual = tmp_path / "site", tmp_path / "manual"
+    site.mkdir()
+    manual.mkdir()
+    for path in (site, manual):
+        (path / "index.html").write_text("<h1>Entry point</h1>")
+    (manual / "unexpected").symlink_to(tmp_path)
+    with pytest.raises(ValueError, match="symlink"):
+        install(site, manual, "https://example.test/")
+    assert not (site / "docs").exists()
 
 
 def test_link_checker_rejects_broken_assets_and_fragments(tmp_path):

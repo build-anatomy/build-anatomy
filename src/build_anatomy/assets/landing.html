@@ -15,7 +15,7 @@
       Build Anatomy
     </a>
     <nav aria-label="Main navigation">
-      <a href="#reports">Reports</a><a href="#setup">Get started</a><a href="https://github.com/build-anatomy/build-anatomy">GitHub <span aria-hidden="true">↗</span></a>
+      <a href="#reports">Reports</a><a href="docs/">Documentation</a><a href="https://github.com/build-anatomy/build-anatomy">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
   <main id="main" class="shell">
@@ -25,7 +25,7 @@
         <h1 id="hero-title">Understand<br> your build.</h1>
         <p class="lead">Find the slow targets. See the memory costs.<br class="wide-only"> Know what changed.</p>
         <p class="hero-description">Explore build time, memory use and binary size for native projects and Python extensions built with Meson or CMake and Ninja.</p>
-        <div class="hero-actions"><a class="button primary" href="#reports">Explore the reports <span aria-hidden="true">↓</span></a><a class="button secondary" href="#setup">Analyze your build</a></div>
+        <div class="hero-actions"><a class="button primary" href="#reports">Explore the reports <span aria-hidden="true">↓</span></a><a class="button secondary" href="docs/getting-started/quickstart/">Analyze your build</a></div>
         <p class="hero-caption">Open source · Static HTML reports · Works locally and in CI</p>
       </div>
       <figure class="build-illustration">
@@ -72,19 +72,10 @@
       <p class="section-intro">Start with an existing build directory, or use a workflow to measure a pull request. The reports are static files you can open, share, or host yourself.</p>
       <div class="setup-grid">
         <div class="setup-panel"><span class="setup-label">On your machine</span><h3>Analyze a Meson or CMake build</h3>
-          <p>Install <a href="https://pixi.sh/">Pixi</a>, then point the report command at a build directory containing <code>build.ninja</code> and <code>.ninja_log</code>.</p>
-          <pre><code>git clone https://github.com/build-anatomy/build-anatomy.git
-cd build-anatomy
-pixi run build
-pixi run report /path/to/builddir -o build-report</code></pre>
-          <p>Open <code>build-report/site/index.html</code>. For a full-build profile, start from a clean build directory.</p>
-          <p>For richer CMake metadata and compiler measurements, use a fresh managed build:</p>
-          <pre><code>pixi run -e native-build build-anatomy build /path/to/source \
-  --profile cmake --build-dir /tmp/cmake-build \
-  --output-dir /tmp/cmake-report --capture --cc cc --cxx c++</code></pre>
-          <p>Existing CMake trees without File API replies still provide Ninja timing and dependency analysis. Ninja is the supported generator; Ninja Multi-Config is not supported.</p>
-          <p>Build a Python wheel with <code>--profile scikit-build-core</code> (CMake) or <code>--profile meson-python</code>. Use <code>--python /path/to/python</code> to select its build interpreter. The wheel is saved under <code>output-dir/wheels/</code>; replay with <code>report build-dir --wheel path/to/package.whl</code>.</p>
-          <p class="setup-tip"><strong>Want memory and CPU measurements?</strong> Wrap the build with <code>build-anatomy capture</code> on Linux. <a href="https://github.com/build-anatomy/build-anatomy#measuring-compiler-memory-and-cpu-time">See compiler setup and examples ↗</a></p>
+          <p>With Python 3.11+ and <a href="https://docs.astral.sh/uv/">uv</a>, inspect a completed Ninja build:</p>
+          <pre><code>uvx build-anatomy analyze build/.ninja_log</code></pre>
+          <p><a href="docs/getting-started/quickstart/">Generate your first HTML report</a>, including an example you can try without a compiler.</p>
+          <p class="setup-tip"><strong>Want memory and CPU measurements?</strong> <a href="docs/guides/compiler-resources/">Capture a fresh build on Linux</a>. See the manual for native and Python wheel workflows.</p>
         </div>
         <div class="setup-panel" id="ci-setup"><span class="setup-label">In GitHub Actions</span><h3>Compare a pull request</h3>
           <ol class="setup-steps">
@@ -93,12 +84,12 @@ pixi run report /path/to/builddir -o build-report</code></pre>
             <li><strong>Download or publish.</strong> Download the report artifact and open <code>index.html</code>. For hosting, set Pages → Source to “GitHub Actions”; the shared publisher assembles your report catalog.</li>
           </ol>
           <p class="setup-tip">The workflow supports <strong>meson-python projects only</strong>, with wheel profiles for SciPy and NumPy. Projects with additional build requirements may need a custom profile.</p>
-          <a class="text-link" href="https://github.com/build-anatomy/build-anatomy#comparing-a-pull-request-in-ci">Workflow setup and build details <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="docs/operations/pr-reports/">Workflow setup and build details <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
     <aside class="project-note"><strong>A small tool for making builds easier to understand.</strong><p>Build Anatomy is experimental and open source. Feedback, fixes, and reports from other projects are welcome. <a href="https://github.com/build-anatomy/build-anatomy/issues">Join the discussion ↗</a></p></aside>
   </main>
-  <footer class="site-footer shell"><div><strong>Build Anatomy</strong><p>Build less blindly.</p></div><div class="footer-links"><a href="https://github.com/build-anatomy/build-anatomy">Source & documentation</a><a href="$host_url/actions">Report workflows</a></div><p class="retention-note">This catalog shows retained report artifacts. Older reports disappear after their artifacts expire and the site is next published.</p></footer>
+  <footer class="site-footer shell"><div><strong>Build Anatomy</strong><p>Build less blindly.</p></div><div class="footer-links"><a href="docs/">Documentation</a><a href="https://github.com/build-anatomy/build-anatomy">Source</a><a href="$host_url/actions">Report workflows</a></div><p class="retention-note">This catalog shows retained report artifacts. Older reports disappear after their artifacts expire and the site is next published.</p></footer>
 </body>
 </html>

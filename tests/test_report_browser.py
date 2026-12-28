@@ -429,8 +429,9 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
         expect(page.get_by_role("link", name="Report workflows")).to_have_attribute(
             "href", "https://github.com/owner/reports/actions"
         )
-        page.get_by_role("link", name="Get started", exact=True).click()
-        assert page.url.endswith("#setup")
+        expect(
+            page.get_by_role("link", name="Documentation", exact=True).first
+        ).to_have_attribute("href", "docs/")
         page.locator("a.version-link").click()
         expect(page.get_by_role("heading", level=1)).to_have_text("SciPy build report")
     finally:

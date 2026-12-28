@@ -33,6 +33,7 @@ build-anatomy = "build_anatomy.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/build-anatomy/build-anatomy"
+Documentation = "https://build-anatomy.github.io/build-anatomy/docs/"
 Repository = "https://github.com/build-anatomy/build-anatomy"
 Issues = "https://github.com/build-anatomy/build-anatomy/issues"
 

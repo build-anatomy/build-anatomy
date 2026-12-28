@@ -124,6 +124,10 @@ def prepare(work: Path, output: Path, base: str) -> Path:
 def build(output: Path, base: str = PUBLIC_ROOT) -> Path:
     work = ROOT / "build/docs-work"
     config = prepare(work, output, base)
+    # Do not export pages left by an earlier navigation or an unrelated file
+    # dropped into the staging output. Only this build's curated inputs ship.
+    if (work / "site").exists():
+        shutil.rmtree(work / "site")
     subprocess.run(
         [
             sys.executable,
@@ -132,6 +136,7 @@ def build(output: Path, base: str = PUBLIC_ROOT) -> Path:
             "zensical",
             "build",
             "--strict",
+            "--clean",
             "--config-file",
             str(config),
         ],
@@ -172,15 +177,54 @@ def build(output: Path, base: str = PUBLIC_ROOT) -> Path:
     return output
 
 
+def install(site: Path, manual: Path, base: str) -> None:
+    """Install trusted freshly built docs after catalog assembly, before upload.
+
+    Never merge an artifact-supplied docs directory or follow a symlink. The
+    caller owns assembly; this function neither collects reports nor deploys.
+    """
+    from tools.check_docs import check_links
+
+    if site.is_symlink() or manual.is_symlink():
+        raise ValueError("Documentation installation does not accept symlink roots")
+    if not (site / "index.html").is_file() or not (manual / "index.html").is_file():
+        raise ValueError("Catalog and manual must both have index.html entry points")
+    for root in (site, manual):
+        if any(path.is_symlink() for path in root.rglob("*")):
+            raise ValueError(f"Unexpected symlink in {root}")
+    destination = site / "docs"
+    if destination.exists() or destination.is_symlink():
+        raise ValueError(
+            "The docs namespace is reserved; refusing to merge existing content"
+        )
+    shutil.copytree(manual, destination)
+    # Check docs and the homepage against the actual assembled catalog. Older
+    # retained reports need not satisfy the current manual's link conventions.
+    # Explicit example slots may be absent during legitimate partial recovery.
+    check_links(
+        site,
+        base=public_root(base),
+        pages=[site / "index.html", *destination.rglob("*.html")],
+        optional=[
+            public_root(base) + p for k, p in DESTINATIONS.items() if k != "home"
+        ],
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("build", "serve"))
+    parser.add_argument("command", choices=("build", "serve", "install"))
     parser.add_argument("--public-root", default=PUBLIC_ROOT)
     parser.add_argument("--output", type=Path, default=ROOT / "build/docs-site")
     parser.add_argument("--address", default="127.0.0.1:8000")
+    parser.add_argument("--site", type=Path, help="Assembled catalog for install")
     args = parser.parse_args()
     if args.command == "build":
         build(args.output, args.public_root)
+    elif args.command == "install":
+        if args.site is None:
+            parser.error("install requires --site")
+        install(args.site, args.output, args.public_root)
     else:
         # Preview canonical URLs stay local. Staging is intentionally explicit;
         # restart docs-serve after editing Markdown or navigation.

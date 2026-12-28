@@ -38,6 +38,7 @@ def check_links(root: Path, *, base: str, pages=None, optional=()) -> list[str]:
     origin = urlsplit(base)
     errors, warnings, parsed = [], set(), {}
     for page in pages if pages is not None else sorted(root.rglob("*.html")):
+        page = page.resolve()
         relative = page.relative_to(root).as_posix()
         parsed.setdefault(page, Links(page))
         page_url = urljoin(base, relative)
