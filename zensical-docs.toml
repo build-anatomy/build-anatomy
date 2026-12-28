@@ -1,0 +1,82 @@
+# Only pages in this navigation and docs/assets are staged by tools/docs.py.
+# Internal links use Markdown paths; cross-site links use the small mapping there.
+[project]
+site_name = "Build Anatomy documentation"
+site_description = "Measure and understand build time, compiler memory and package size."
+repo_url = "https://github.com/build-anatomy/build-anatomy"
+repo_name = "build-anatomy/build-anatomy"
+use_directory_urls = true
+extra_css = ["assets/manual.css"]
+nav = [
+  {"Start here" = "index.md"},
+  {"Getting started" = [
+    {"Installation" = "getting-started/installation.md"},
+    {"Quickstart" = "getting-started/quickstart.md"},
+    {"Understanding reports" = "getting-started/understanding-reports.md"},
+  ]},
+  {"Guides" = [
+    {"Existing builds" = "guides/existing-builds.md"},
+    {"Meson" = "guides/meson.md"},
+    {"CMake" = "guides/cmake.md"},
+    {"meson-python" = "guides/meson-python.md"},
+    {"scikit-build-core" = "guides/scikit-build-core.md"},
+    {"Compiler resources" = "guides/compiler-resources.md"},
+    {"Portable archives" = "guides/portable-archives.md"},
+    {"Continuous integration" = "guides/continuous-integration.md"},
+  ]},
+  {"Analysis" = [
+    {"Timing and parallelism" = "analysis/timing-and-parallelism.md"},
+    {"Targets and settings" = "analysis/targets-and-settings.md"},
+    {"Headers and PR impact" = "analysis/headers-and-impact.md"},
+    {"Wheel size" = "analysis/wheel-size.md"},
+    {"Diagnostics" = "analysis/diagnostics.md"},
+    {"Comparisons" = "analysis/comparisons.md"},
+  ]},
+  {"Reference" = [
+    {"CLI" = "reference/cli.md"},
+    {"Configuration" = "reference/configuration.md"},
+    {"Supported inputs" = "reference/supported-inputs.md"},
+    {"Data model and schemas" = "reference/data-model.md"},
+    {"Output files" = "reference/output-files.md"},
+    {"Experimental Parquet" = "reference/parquet.md"},
+    {"Troubleshooting" = "reference/troubleshooting.md"},
+  ]},
+  {"Development" = [
+    {"Contributing" = "development/contributing.md"},
+    {"Architecture" = "development/architecture.md"},
+    {"Integration tests" = "development/integration-tests.md"},
+    {"Type checking" = "development/typechecking.md"},
+    {"Releasing" = "development/releasing.md"},
+  ]},
+  {"Showcase operations" = [
+    {"Catalog and publishing" = "operations/showcase.md"},
+    {"PR reports" = "operations/pr-reports.md"},
+  ]},
+]
+
+[project.theme]
+logo = "assets/logo.svg"
+favicon = "assets/logo.svg"
+font = false
+features = ["navigation.sections", "navigation.indexes", "search.highlight", "content.code.copy"]
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "indigo"
+accent = "indigo"
+toggle.icon = "material/weather-night"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "indigo"
+accent = "indigo"
+toggle.icon = "material/weather-sunny"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+tables = {}
+fenced_code = {}
+admonition = {}
+"pymdownx.details" = {}
+"pymdownx.superfences" = {}

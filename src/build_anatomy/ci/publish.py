@@ -1,6 +1,6 @@
 """Rebuild the Pages catalog from retained artifacts, without executing them.
 
-The publisher is a dependent job in the build workflow. It only accepts
+The publisher is a dependent job in main CI, after validation passes. It only accepts
 artifacts from our own default-branch catalog and manual PR workflows. PR code runs in
 the separate build job, which has neither Pages permissions nor access to
 publication credentials.
@@ -61,10 +61,9 @@ def trusted_run(
     *,
     current_run_id: int | None = None,
 ) -> bool:
-    # The current run cannot finish until this deployment job finishes. Its
-    # build jobs have already uploaded their artifacts (enforced by `needs`).
-    # Other runs must still be completed: never publish a partially built matrix
-    # from an unrelated run that happens to be uploading at the same time.
+    # Explicit callers may include a run whose producer jobs have finished.
+    # Main CI does not use this exception: report workflows run independently,
+    # so it only consumes completed runs, never a matrix still uploading.
     ready = run.get("status") == "completed" or (
         current_run_id is not None
         and run.get("id") == current_run_id
@@ -239,6 +238,7 @@ def publish(
     change_threshold: float = 20,
     current_run_id: int | None = None,
     require_complete_catalog: bool = False,
+    allow_empty_catalog: bool = False,
 ) -> None:
     started = time.monotonic()
     if current_run_id is not None and current_run_id < 1:
@@ -371,7 +371,7 @@ def publish(
                 seen_native.add(native_key)
             else:
                 seen_packages.add(package_key)
-    if not reports:
+    if not reports and not allow_empty_catalog:
         raise ValueError(
             "No eligible reports; refusing to replace the published site with an empty catalog"
         )
@@ -480,6 +480,11 @@ def main():
         action="store_true",
         help="Fail assembly-only refreshes if an active release/dev report is missing",
     )
+    parser.add_argument(
+        "--allow-empty-catalog",
+        action="store_true",
+        help="Allow documentation publication before any report artifacts exist or after they expire",
+    )
     args = parser.parse_args()
     publish(
         GitHub(args.repository),
@@ -489,6 +494,7 @@ def main():
         change_threshold=args.change_threshold,
         current_run_id=args.current_run,
         require_complete_catalog=args.require_complete_catalog,
+        allow_empty_catalog=args.allow_empty_catalog,
     )
 
 

@@ -10,28 +10,12 @@ from build_anatomy.ci.publish import trusted_run
 from tests.test_ci import workflow_run
 
 
-def guard(
-    expression,
-    *,
-    event="schedule",
-    branch="main",
-    cancelled=False,
-    native_only=False,
-    assemble_only=False,
-    python="success",
-    native="success",
-    inputs_result="success",
-    workflow="Build Reports",
-):
-    # Evaluate this small subset of Actions expressions directly from the YAML;
-    # specifically retain !cancelled(), which overrides the implicit success()
-    # gate when a needed matrix failed or was deliberately skipped.
+def guard(expression, *, event="push", branch="main", native_only=False, workflow="CI"):
+    # Exercise the actual workflow conditions: PR validation and report builds
+    # must never acquire publication privileges.
     expression = expression.replace("${{", "").replace("}}", "").strip()
     expression = expression.replace("&&", " and ").replace("||", " or ")
-    expression = expression.replace("!cancelled()", str(not cancelled))
     expression = expression.replace("!inputs.", "not inputs.")
-    expression = expression.replace("needs.build-report", "needs.python")
-    expression = expression.replace("needs.native-report", "needs.native")
     return eval(
         " ".join(expression.split()),
         {"__builtins__": {}},
@@ -44,47 +28,47 @@ def guard(
                     repository=SimpleNamespace(default_branch="main")
                 ),
             ),
-            "inputs": SimpleNamespace(
-                native_demos=native_only, assemble_only=assemble_only
-            ),
-            "needs": SimpleNamespace(
-                python=SimpleNamespace(result=python),
-                native=SimpleNamespace(result=native),
-                validate=SimpleNamespace(result=inputs_result),
-            ),
+            "inputs": SimpleNamespace(native_demos=native_only),
         },
     )
 
 
-def test_catalog_build_and_publication_gates():
+def test_catalog_builds_do_not_publish():
     workflow = yaml.safe_load(Path(".github/workflows/build-reports.yml").read_text())
     jobs = workflow["jobs"]
     for event in ("schedule", "workflow_dispatch"):
-        assert guard(jobs["build-report"]["if"], event=event)
-        assert guard(jobs["native-report"]["if"], event=event)
-        assert guard(jobs["deploy"]["if"], event=event, python="failure")
-        assert not guard(jobs["deploy"]["if"], event=event, cancelled=True)
-        assert not guard(jobs["deploy"]["if"], event=event, branch="feature")
+        for name in ("build-report", "native-report"):
+            assert guard(jobs[name]["if"], event=event)
+            assert not guard(jobs[name]["if"], event=event, branch="feature")
     assert not guard(
         jobs["build-report"]["if"], event="workflow_dispatch", native_only=True
     )
     assert guard(
-        jobs["deploy"]["if"],
-        event="workflow_dispatch",
-        native_only=True,
-        python="skipped",
+        jobs["native-report"]["if"], event="workflow_dispatch", native_only=True
     )
     for event in ("push", "pull_request"):
-        assert not guard(jobs["build-report"]["if"], event=event)
-        assert not guard(jobs["native-report"]["if"], event=event)
-        assert not guard(jobs["deploy"]["if"], event=event)
+        for name in ("build-report", "native-report"):
+            assert not guard(jobs[name]["if"], event=event)
+    for filename in ("build-reports.yml", "pr-reports.yml"):
+        producer = yaml.safe_load(Path(".github/workflows", filename).read_text())
+        for job in producer["jobs"].values():
+            assert "publish-reports.yml" not in job.get("uses", "")
+            assert job.get("permissions", {}).get("pages") != "write"
+
+
+def test_only_validated_main_ci_can_publish():
+    ci = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())
+    deploy = ci["jobs"]["deploy"]
+    assert set(deploy["needs"]) == set(ci["jobs"]) - {"deploy"}
     publisher = yaml.safe_load(
         Path(".github/workflows/publish-reports.yml").read_text()
     )
-    gate = publisher["jobs"]["assemble"]["if"]
-    assert guard(gate)
-    assert not guard(gate, workflow="Other")
-    assert not guard(gate, branch="feature")
+    for gate in (deploy["if"], publisher["jobs"]["assemble"]["if"]):
+        assert guard(gate, event="push")
+        assert not guard(gate, event="push", branch="feature")
+        for event in ("pull_request", "workflow_dispatch", "schedule"):
+            assert not guard(gate, event=event)
+    assert not guard(publisher["jobs"]["assemble"]["if"], workflow="Build Reports")
 
 
 @pytest.mark.parametrize(
@@ -115,47 +99,6 @@ def test_schedule_rejects_wrong_provenance(update):
     run = workflow_run("build-reports.yml") | {"event": "schedule"}
     assert trusted_run(run, "me/reports", "main", "build-reports.yml")
     assert not trusted_run(run | update, "me/reports", "main", "build-reports.yml")
-
-
-def test_assembly_only_skipped_needs_and_invalid_modes(tmp_path):
-    import os
-    import subprocess
-
-    workflow = yaml.safe_load(Path(".github/workflows/build-reports.yml").read_text())
-    jobs = workflow["jobs"]
-    # Deployment must wait for both producers, including a deliberately skipped
-    # one. Additional prerequisite jobs do not change that requirement.
-    assert {"build-report", "native-report"} <= set(jobs["deploy"]["needs"])
-    for native_only in (False, True):
-        result = subprocess.run(
-            ["bash", "-e", "-c", jobs["validate"]["steps"][0]["run"]],
-            env={
-                **os.environ,
-                "NATIVE_ONLY": str(native_only).lower(),
-                "ASSEMBLE_ONLY": "true",
-            },
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode == int(native_only)
-    args = dict(
-        event="workflow_dispatch",
-        assemble_only=True,
-        python="skipped",
-        native="skipped",
-    )
-    assert not guard(jobs["build-report"]["if"], **args)
-    assert not guard(jobs["native-report"]["if"], **args)
-    assert guard(jobs["deploy"]["if"], **args)
-    assert not guard(jobs["deploy"]["if"], **args, cancelled=True)
-    assert not guard(jobs["deploy"]["if"], **args, inputs_result="failure")
-    assert not guard(jobs["deploy"]["if"], **args, branch="feature")
-    assert not guard(
-        jobs["deploy"]["if"],
-        event="workflow_dispatch",
-        python="skipped",
-        native="skipped",
-    )
 
 
 def test_complete_assembly_uses_retained_html_without_building(tmp_path, monkeypatch):
@@ -266,3 +209,35 @@ def test_ci_costs_distinguish_overlap_cancellation_and_skips():
     assert data["summed_runner_minutes"] == 2
     assert data["elapsed_job_span_minutes"] == 1.5
     assert len(data["jobs"]) == 2
+
+
+def test_docs_can_publish_without_any_retained_reports(tmp_path):
+    from build_anatomy.ci.publish import publish
+    from tools.docs import install
+
+    class Client:
+        repository = "me/reports"
+
+        def repo_get(self, path):
+            return {"default_branch": "main"}
+
+        def pages(self, *args):
+            return []
+
+    site = tmp_path / "site"
+    publish(Client(), site, allow_empty_catalog=True)
+    manual = tmp_path / "manual"
+    manual.mkdir()
+    (manual / "index.html").write_text('<h1>Manual</h1><a href="../">Catalog</a>')
+    # The catalog has links to the quickstart and operations as well as /docs/.
+    for path in (
+        "getting-started/quickstart",
+        "guides/compiler-resources",
+        "operations/pr-reports",
+    ):
+        destination = manual / path
+        destination.mkdir(parents=True)
+        (destination / "index.html").write_text("<h1>Guide</h1>")
+    install(site, manual, "https://example.test/")
+    assert (site / "index.html").is_file()
+    assert (site / "docs/index.html").read_text().startswith("<h1>Manual</h1>")

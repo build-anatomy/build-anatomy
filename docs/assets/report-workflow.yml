@@ -1,0 +1,35 @@
+name: Build and analyze
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+      # Replace this with your normal configure/build steps. Keep the report
+      # step in this job, after compilation and before removing build outputs.
+      - name: Configure and compile
+        run: |
+          mkdir -p build/.cmake/api/v1/query/client-build-anatomy
+          touch build/.cmake/api/v1/query/client-build-anatomy/codemodel-v2
+          touch build/.cmake/api/v1/query/client-build-anatomy/cache-v2
+          touch build/.cmake/api/v1/query/client-build-anatomy/toolchains-v1
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Install report tool
+        run: python -m pip install build-anatomy==0.1.0
+      - name: Report existing build
+        run: build-anatomy report build -o build-report --no-graph
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: build-report
+          path: build-report/site/
+          retention-days: 7

@@ -1,0 +1,10 @@
+# Small, real file-generation build; no native compiler is needed.
+python = python
+rule prepare
+  command = $python work.py $out
+rule combine
+  command = $python work.py $out $in
+build left.txt: prepare
+build right.txt: prepare
+build bundle.txt: combine left.txt right.txt
+default bundle.txt

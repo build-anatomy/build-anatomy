@@ -1,999 +1,116 @@
 # Build Anatomy
 
 Build Anatomy helps you find what makes a build slow, memory-hungry or large.
-It supports native Meson and CMake projects using Ninja, and Python projects
-using [meson-python](https://meson-python.readthedocs.io/) or
-[scikit-build-core](https://scikit-build-core.readthedocs.io/). Generic Ninja
-builds also support timing and dependency graph analysis.
 
-> **Note:** This tool is experimental. APIs and output formats may change.
+**[Explore the live reports](https://build-anatomy.github.io/build-anatomy/)** ·
+**[Read the documentation](https://build-anatomy.github.io/build-anatomy/docs/)**
 
-## What it does
+> **Experimental:** APIs and output formats may change.
 
-Build Anatomy reads `.ninja_log`, `build.ninja` and available Meson or CMake
-metadata from your build directory to provide:
+## What you can learn
 
-- **Build timing analysis** — identify the slowest compilation targets
-- **Compiler resource capture** — opt-in per-target peak RSS and CPU time on Linux
-- **Header rebuild exposure** — find broad includes and group affected work by dependency
-- **Dependency graphs** — visualize build target dependencies (SVG/PNG)
-- **Build timeline** — see parallel build execution over time
-- **Zensical reports** — generate a static website with sortable analysis tables
-- **Chrome trace export** — open build timelines in [Perfetto](https://ui.perfetto.dev/)
+- Which commands dominate compilation time and per-process memory use.
+- Where dependencies limit parallelism or leave a long build tail.
+- Which headers expose the most work to recompilation.
+- How native binaries and Python extensions contribute to output size.
+- What ships in a wheel: large binaries, tests, Python code, data and the remainder.
+- Which targets a PR could affect, and how comparable measurements differ.
 
-Timing summaries and traces select the latest build inferred from decreasing
-completion timestamps in the log. Ninja does not record explicit build boundaries,
-and log compaction can erase their ordering. For reliable full-build measurements,
-archive or remove the old log before starting a clean build.
+Reports are static HTML with sortable tables, compiler settings, dependency
+diagrams and a timeline you can open in [Perfetto](https://ui.perfetto.dev/).
+They work locally and as CI artifacts. You can also save observations for
+reanalysis after cleaning the original build directory.
 
-## Live demo
+## Supported builds
 
-Explore the [live build reports](https://build-anatomy.github.io/build-anatomy/)
-to see example projects, compare release and development builds, and inspect
-individual compilation targets.
+- Native **Meson** and **CMake** projects using Ninja.
+- Python wheels using **meson-python** or **scikit-build-core**.
+- Generic **Ninja** logs and manifests for timing and dependency analysis.
 
-## Quick start
+CMake's Ninja Multi-Config generator is not supported. Compiler CPU/RSS capture
+currently requires Linux; timing analysis and archive replay are portable.
 
-Python 3.11 or newer is required. With [uv](https://docs.astral.sh/uv/):
+## Quickstart
+
+With Python 3.11+ and [uv](https://docs.astral.sh/uv/), summarize an existing build:
 
 ```bash
 uvx build-anatomy analyze build/.ninja_log
-uvx build-anatomy report build/ -o build-report
-uvx build-anatomy save --build-dir build/ --output saved-run
-uvx build-anatomy validate saved-run
-uvx build-anatomy report --run saved-run -o replay-report
 ```
 
-Open `build-report/site/index.html` in your browser. The isolated renderer and
-optional-diagram behavior described here are available on development main and
-will ship in the next release. To try main, use `uvx --from
-git+https://github.com/build-anatomy/build-anatomy build-anatomy ...`.
-
-For persistent installation use `uv tool install build-anatomy`, or
-`pip install build-anatomy` in your Python environment.
-
-Reports work without a system Graphviz installation. When `dot` is available,
-dependency diagrams are included automatically. `--include-graph` requires it;
-`--no-graph` disables diagrams without affecting dependency analysis. The
-`graph --format dot` command exports source without needing the executable.
-Zensical runs through the analyzer's interpreter and needs no separate PATH setup.
-
-Reading logs and replaying saved archives needs no compiler or pip. Live header
-discovery can use Ninja. Managed builds require the project's native tools and
-libraries (such as Meson/CMake, Ninja, compilers and BLAS), plus pip in the
-selected Python for wheel builds. uvx does not supply these project prerequisites.
-
-To include the wheel size and a **Package Size** page, pass the artifact explicitly:
+To generate HTML with the published **0.1.0** release, install it in a Python
+environment so Zensical's executable is also on PATH:
 
 ```bash
-build-anatomy report /path/to/builddir --wheel dist/package-version-platform.whl
+python -m pip install build-anatomy==0.1.0
+build-anatomy report build/ -o build-report --no-graph
 ```
 
-Wheel size uses decimal MB; build output sizes use MiB. The largest build output
-includes objects and static archives, which may be larger than any packaged file.
+Open **`build-report/site/index.html`**. This reads the completed build; it does
+not compile again. Omit `--no-graph` when Graphviz's `dot` is available on PATH.
+For clean-build comparisons, start from a fresh Ninja log: accumulated or
+compacted logs can mix measurements from different invocations.
 
-Package Size shows download and installed-content distributions as stacked bars
-and a compact sortable table. The ten largest binaries (including bundled
-libraries) appear individually; the whole test suite, Python code, data files,
-and the remainder each form a single group. Tests include native test helpers
-and fixtures, so they are not also counted as binaries or data. Exact byte counts
-and every file's group are available in `wheel-size.json`.
+The manual describes development main, **0.2.0.dev0**. Portable archives,
+automatically optional Graphviz and improved isolated-tool rendering are not
+in 0.1.0. To try those features:
 
-Both sizes come directly from the wheel's ZIP directory: no extraction,
-installation, recompression or additional build step is required. Installed size
-means unpacked file bytes, excluding dependencies, filesystem block overhead,
-and installer-generated bytecode, scripts and metadata. ZIP bookkeeping counts
-only towards the wheel's remainder. These measurements describe the supplied
-wheel, including any bundled libraries after repair. CI wheel reports include
-the new page automatically.
+```bash
+uvx --from git+https://github.com/build-anatomy/build-anatomy \
+  build-anatomy report build/ -o build-report
+```
 
+See the [installation guide](https://build-anatomy.github.io/build-anatomy/docs/getting-started/installation/)
+for persistent installations and version choices, or the
+[quickstart](https://build-anatomy.github.io/build-anatomy/docs/getting-started/quickstart/)
+for an example that needs no compiler.
 
-## Real-build integration checks
+## Choose a guide
 
-**Real Builds** runs four pinned upstream releases on every PR to main (including
-forks), every main push, and manual dispatch: FreeType/Meson, Ninja/CMake,
-PyWavelets/meson-python and PyZMQ/scikit-build-core. These checks complement the
-fast offline fixtures in **CI**. They compile fresh sources, capture compiler
-resources, and validate local HTML/JSON reports and size attribution. They never
-publish Pages or upload built wheels. A failing matrix entry does not cancel its
-siblings; newer PR revisions cancel superseded Real Builds runs.
+- [Inspect an existing build](https://build-anatomy.github.io/build-anatomy/docs/guides/existing-builds/)
+- Build native projects with [Meson](https://build-anatomy.github.io/build-anatomy/docs/guides/meson/)
+  or [CMake](https://build-anatomy.github.io/build-anatomy/docs/guides/cmake/)
+- Build wheels with [meson-python](https://build-anatomy.github.io/build-anatomy/docs/guides/meson-python/)
+  or [scikit-build-core](https://build-anatomy.github.io/build-anatomy/docs/guides/scikit-build-core/)
+- [Capture compiler CPU and memory](https://build-anatomy.github.io/build-anatomy/docs/guides/compiler-resources/)
+- [Save and replay portable archives](https://build-anatomy.github.io/build-anatomy/docs/guides/portable-archives/)
+- [Add reports to CI](https://build-anatomy.github.io/build-anatomy/docs/guides/continuous-integration/)
+- [Understand the measurements](https://build-anatomy.github.io/build-anatomy/docs/getting-started/understanding-reports/)
+- [Look up CLI options](https://build-anatomy.github.io/build-anatomy/docs/reference/cli/)
 
-The core-owned pins and minimal settings live in
-[`tools/real-builds.toml`](tools/real-builds.toml), independently of the twelve-project
-showcase. Git tag checkouts must match the pinned commit; sdist bytes must match
-the recorded SHA256 before extraction. No compiler outputs or upstream wheels
-are cached. Pixi locks tools and native libraries; pip still resolves isolated
-Python build dependencies from PyPI, so these are integration checks rather than
-reproducible performance baselines. FreeType disables optional downloads; Ninja
-disables GoogleTest; PyZMQ requires the installed ZeroMQ instead of bundling it.
+Reading logs needs no compiler. Managed builds need the project's native tools
+and libraries; wheel builds additionally need pip in the selected build Python.
+uvx supplies the analyzer, not your project's toolchain. CPU/RSS requires capture
+before compilation and cannot be recovered from a timing log. See
+[prerequisites](https://build-anatomy.github.io/build-anatomy/docs/getting-started/installation/#prerequisites-depend-on-the-task).
 
-Run individual checks on Linux (use fresh output directories):
+The [showcase operations guide](https://build-anatomy.github.io/build-anatomy/docs/operations/showcase/)
+explains the twelve example projects and refresh workflows. The
+[PR report guide](https://build-anatomy.github.io/build-anatomy/docs/operations/pr-reports/)
+covers manual comparisons. These are separate from adding analysis to your own CI.
+
+## Contributing
+
+Use [Pixi](https://pixi.sh/) in a source checkout:
 
 ```bash
 pixi run build
-pixi run -e native-build build
-pixi run -e native-build real-build --project freetype --output /tmp/smoke-freetype
-pixi run -e native-build real-build --project ninja --output /tmp/smoke-ninja
-pixi run -e build-deps "$PWD/.pixi/envs/default/bin/python" tools/real_builds.py \
-  --project pywavelets --output /tmp/smoke-pywavelets \
-  --python "$PWD/.pixi/envs/build-deps/bin/python"
-pixi run -e cmake-wheel "$PWD/.pixi/envs/default/bin/python" tools/real_builds.py \
-  --project pyzmq --output /tmp/smoke-pyzmq \
-  --python "$PWD/.pixi/envs/cmake-wheel/bin/python"
+pixi run test
+pixi run docs-build
+pixi run docs-serve
 ```
 
-Use `--cc` and `--cxx` to select compilers explicitly; CI passes
-`aarch64-conda-linux-gnu-cc` and `aarch64-conda-linux-gnu-c++`.
-Each run writes `smoke.json` with stage timings and the local report path.
-On failure, only bounded logs/metadata from `diagnostics/` are uploaded, as
-`smoke-PROJECT-RUN-ATTEMPT`, with seven-day retention. For a transient network or
-runner failure, use **Re-run failed jobs**; a local retry needs a new output path.
-Update pins by checking the upstream tag's peeled SHA or the version-specific
-PyPI JSON sdist URL/hash, inspecting backend and secondary-download changes, and
-rerunning all four checks. Do not copy the showcase's moving release resolver.
-
-
-## Native Meson builds
-
-An existing native build uses the same report command, without configuring,
-rebuilding or installing the project:
-
-```bash
-build-anatomy report /path/to/meson-build
-# Explicit selection for ambiguous projects:
-build-anatomy report /path/to/meson-build --profile meson
-build-anatomy report /path/to/python-build --profile meson-python
-```
-
-Automatic detection uses Python ABI filenames, installation destinations and
-supplied wheel evidence. An installed `.so` alone is not proof of a Python
-extension. Explicit `meson` mode keeps all modules native; explicit
-`meson-python` also permits legacy untagged extension filenames. Profile and build
-system are separate: neither override configures Meson or runs a Python backend.
-
-**Build targets** lists executables, static/shared libraries, modules and custom
-outputs, including uninstalled targets. Its compact table shows work, CPU, peak RSS and
-output size together, with kind and subproject under the target name. The work
-scope selector defaults to **Own work**; **Including prerequisites** switches all
-work/resource columns together. Output size always covers the target’s own files.
-Use **Command timings** for individual Ninja commands. Each detail page includes compiler/linker
-settings, outputs, prerequisites and consumers. Direct work belongs to the target;
-inclusive work is the union of measured commands in its Ninja prerequisite closure,
-including order-only prerequisites. **Inclusive totals overlap and must not be
-summed.** Command duration, measured compiler CPU and maximum process RSS are
-separate measurements. Missing resource measurements show coverage, not invented
-zeros. Unbuilt prerequisites add no measured work in an incremental build.
-
-Python reports retain their Extension modules pages and existing URLs. Package
-Size and wheel diagnostics appear only when a wheel is supplied. Native output
-sizes describe files in the build tree, **not installed package sizes**; no install
-step or native package size estimate is performed. Cleaned artifacts have unknown
-sizes. `native-targets.json` exports the full attribution; CI metrics additionally
-contain compact native-target summaries. Old Python comparison metrics remain
-compatible. Native release/dev comparisons share the catalog comparison pages.
-
-### Configure, capture and report in one command
-
-To configure and build a project as well as analyze it, install Meson or CMake,
-Ninja and a suitable compiler in your build environment. Then run:
-
-```bash
-build-anatomy build /path/to/source \
-  --profile meson --build-dir /tmp/probe-build --output-dir /tmp/probe-run \
-  --capture --cc cc --cxx c++
-# Open /tmp/probe-run/report/site/index.html
-```
-
-Both directories must be new. For CMake, use separate build and run directories.
-The default is a release build, with Ninja's default parallelism. Repeat
-`--setup-arg=-Dname=value` for setup options and `--target NAME` to select targets;
-`--jobs N` is optional, with zero meaning unlimited. Compiler commands may be
-prefixed or absolute paths, including conda-forge compiler names. Capture requires
-explicit `--cc`/`--cxx`/`--fc` or the corresponding `CC`/`CXX`/`FC` environment
-variables. It covers both setup and compilation; the generated native file gives
-captured compiler selections precedence over user native files. Cross-file compiler
-capture is currently unsupported. Omit `--capture` for timing-only builds,
-including on macOS.
-
-Normal build output is streamed and retained in `setup.log` and `compile.log`.
-The run directory also holds provenance, optional resources, the report and a
-`data/build` snapshot for reanalysis. This snapshot includes nested Ninja manifests,
-Meson introspection or CMake File API replies and cache, compilation commands
-and discovered dependencies; object files
-are excluded. Failures preserve logs and failed-build metadata without successful
-report metrics. Captured resource records retain their original provenance;
-`summary.json` and `comparison-details.json` preserves the measured results even after build cleanup.
-
-### CMake
-
-**Ninja** is the supported generator. **Ninja Multi-Config** is not supported,
-nor are Make, Xcode or Visual Studio. Auto detection also recognizes CMake.
-
-```bash
-build-anatomy build /path/to/source \
-  --profile cmake --build-dir /tmp/cmake-build --output-dir /tmp/cmake-run \
-  --capture --cc cc --cxx c++
-build-anatomy report /tmp/cmake-build --profile cmake -o /tmp/cmake-replay
-```
-
-CMake defaults to `Release` and exports `compile_commands.json`. Repeat
-`--setup-arg=-DNAME[:TYPE]=VALUE` for cache settings. Generator, directories,
-toolchain files and compiler/launcher overrides are rejected; select compilers
-with `--cc`, `--cxx`, `--fc` or their environment variables instead.
-
-Managed builds prepare empty `codemodel-v2`, `cache-v2` and `toolchains-v1` files
-in `.cmake/api/v1/query/client-build-anatomy/` **before** configuration. To
-include metadata in a future independently managed build, create those query
-files before its next configure. No CMake invocation or query creation occurs
-during analysis. Existing trees without replies still provide Ninja timing,
-graph, resource and dependency analysis, with a metadata coverage note.
-Analysis reads only the current reply generation and accepts other File API clients.
-Keep `.cmake/api/v1/reply/`, `CMakeCache.txt`, nested Ninja manifests and the log
-for offline replay. Raw cache files stay in the data archive, never the public
-site; only relevant cache fields are exported.
-
-Capture uses executable compiler wrappers for GCC/Clang discovery, compilation
-and linking, including paths with spaces. Configuration probes do not count as
-build commands. Archive tools, assembly and external generators may be unmeasured;
-CPU/RSS coverage stays explicit. Timing-only mode works without wrappers. Replay
-without resource inputs preserves command/target attribution, with CPU and RSS
-unknown. Reading a build does not rewrite it or save a new dependency snapshot.
-
-CMake target pages keep ordered File API compile/link/archive **fragments**,
-include paths and definitions separate from actual `compile_commands.json`
-invocations. Neither represents implicit compiler defaults. Object libraries
-retain their individual objects and shared work; they are not fictional archives.
-Native module libraries are not assumed to be Python extension modules.
-
-### Python wheels: meson-python and scikit-build-core
-
-Build a local checkout through its declared PEP 517 backend, then render the
-retained Ninja tree and wheel. The `--python` interpreter builds the wheel;
-the interpreter running build-anatomy analyzes it. Install compilers and
-native dependencies in the wheel environment first.
-
-Without `--python`, the wheel builder uses the analyzer's interpreter. Under uvx
-that is normally an isolated tool environment without pip. Supply pip to that
-tool, or select a prepared Python containing pip explicitly:
-
-```bash
-uvx --with pip build-anatomy build . --profile meson-python \
-  --build-dir build-meson --output-dir report-meson
-
-uvx build-anatomy build . --profile scikit-build-core \
-  --python .venv/bin/python --build-dir build-cmake --output-dir report-cmake
-```
-
-Use a new build/report directory for each run. These examples still require the
-project's compilers and native libraries. On Windows use `.venv\Scripts\python.exe`.
-Adding `--with pip` does not install pip into a separate `--python` environment.
-The selected interpreter is checked before build directories are created; the
-tool never installs pip or switches to a different interpreter automatically.
-For a local unreleased wheel, add `--from /absolute/path/build_anatomy-....whl`
-before `build-anatomy` in the uvx command.
-
-```bash
-build-anatomy build /path/to/source \
-  --profile scikit-build-core --python /path/to/build-env/bin/python \
-  --build-dir /tmp/wheel-build --output-dir /tmp/wheel-run \
-  --capture --cc cc --cxx c++ \
-  --setup-arg=-DMY_FEATURE=ON
-```
-
-Use the compiler names from your build environment. The wheel interpreter’s bin
-directory is prepended to the build subprocess PATH; the report interpreter keeps
-its own environment.
-For a single environment, install both build dependencies and report tools there
-and omit `--python`.
-
-The wheel is saved in `/tmp/wheel-run/wheels/`, and the site in
-`/tmp/wheel-run/report/site/`. `--setup-arg=-DNAME=VALUE` becomes a CMake definition
-for scikit-build-core, or a Meson setup argument for meson-python. CMake wheel
-builds use single-configuration Ninja and Release; Meson wheels use release/O3
-without debug information. Actual per-source flags remain visible. Ninja uses
-its default parallelism unless `--jobs` is supplied. Caches are disabled.
-Build isolation is the default; `--no-isolation` is useful for offline builds
-with the backend and all its build requirements already installed in the selected
-wheel interpreter.
-
-```bash
-build-anatomy report /tmp/wheel-build --profile scikit-build-core \
-  --wheel /tmp/wheel-run/wheels/package-version-tags.whl \
-  --resources /tmp/wheel-run/resources -o /tmp/wheel-replay
-```
-
-Automatic analysis recognizes saved packaging evidence and ABI-tagged modules;
-use explicit `--profile cmake` for a native view of the same tree. A supplied
-wheel enables Package Size. Extensions join by full build/install paths, never
-basename; untagged modules require exported Python initializer evidence.
-The archive includes install manifests and saved symbol evidence, so moved
-archives retain attribution without the original binaries or tools. CPU/RSS
-records describe the original invocation; saved metrics retain those results
-after cleanup, while reanalysis of an archive without outputs leaves them unknown.
-
-The Python catalog resolves latest stable non-yanked PyPI source releases with
-SHA-256 and development branches to exact Git commits (including recursive
-submodules). All six Python projects produce **unrepaired** wheels; these are
-build measurements, not portable manylinux distributions. The separate
-`cmake-wheel` Pixi environment is locked to CPython 3.13 for both channels:
-
-- PyZMQ uses external conda-forge ZeroMQ/libsodium and its Cython backend;
-  bundling is prohibited.
-- ONNX uses external Protobuf/protoc and Abseil, with Python/native Protobuf
-  compatibility checked. ONNX ML stays enabled; tests, unity builds and custom
-  Protobuf builds are disabled.
-- RapidFuzz must build compiled extensions. Dev submodules are checked; generated
-  Cython sources in a release sdist are recorded separately from checkout inputs.
-
-To add a Python project, add its repository in `ci/packages.py`, profile and
-explicit dependency settings/checks in `ci/python_recipes.py`, and display entry
-in `ci/landing.py`. Select its locked environment in the existing workflow
-matrix. Test both channels before adding it to an active showcase group.
-
-### Published showcase snapshots
-
-The catalog has four rows: **Native · Meson** (Git, Cairo, HarfBuzz),
-**Native · CMake** (Ninja, libjpeg-turbo, Catch2), **Python · meson-python**
-(NumPy, SciPy, scikit-learn), and **Python · scikit-build-core** (PyZMQ, ONNX, RapidFuzz). Each project
-has separate release and development reports, plus a comparison when both
-reports contain compatible measurements. Native comparisons
-show command duration, compiler CPU and peak RSS; wheel and extension-module
-metrics apply only to Python projects.
-
-**Build Reports** runs 24 fresh Linux ARM64 builds every Tuesday at 04:23 UTC
-and on full manual dispatches. Release and dev share one runner per project
-(12 jobs). Select **native_demos** for a native-only refresh (six jobs, 12 builds).
-Ordinary main pushes and pull requests do not compile the showcase or deploy Pages.
-A main push therefore does **not** update the public site. To force a refresh,
-open **Actions → Build Reports → Run workflow**, select the default branch and
-leave **native_demos** unchecked, or run:
-
-```bash
-gh workflow run build-reports.yml --ref main
-```
-
-For landing-page and comparison changes, select **assemble_only** (or pass
-`-f assemble_only=true`) to reuse validated retained HTML without compiling.
-It cannot update individual report templates or charts. Both channels of every
-active project must already be retained; otherwise run a full refresh first.
-Do not combine it with **native_demos**. See [CI operations](docs/ci-operations.md)
-for the replay inventory, ownership boundary and rollout measurement commands.
-
-Overlapping refreshes queue rather than interrupt a publication. Report and data
-artifacts retain their 90-day lifetime; missing slots and reports older than two
-weeks produce publication warnings. The offline fixtures remain in regular CI. Publication waits for both matrices and
-retains each project's latest successful artifacts, including after partial
-failures or native-only refreshes. The separate PR comparison workflow remains
-**meson-python only**.
-
-Native reports publish at `native/{project}/{release,dev}/`; Python URLs remain
-`{package}/{release,dev}/`. FreeType, Matplotlib, PyWavelets and scikit-image are
-paused and hidden from the showcase, but their recipes and retained report URLs
-remain available. Native
-report artifacts contain the static site and compact measurements. The separate
-`native-{project}-{channel}-data` artifact contains logs, source/build metadata and
-raw measurement evidence, including on failure.
-
-Native source snapshots are pinned in
-[`native_projects.toml`](src/build_anatomy/ci/native_projects.toml). They are
-samples of release tags and default branches, not automatically updated upstream
-heads. Cards show source dates; comparison pages label report-generation dates
-separately. Both channels share setup options:
-
-- Git keeps its executables, static libraries and generated headers. Rust,
-  tests, documentation, GUI tools and optional integrations are disabled.
-- Cairo retains Pixman, PNG, image, PDF and SVG support. Display/font backends,
-  tests, benchmarks and documentation are disabled.
-- HarfBuzz builds its core and subset libraries without optional integrations,
-  utilities, tests or documentation.
-- FreeType builds with Pixi's PNG/zlib, generated headers and no HarfBuzz, Brotli,
-  bzip2 or tests. Its `zlib=system` option selects Pixi's library;
-  `zlib=external` would instead build a source subproject.
-
-- Ninja builds its executable and object libraries, with re2c provided by Pixi.
-  GoogleTest downloads are avoided by disabling `BUILD_TESTING`. Ninja the
-  **project being measured** is distinct from the installed Ninja **executor**.
-- libjpeg-turbo retains shared/static libraries, tools, upstream test defaults,
-  precision variants and SIMD. ARM64 builds use NEON; x86 builds may need NASM.
-- Catch2 matches the `basic-tests` preset and builds Catch2, Catch2Main and SelfTest;
-  it does not run the upstream tests. Examples, benchmarks and extra tests are off.
-
-All builds use release settings, explicit compilers, compiler resource capture,
-Ninja's default parallelism and no compiler cache. Meson uses
-`--wrap-mode=nodownload`; CMake recipes avoid options that download dependencies. External libraries and tools are locked in the
-`native-build` Pixi environment, separately from Python wheel dependencies.
-
-```bash
-pixi run -e native-build python -m build_anatomy.ci.native \
-  --project freetype --channel release --output /tmp/freetype-report \
-  --cc cc --cxx c++
-```
-
-Omitting `--channel` selects the pinned development snapshot. `--source PATH`
-uses an existing clean checkout offline; its SHA and source date must match the
-recipe, and a release checkout must also contain the matching tag. Set
-`--site-url` when preparing a report for a nested deployment URL.
-
-To refresh pins, fetch the upstream stable tag and default branch into a scratch
-checkout. Record the full peeled commit SHA (`git rev-parse TAG^{commit}`), source
-commit date (`git show -s --format=%cI SHA`), release tag date
-(`git for-each-ref --format='%(taggerdate:iso-strict)' refs/tags/TAG`), branch name
-and source version (or the GitHub release publication date for a lightweight
-tag). Verify setup options at **both** revisions, update the pins
-and options together, and build both channels. Update native dependencies with
-Pixi and commit `pixi.lock` when needed. Never replace a failed fetch with a
-moving branch or an unverified archive. Cairo's canonical fetch URL is
-`https://gitlab.freedesktop.org/cairo/cairo.git`; a clean checkout supplied through
-`--source` is useful when that host is unavailable locally.
-
-### Analysis architecture
-
-The local CLI and both Python CI controllers share a pipeline: read inputs,
-construct a snapshot, analyze, serialize metrics, and optionally render a site.
-Metrics do not require Zensical or Graphviz execution. Configuration is resolved
-by callers; CI does not start loading configuration from analyzed checkouts.
-
-The Meson and CMake readers own saved semantic metadata; Ninja owns commands, scheduling and
-invalidation. Header exposure and PR impact exclude order-only invalidation edges,
-while inclusive work and critical-path analysis retain scheduling prerequisites.
-Python extension attribution and wheel analysis are optional layers.
-`drivers.wheel.build_wheel` is shared by the local CLI and Python catalog.
-Packaging is independent of build-system detection: `cmake` stays native, while
-`scikit-build-core` adds Python attribution using exact install rules and wheel
-membership. Native MODULE libraries alone are not extension evidence.
-
-## Compiler settings on target pages
-
-Each native-target and extension-module page includes its compiler and linker settings from
-`meson-info/intro-targets.json`, the saved equivalent of `meson introspect
---targets`. Meson's Ninja backend groups sources by language and parameter
-list; the report preserves these groups, including source-specific variants.
-It does not substitute global build options or reconstruct Ninja commands.
-
-Code-generation flags are shown first. Definitions, diagnostics, include paths,
-source lists and complete ordered parameters are expandable. Linked build
-targets have separate sections so a library's flags are not mistaken for its
-consumer's flags. Each page exports a `.settings.json` file. No extra Meson
-invocation is needed; retain the `meson-info` directory with the build artifacts.
-These are configured parameters, with paths normalized by Meson where applicable;
-implicit compiler defaults and external prebuilt-library settings are not inferred.
-
-## PR impact and focused comparisons
-
-PR comparisons capture the exact merge-base-to-head Git file diff and use the
-recorded build graphs from **both revisions** to select affected commands and
-extensions. Deleted generators, removed targets and renamed files remain visible.
-The focused view ranks commands by absolute measured CPU-time change (falling
-back to duration when CPU is unavailable), shows absolute and percentage changes,
-and provides changed-file evidence for each selected row. Change columns sort by
-magnitude, so improvements and regressions are both easy to find. Whole-build
-metrics remain visible; the complete target tables are expandable below them.
-
-Every report exports `impact-index.json`: repository-relative source inputs,
-commands with all their outputs, and command dependencies. It includes valid
-compiler-discovered headers and available Ninja dyndeps, follows generators,
-archives and links, and excludes order-only edges and validations. Multi-output
-commands count once. The index is also retained in CI metrics so a cached main
-baseline can be queried for any later PR without another build. `impact.json` in
-the comparison records the selection, changed-file evidence and coverage notes.
-
-Build configuration is a separate kind of evidence. A changed Meson definition
-selects the targets defined there, their prerequisites and consumers as possible
-effects. This scope is approximate: Meson variables can affect other directories.
-Unscoped build configuration changes conservatively select the entire graph.
-An edit to any build definition does **not** automatically propagate through
-Meson's regeneration rule to every command. Missing include records, source roots
-or old indexes are reported; unavailable comparisons keep the complete view.
-
-This mapping is a foundation for test selection, **not a test selector**. Files
-without a recorded native-build consumer are listed, not declared unaffected.
-Python imports, runtime data, tests and module-to-test dependencies require
-additional models. Even a selected target's timing change can be noise or an
-environment effect; the selection explains relevance, not causality.
-
-## Header dependencies and rebuild exposure
-
-The **Header dependencies** overview summarizes components, separated into external
-dependencies, subprojects/vendored libraries, project directories, and the system
-toolchain. Each component links to its own page with searchable, sortable headers
-and affected compilation units. CPython and toolchain header lists are initially
-collapsed. Reports work offline; `header-exposure.json` contains all records.
-
-Recognized libraries (including Pythran and UNU.RAN) get named groups. For project
-code, shallow source directories provide an initial grouping without assuming
-semantic ownership. Automatic groups with fewer than five headers, and otherwise
-unrecognized headers, go into **Other**. Counts and costs include all of them.
-
-Use the `[headers]` section of the general **`build_anatomy.toml`** configuration
-to refine those choices. Other report features can add their own sections later:
-
-```toml
-[headers]
-min_headers = 5
-
-[[headers.groups]]
-name = "KDTree"
-patterns = ["source:scipy/spatial/ckdtree/*", "build:scipy/spatial/ckdtree/*"]
-
-[[headers.groups]]
-name = "Other spatial code"
-patterns = ["source:scipy/spatial/*", "build:scipy/spatial/*"]
-```
-
-`report` automatically reads `build_anatomy.toml` from the current working
-directory, if present. An explicit `--config` file replaces that default:
-
-```bash
-build-anatomy report /path/to/builddir
-build-anatomy report /path/to/builddir --config /path/to/build_anatomy.toml
-```
-
-Only the current directory is searched, not parent directories, the home directory,
-or the analyzed source tree. Unknown sections/options and malformed configuration
-produce an error; they are not silently ignored.
-
-Patterns match stable header identities from the JSON export: `source:` paths are
-relative to Meson's source root; `build:` paths include generated headers. `*` also
-matches directory separators. Rules are applied in order, and the first match wins.
-Explicit groups are kept even below the minimum size. An optional `category` can be
-`project` (default), `external`, `subproject`, or `system`. Grouping affects presentation only;
-per-header identities and PR dependency comparisons remain unchanged.
-
-This is **rebuild exposure**, not time spent processing a header. Every affected
-command contributes its whole measured cost; actual header processing cost would
-require compiler instrumentation. Group totals for Boost, Eigen, pybind11,
-nanobind, NumPy's C API and recognized vendored libraries use the union of affected
-commands, so multiple headers do not multiply a dependency's work. Groups still
-overlap with one another and must not be added together. Classification is based
-on paths, not package-manager metadata.
-
-The invalidation model follows explicit, implicit and discovered inputs, including
-paths through generated files and shared libraries. Order-only dependencies and
-validations do not invalidate outputs. A generator leaving an output unchanged
-can stop downstream rebuilding with Ninja's `restat`; associated durations are
-not predictions of elapsed rebuild time. Units are native object or precompiled
-header commands. Multi-output commands count once; separate compilations of the
-same source count separately. See **Build diagnostics** for their flag differences,
-including SIMD variants.
-
-No new build step or instrumentation is required for fan-out and duration. Keep
-`.ninja_deps` and the built outputs available when first generating the report,
-or retain the matching `compiler-deps.json` snapshot captured by CI. Missing,
-stale and unsupported standalone depfile records are explicitly marked partial;
-CPU subtotals show measurement coverage. Discovered input lists are transitive,
-so they do not reveal which header directly included another.
-
-PR comparisons also show newly observed and removed header-to-compilation edges
-when both reports have this feature. Older cached baselines need regenerating.
-These are observations, not proof of PR causality: source/output renaming and
-changes to dependencies or the build environment can also change the counts.
-
-## Build diagnostics
-
-The **Build diagnostics** page checks three common sources of trouble:
-
-- **Repeated compilation:** uses `compile_commands.json` to group the same source
-  across distinct output commands. It compares ordered compiler arguments and
-  working directories, ignoring only output/dependency destinations. Includes,
-  defines and ABI flags remain significant; opaque response-file commands are
-  marked unknown. Each finding shows consumers, settings and measured work.
-- **Missing generated-file ordering:** compares valid compiler-discovered inputs
-  against the declared graph, including transitive paths, phony aliases,
-  multi-output producers and available dyndep information. A discovered edge
-  cannot satisfy its own declaration check. Missing coverage is shown explicitly.
-- **Unexpected installed files:** checks the wheel for objects, static/import
-  libraries, debug symbols, build intermediates, development caches and bytecode.
-  It also checks candidate duplicate binaries by streaming their contents through
-  SHA-256, after filtering on ZIP size and CRC. Nothing is extracted or executed.
-
-Findings are prompts for review, not CI failures. Separate module state, compiler
-variants and downstream development files may justify apparent duplication.
-Repeated work is measured command time, not predicted elapsed-build savings.
-Missing inputs are shown as unavailable or partial checks, never as a clean
-result. Tables are sortable, detailed compilation evidence is expandable, and
-`diagnostics.json` preserves the full findings in the report artifact.
-
-## Critical path and parallelism
-
-The **Critical path & parallelism** page combines two distinct analyses:
-
-- **Observed scheduling:** elapsed time, total command-seconds, average/peak
-  concurrent Ninja jobs, an interactive activity chart, and an end-of-build tail.
-- **Dependency model:** the longest weighted path, membership in any critical
-  path, earliest/latest modeled starts, and scheduling slack. Multi-output
-  commands count once; phony aliases retain ordering without adding work.
-
-The chart highlights one model-critical path at its *observed* execution times.
-Hover or use the keyboard-accessible time slider to inspect active jobs; select
-a path segment to find its command metrics. A shortlist combines that path with
-long commands, tail contributors and large observed start gaps. The complete
-command metrics and activity intervals are retained in `parallelism.json`.
-
-Ninja logs do not record the configured parallelism. If the measured invocation
-used an explicit limit, annotate the report without changing the build:
-
-```bash
-build-anatomy report /path/to/builddir --ninja-jobs 8
-```
-
-Explicit `-j` options from a directly captured Ninja command are also recognized.
-Otherwise the configured limit is shown as unknown; neither CPU count nor
-observed peak jobs is substituted. `--ninja-jobs 0` denotes unlimited jobs.
-The tail is the final uninterrupted interval at or below half the configured
-limit, or half the observed peak when no finite limit is known (rounded down,
-minimum one job).
-
-The dependency-only bound holds measured command durations fixed. It includes
-explicit, implicit, order-only, available dyndep and compiler-discovered
-dependencies; validations do not order their requesting command. Unmeasured
-prerequisites have zero model duration.
-Pools are reported separately and do not become dependency edges. Jobserver
-limits, CPU/memory contention and internally threaded tools are not simulated.
-Worker-count bounds use `max(critical path, total work / job slots)`; they are
-not predicted runtimes. Noncritical work can still matter in a worker-limited
-build, and tied critical paths can limit gains from optimizing one command.
-
-Reports collect compiler-discovered dependencies with `ninja -t deps` (no build
-commands are run). Keep Ninja on `PATH`, or set `NINJA` to its executable path.
-Generate the report before cleaning objects: Ninja marks records for missing
-outputs as stale. CI captures this information immediately after the build and
-retains `compiler-deps.json` in the downloadable data artifact. Locally it is
-saved in the build directory. A snapshot is reused after object cleanup only
-when its build log and manifests still match. Only generated-file dependencies
-add command edges; all headers remain recorded in the snapshot. The report
-warns about missing or stale records for commands relevant to this build, and
-about standalone `depfile` rules without `deps` (not exposed by `ninja -t deps`).
-
-Observed start gaps measure time after *known* prerequisites finished. They
-are neither model slack nor necessarily avoidable scheduling delays; overlapping
-gaps must not be summed. Use a fresh build log: invocation selection is heuristic,
-and compacted logs can mix runs. Cycles, repeated outputs and dependency timing
-contradictions suppress model metrics while retaining observed concurrency.
-Partial/failed logs describe only completed commands, not the remaining work.
-
-## Measuring compiler memory and CPU time
-
-On Linux, run a **fresh build** through `capture`, then pass the records directory
-to `report`. For example, inside an environment providing the compilers:
-
-```bash
-build-anatomy capture --output "$PWD/resources" \
-  --cc gcc --cxx g++ --fc gfortran \
-  -- python -m pip install . --no-cache-dir -Cbuild-dir="$PWD/builddir" -v
-build-anatomy report builddir --resources resources
-```
-
-The **Timing Analysis** tables show duration, CPU time, then peak RSS.
-Click a column heading to sort all targets by that metric. Missing
-measurements show as `—`, with coverage reported explicitly.
-
-Compiler options accept command strings, including arguments and existing
-launchers, for example `--cxx 'ccache g++'`. Omit an option to use the corresponding
-`CC`, `CXX`, or `FC` environment variable; unset languages are not instrumented.
-Names are resolved on the active `PATH`, so conda-forge's prefixed names work
-without special handling. Disable compiler caches when comparing compilation
-cost: a cache hit measures retrieval, not compilation. Only explicitly configured
-compiler commands are wrapped; generators and direct `ar`/`ld` commands are not.
-
-For this repository's separate Pixi environments, the equivalent is:
-
-```bash
-pixi run build
-pixi run -e build-deps "$PWD/.pixi/envs/default/bin/build-anatomy" capture \
-  --output "$PWD/resources" --cc cc --cxx c++ --fc gfortran \
-  -- python -m pip install scipy --no-binary scipy --no-cache-dir \
-     -Cbuild-dir="$PWD/builddir" -v
-pixi run report builddir --resources resources
-```
-
-The launcher is independent of the build environment's Python packages, including
-pip build isolation. Activate the compiler environment **before** running capture;
-shell expansion of `"$CC"` outside `pixi run` would read the outer environment.
-
-Meson selects compilers during setup. Existing build directories keep their old
-compiler commands, so changing environment variables is insufficient. Capture
-can also write `resources/native.ini` with `capture --native-file resources/native.ini`;
-if you select compilers through machine files, explicitly pass this file last
-with `meson setup --native-file ...`, or
-pip's `-Csetup-args=--native-file=/absolute/path/resources/native.ini`. Supply the
-desired compiler commands to capture rather than asking it to infer an existing
-toolchain. The optional native-file export rejects arguments containing
-apostrophes or newlines; use the environment-variable interface in those cases.
-Cross-compilation toolchain files are not automatically rewritten.
-
-Each capture requires a new records directory. It contains a manifest (compiler
-commands, flags, build command and status) and one JSON record per invocation,
-including failed commands and configuration probes. Compiler stdout, stderr,
-exit codes and termination signals are preserved. Response files are read before
-Ninja removes them; GCC/Clang-style `-o` outputs are matched to Ninja targets.
-Keep the original build tree when generating the report: output size and mtime
-are checked to reject measurements from outputs that have since been rebuilt.
-Invocations outside the capture's lifetime are excluded, even if a subsequent
-build still uses its launchers. Failed and unmatched records remain available for
-inspection but are not assigned to successful Ninja targets.
-
-**Metric definitions:** Linux `wait4()` supplies user/system CPU time and peak
-resident memory, including reaped compiler descendants such as `cc1plus`. Peak
-RSS is the largest individual process peak, **not** a simultaneous process-tree
-sum; parallel LTO linking can consume more in total. Measurements exclude the
-Python launcher's own CPU time and memory. Multi-output commands are counted once.
-Capture currently supports Linux; timing-only analysis and reading captured
-reports remain available on other platforms.
-
-## Report site
-
-Reports use [Zensical](https://zensical.org/) and generate a native
-`zensical.toml` alongside their Markdown sources. The report command still writes
-the finished site to `OUTPUT_DIR/site/`; `--serve` starts Zensical's preview server.
-For published reports, pass `--site-url https://example.org/report/` to generate
-the sitemap needed for instant navigation. Local reports use ordinary links.
-Both local files and hosted reports support sorting by clicking a table heading
-(or pressing Enter/Space on a focused heading). Numeric columns sort by value,
-and missing measurements stay last in either direction.
-
-Summary cards highlight duration, target and extension counts, and the highest
-measured target RSS with its measurement coverage. In-cell bars scale to the
-largest value in each column: blue for time, purple for memory, teal for binary
-size. These colors identify metrics, not warning thresholds. Explanatory notes
-use admonitions, with technical details expandable. Reports keep a light palette
-so Graphviz diagrams remain readable, regardless of the system theme.
-
-Timing Analysis contains all targets in one table. Extension modules similarly
-combine cumulative build time and binary size in one sortable table, with links
-to module details. Tablesort is bundled locally following
-[Zensical's integration](https://zensical.org/docs/authoring/data-tables/#sortable-tables),
-so table sorting does not need a CDN connection and works after instant navigation.
-
-## Release and development reports
-
-**Build Reports** refreshes the [twelve-project showcase](#published-showcase-snapshots)
-in two channels. Each of the twelve jobs builds release and development
-sequentially on the same runner, using separate fresh build directories and
-compiler capture. This keeps each comparison on the same CPU model even when
-GitHub assigns different hardware to jobs with the same runner label.
-Native projects use checked-in release/dev pins.
-
-For the three meson-python projects, `release` resolves the latest stable,
-non-yanked source release on PyPI and pins its sdist URL/hash. `dev` resolves the
-upstream default branch to an immutable Git commit and builds that checkout,
-including submodules. Neither channel uses a prebuilt wheel or cached compilation.
-
-Both channels use the same locked conda-forge compiler/Python environment,
-`-O3` with debug disabled, and default Ninja parallelism. These package wheels
-use pip's isolated build dependencies and are not auditwheel-repaired; the
-separate PR workflow uses its manylinux wheel profiles. Exact source versions,
-commits, compiler settings, and isolated dependency versions accompany each
-report in `report-manifest.json` and `summary.json` and `comparison-details.json`.
-
-Pages keeps the latest successful report independently at `PACKAGE/release/`
-and `PACKAGE/dev/`, with both links on each project card. A failed build does
-not replace the last successful report. Original `PACKAGE/` bookmarks point to
-the available release (or development report if no release exists). Older
-unversioned artifacts remain accessible during the transition. Artifacts have
-90-day retention; a full **Build Reports** run refreshes all twenty-four reports.
-
-### Comparing release and development
-
-When both versioned reports contain measurements, the publisher adds a
-**Compare release & dev** link to the project card. The comparison puts versions,
-source revisions and overall measurements side by side, with extension sizes
-included for meson-python reports.
-
-The target table includes targets taking **at least 5 seconds in either build**,
-initially ordered by the **largest absolute percentage change in duration**.
-Both speedups and slowdowns therefore appear near the top. Added, removed, and
-renamed targets are listed separately, with no invented zero baseline. Missing
-measurements and zero baselines have no percentage change.
-
-Changes of **20% or more** in duration, compiler CPU, or peak RSS are highlighted
-for review. These are attention flags, not statistical significance tests: each
-version has only one measurement. New builds pair both versions on one runner;
-older reports may come from separate runners. Flags require matching
-workflow run/attempt and recorded build environments; stale reports or changed
-compiler/Python/CPU settings still show their measurements but disable flags.
-Differences in isolated build dependencies are called out as another possible
-source of change. Repeat important measurements before drawing conclusions.
-
-The publisher accepts `--minimum-duration SECONDS` and
-`--change-threshold PERCENT` to customize the defaults. Every comparison includes
-`comparison.json` with the joined rows, percentage changes, flags, and build
-context, for further analysis or future automated checks. No CI failure is
-triggered by a flag.
-
-## Comparing a pull request in CI
-
-Use **Actions → PR Build Report → Run workflow** on the default branch. Inputs:
-
-| Input | Default | Meaning |
-| --- | --- | --- |
-| `repository` | `scipy/scipy` | `scipy`, `numpy`, or a public `owner/repository` |
-| `pr` | required | Pull request number in that repository |
-| `architecture` | `aarch64` | Native `aarch64` or `x86_64` runner |
-| `baseline` | enabled | Build the merge-base; when disabled, reuse a recent published development build |
-
-For example, from an authenticated GitHub CLI:
-
-```bash
-gh workflow run pr-reports.yml -R build-anatomy/build-anatomy \
-  -f repository=scipy -f pr=26979 -f architecture=aarch64 -F baseline=true
-```
-
-Only people with repository write access can dispatch the workflow. It accepts
-public **Meson-Python** projects; it is not a generic runner for every Python
-build backend. SciPy and NumPy profiles select their declared `openblas32` and
-`openblas64` dependency groups respectively. Other Meson-Python projects use
-`build-system.requires`, an optional `build` dependency group, and backend build
-requirements. Extra system dependencies or special wheel preparation need an
-adapter in `src/build_anatomy/ci/wheel.py`; project CI hooks are not run.
-The SciPy/NumPy profiles require their modern dependency-group configuration.
-
-The controller resolves immutable head and merge-base commits before building.
-It builds base, then head, on the same runner in separate, fresh containers using
-pinned manylinux_2_28 images and CPython 3.13. Meson receives `buildtype=release`,
-`optimization=3`, and `debug=false`; inherited optimization/debug flags and
-compiler caches are disabled. Ninja keeps its default parallelism. Submodules
-are checked out recursively at their recorded revisions. Wheels are repaired
-with auditwheel, so the wheel metric measures the resulting distributable file.
-This reproduces the release compilation profile, not every detail of each
-project's release CI (for example, its frozen dependency lock or post-build hooks).
-
-With `baseline=false`, only the PR head is built. The controller snapshots the
-latest published development report for that repository and architecture if it
-was resolved within the preceding **seven days**. The report identifies the
-branch (usually `main`), commit, date, and build environments: this is an
-approximate comparison against a separate run, not the PR's merge-base. The
-regular development reports currently use conda-forge Python/compilers, while
-PR reports use manylinux, so differences cannot be attributed solely to the PR.
-Wheel sizes are shown without a percentage change when one is repaired and the
-other is not. The snapshot is retained in `comparison.json`; subsequent `main`
-builds do not change it. If no suitable baseline exists, the page explains why
-and shows head measurements only, without starting an extra build.
-Locally or for custom domains, use `--reports-url` (or `REPORT_SITE_URL`) to
-override the default GitHub Pages site URL.
-
-Compiler capture wraps the actual wheel backend inside the container. Reports
-are generated before build files are removed so measurements can be matched to
-outputs. Both builds record dependency versions, compiler versions, CPU and
-container limits, release-flag checks, raw resource records, and Ninja/Meson
-metadata. A dependency difference is highlighted in the comparison. Deliberate
-per-target optimization overrides are recorded in the metadata.
-
-The landing page links complete reports and Perfetto traces, and compares
-per-target **duration, CPU time, and peak process RSS**, extension cumulative
-times and sizes, and repaired wheel size. Added/removed targets remain distinct;
-missing measurements are not zero. Compiler CPU excludes unmeasured generators
-and other build overhead. RSS is a per-process high-water mark within a command,
-not the sum of overlapping processes. A single pair of builds is useful for
-large changes; small differences need repeated runs. Failed builds retain logs
-and any partial report, but do not produce a misleading performance comparison.
-The Targets table includes targets taking at least **one second in either
-build**, sorted by the larger duration first. Extension modules are sorted by
-their larger cumulative time. Comparisons against cached development reports
-ignore only the CPython version tag when matching paths; hovering shows both
-original paths. All raw targets remain available in the JSON and full reports.
-
-### Hosting and downloads
-
-Both **Build Reports** and **PR Build Report** have a `deploy` job with an explicit
-`needs` dependency on their build jobs. They call the reusable **Publish Reports**
-workflow within the same workflow run; there is no separate `workflow_run`
-trigger. Configure this repository's Pages source as **GitHub Actions** once.
-The publisher reconstructs the site from retained artifacts, keeping the latest
-release/dev reports for each package and up to ten recent PR reports, under:
-
-```text
-prs/OWNER/REPOSITORY/PR/RUN_ID-ATTEMPT/ARCHITECTURE/
-```
-
-The existing package build workflow uses the same publisher, so neither kind of
-report overwrites the other. Publication is serialized and bounded below the
-Pages size limit. Reports disappear from the catalog after their underlying
-artifacts expire and the next publication runs. The publisher checks the
-originating repository, default branch, event, and workflow for every artifact;
-it extracts static files and never executes artifact scripts or PR code.
-The build jobs have read-only permissions; only the dependent deployment job
-can deploy. Deployment runs only for default-branch scheduled catalog or manual builds, including
-partial build failures, and is skipped for pull-request validation and cancelled
-runs. The publisher accepts completed historical runs and the explicitly supplied
-current run, whose build jobs have finished but whose deployment is still active.
-
-Each manual run uploads two artifacts with 90-day retention:
-
-- `pr-report-RUN_ID-ATTEMPT-ARCH`: browsable comparison and full report sites.
-  Download, extract, and open `index.html`; sorting works offline.
-- `pr-data-RUN_ID-ATTEMPT-ARCH`: wheels, dependency lists, logs, resource records,
-  Meson metadata, and machine-readable comparison results. Object files, source
-  trees, and build virtual environments are deliberately omitted.
-
-Artifact downloads work even if Pages has not been configured or deployment
-fails. The workflow run is linked from the comparison page. To run the same
-controller locally on a matching Linux architecture with Docker installed:
-
-```bash
-pixi run build
-pixi run python -m build_anatomy.ci.pr --repository numpy --pr NUMBER \
-  --architecture aarch64 --output /absolute/path/to/new-report-directory
-```
-
-An optional `GH_TOKEN` avoids the anonymous GitHub API rate limit. It is used by
-the host resolver and is not passed into the build containers. Build stdout is
-saved in each revision's `container.log`; the raw artifact preserves it on failure.
-
-## Requirements
-
-- Python >= 3.11
-- A Meson/Ninja or CMake/Ninja build directory containing `.ninja_log` and `build.ninja`
-- The Graphviz `dot` executable for rendering dependency graphs (included in
-  the Pixi environment; install Graphviz separately when using pip)
-
-## Development
-
-To work on Build Anatomy itself, clone the repository and set up the development
-environment with [Pixi](https://pixi.sh):
-
-```bash
-git clone https://github.com/build-anatomy/build-anatomy.git
-cd build-anatomy
-pixi install
-pixi run build
-```
-
-From the checkout, use `pixi run build-anatomy` to run the CLI. The repository
-also provides environments for native builds and integration tests:
-
-```bash
-pixi run test      # Run test suite
-pixi run lint      # Run ruff linter
-pixi run format    # Format code with ruff
-pixi run format-check  # Check formatting without modifying files
-pixi run typecheck     # Check the documented Pyrefly baseline
-pixi run dist          # Build and validate wheel/sdist and clean installs on Python 3.11
-pixi run -e workflow-lint lint-workflows  # Check workflow syntax and security locally
-pixi run -e browser-tests install-browser  # Download Chromium once
-pixi run -e browser-tests test-browser     # Test sorting and instant navigation
-pixi run -e native-build native-smoke      # Test a native Meson build
-pixi run -e native-build cmake-smoke       # Test a native CMake build
-pixi run -e wheel-smoke scikit-build-smoke  # Test Python wheel builds
-```
-
-Browser tests can use an existing Chromium installation by setting
-`BUILD_ANATOMY_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
-
-Type coverage and deferred modules are documented in [docs/typechecking.md](docs/typechecking.md).
-The distribution task exports exactly one wheel and one sdist to a fresh `dist/`
-only after validation succeeds. For another run, choose a fresh directory with
-`pixi run dist --outdir /path/to/new-output`. It uses isolated build environments,
-then installs each archive in a clean virtual environment outside the checkout.
-See [docs/releasing.md](docs/releasing.md) for the release process and first-release setup.
-
-Generate `.github/workflows/actions.lock` to lock GitHub Actions dependencies,
-including transitive action dependencies. After changing a workflow's `uses:`
-references, regenerate and verify it with the official GitHub CLI extension
-(requires a GitHub login):
-
-```bash
-gh extension install github/gh-actions-lock  # Once
-gh actions-lock
-gh actions-lock --verify
-```
-
-Commit the generated lockfile together with the workflow changes; do not edit it
-by hand. Generate it before pushing: CI requires the lockfile to be present and
-current. CI also runs zizmor with PR annotations, following
-[NumPy's configuration](https://github.com/numpy/numpy/blob/main/.github/workflows/zizmor.yml).
-The local workflow task runs zizmor offline; CI also runs its online audits.
-
-## License
-
-Build Anatomy’s own code is MIT — see [LICENSE](LICENSE), which retains its
-original copyright notice. The source and wheel distributions also bundle
-Tablesort (MIT, Tristen Brown) and ninjatracing (Apache-2.0, Nico Weber).
-The combined SPDX expression is `MIT AND Apache-2.0`: both licenses apply to
-different bundled components. MIT appears once in the expression, while the two
-distinct MIT copyright notices are preserved. Separately installed dependencies
-are not part of this bundled inventory. Generated offline reports carry
-Tablesort’s MIT notice alongside its JavaScript.
-
-The vendored [ninjatracing](src/build_anatomy/_vendor/ninjatracing/) library is licensed under
-Apache 2.0.
-The vendored [Tablesort](src/build_anatomy/_vendor/tablesort/) library is licensed under MIT.
+The manual exports to `build/docs-site/`; preview it at
+`http://127.0.0.1:8000/docs/`. See
+[contributor instructions](https://build-anatomy.github.io/build-anatomy/docs/development/contributing/)
+for lint, typing, integration checks and documentation changes.
+[Issues and feedback](https://github.com/build-anatomy/build-anatomy/issues) are welcome.
+
+## License and credits
+
+Build Anatomy's original code is [MIT licensed](https://github.com/build-anatomy/build-anatomy/blob/main/LICENSE).
+The vendored [ninjatracing](https://github.com/nico/ninjatracing) converter is
+Apache-2.0 licensed; vendored [Tablesort](https://github.com/tristen/tablesort) is
+MIT licensed. Their license texts ship with the distribution, whose combined
+license expression is `MIT AND Apache-2.0`. Reports and this manual use
+[Zensical](https://zensical.org/).

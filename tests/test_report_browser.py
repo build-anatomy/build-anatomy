@@ -9,7 +9,6 @@ from __future__ import annotations
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import os
 import re
 import zipfile
 from threading import Thread
@@ -111,18 +110,6 @@ def report_url(report_data, tmp_path_factory: pytest.TempPathFactory):
         server.shutdown()
         server.server_close()
         thread.join()
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with playwright.sync_playwright() as driver:
-        # Allow a preinstalled Chromium when the Playwright download host is
-        # unavailable. CI uses Playwright's matching browser by default.
-        browser = driver.chromium.launch(
-            executable_path=os.environ.get("BUILD_ANATOMY_CHROMIUM"),
-        )
-        yield browser
-        browser.close()
 
 
 def row_names(table) -> list[str]:
@@ -429,8 +416,9 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
         expect(page.get_by_role("link", name="Report workflows")).to_have_attribute(
             "href", "https://github.com/owner/reports/actions"
         )
-        page.get_by_role("link", name="Get started", exact=True).click()
-        assert page.url.endswith("#setup")
+        expect(
+            page.get_by_role("link", name="Documentation", exact=True).first
+        ).to_have_attribute("href", "docs/")
         page.locator("a.version-link").click()
         expect(page.get_by_role("heading", level=1)).to_have_text("SciPy build report")
     finally:
