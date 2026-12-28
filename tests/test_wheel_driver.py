@@ -283,3 +283,93 @@ def test_shared_builder_retains_meson_python(tmp_path):
         ).profile
         == "meson-python"
     )
+
+
+@pytest.fixture
+def python_without_pip(tmp_path):
+    import os
+    import venv
+
+    environment = tmp_path / "Python without pip"
+    venv.EnvBuilder(with_pip=False).create(environment)
+    return environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+@pytest.mark.parametrize("profile", ["meson-python", "scikit-build-core"])
+@pytest.mark.parametrize("explicit", [True, False])
+def test_missing_pip_fails_before_creating_build_directories(
+    tmp_path, python_without_pip, monkeypatch, profile, explicit
+):
+    # A PATH pip must never substitute for the selected interpreter's module.
+    decoy = tmp_path / "decoy"
+    decoy.mkdir()
+    marker = tmp_path / "wrong-pip"
+    pip = decoy / "pip"
+    pip.write_text(f'#!/bin/sh\ntouch "{marker}"\n')
+    pip.chmod(0o755)
+    monkeypatch.setenv("PATH", str(decoy))
+    if not explicit:
+        monkeypatch.setattr(
+            "build_anatomy.drivers.wheel.sys.executable", str(python_without_pip)
+        )
+    source = tmp_path / "source"
+    source.mkdir()
+    backend = "mesonpy" if profile == "meson-python" else "scikit_build_core.build"
+    (source / "pyproject.toml").write_text(
+        f'[build-system]\nrequires=[]\nbuild-backend="{backend}"\n[project]\nname="probe"\nversion="1.0"\n'
+    )
+    result = CliRunner().invoke(
+        main,
+        [
+            "build",
+            str(source),
+            "--profile",
+            profile,
+            "--build-dir",
+            str(tmp_path / "build"),
+            "--output-dir",
+            str(tmp_path / "report"),
+            *(["--python", str(python_without_pip)] if explicit else []),
+        ],
+    )
+    assert result.exit_code != 0
+    assert "pip is not installed" in result.output
+    assert "--python .venv/bin/python" in result.output
+    assert ("uvx --with pip build-anatomy build" in result.output) == (not explicit)
+    assert not (tmp_path / "build").exists() and not (tmp_path / "report").exists()
+    assert not marker.exists()
+
+
+def test_pip_preflight_distinguishes_invalid_and_broken_python(
+    tmp_path, python_without_pip
+):
+    import os
+    import subprocess
+    from build_anatomy.drivers.wheel import check_wheel_python
+
+    with pytest.raises(ValueError, match="Cannot execute wheel-building"):
+        check_wheel_python(
+            str(tmp_path / "absent-python"), dict(os.environ), default=False
+        )
+    # A broken module is different from pip being absent; preserve its exception.
+    site = Path(
+        subprocess.check_output(
+            [
+                str(python_without_pip),
+                "-c",
+                "import sysconfig; print(sysconfig.get_path('purelib'))",
+            ],
+            text=True,
+        ).strip()
+    )
+    (site / "pip.py").write_text("raise RuntimeError('broken pip fixture')\n")
+    with pytest.raises(ValueError, match="pip is installed but failed") as exc:
+        check_wheel_python(str(python_without_pip), dict(os.environ), default=False)
+    assert "broken pip fixture" in str(exc.value)
+
+
+def test_preflight_accepts_prepared_python():
+    import os
+    from build_anatomy.drivers.wheel import check_wheel_python
+
+    check_wheel_python(sys.executable, dict(os.environ), default=False)

@@ -131,7 +131,7 @@ def capture(
     "--python",
     "wheel_python",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Wheel-building Python (defaults to this interpreter).",
+    help="Wheel-building Python; defaults to the analyzer interpreter (usually isolated under uvx).",
 )
 @click.option(
     "--isolation/--no-isolation",
@@ -186,13 +186,10 @@ def build_native(
     run_native = cmake.run_native if profile == "cmake" else meson.run_native
     extra = {}
     if profile in {"meson-python", "scikit-build-core"}:
-        import sys
         from .drivers.wheel import run_local
 
         run_native = run_local
-        extra = dict(
-            python=wheel_python or sys.executable, profile=profile, isolation=isolation
-        )
+        extra = dict(python=wheel_python, profile=profile, isolation=isolation)
     elif wheel_python is not None or not isolation:
         raise click.UsageError("--python and --no-isolation require a wheel profile")
     from .config import load_config
