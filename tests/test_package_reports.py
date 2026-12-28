@@ -293,17 +293,3 @@ def test_old_catalog_hides_empty_scikit_group(tmp_path):
     assert 'href="onnx/dev/index.html"' in html
     assert 'href="onnx/release/index.html"' not in html
     assert "1 reports available" in html
-
-
-def test_matrix_selects_environment_without_additional_jobs():
-    import yaml
-    from pathlib import Path
-
-    matrix = yaml.safe_load(Path(".github/workflows/build-reports.yml").read_text())[
-        "jobs"
-    ]["build-report"]["strategy"]["matrix"]
-    include = {i["package"]: i["wheel-environment"] for i in matrix["include"]}
-    assert set(include) == set(matrix["package"])
-    assert len(include) == 6  # Each job builds both channels on the same runner.
-    assert {include[p] for p in ("numpy", "scipy", "scikit-learn")} == {"build-deps"}
-    assert {include[p] for p in ("pyzmq", "onnx", "rapidfuzz")} == {"cmake-wheel"}

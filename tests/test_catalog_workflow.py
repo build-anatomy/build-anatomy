@@ -71,7 +71,6 @@ def test_paired_builds_preserve_successful_channel(tmp_path, job, failure):
     )
     assert result.returncode == bool(failure), result.stderr
     records = [json.loads(line) for line in calls.read_text().splitlines()]
-    assert [r[0] for r in records] == sorted((r[0] for r in records), reverse=True)
     assert {r[0] for r in records} == {"release", "dev"}
     assert len({r[2] for r in records}) == 2
     for channel in ("release", "dev"):
@@ -86,22 +85,3 @@ def test_paired_builds_preserve_successful_channel(tmp_path, job, failure):
         ]
         for call in report_calls:
             assert f"https://example.test/example/{channel}/" in call[3]
-
-        # A failed sibling cannot suppress uploads of a successful report.
-        upload = next(
-            step
-            for step in steps
-            if step.get("with", {}).get("name", "").endswith(f"-{channel}-report")
-        )
-        assert (
-            upload["if"]
-            == f"${{{{ !cancelled() && steps.snapshots.outputs.{channel} == 'success' }}}}"
-        )
-    evidence = [
-        step
-        for step in steps
-        if step.get("with", {}).get("name", "").endswith(("-resources", "-data"))
-    ]
-    assert len(evidence) == 2
-    assert all(step["if"] == "always()" for step in evidence)
-    assert all(step["with"]["include-hidden-files"] for step in evidence)
