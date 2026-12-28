@@ -5,7 +5,6 @@ from click.testing import CliRunner
 
 from build_anatomy.cli import main
 from build_anatomy.config import DEFAULT_CONFIG, load_config
-from build_anatomy.report import BuildReport
 from tests.test_header_components import data_with_components
 
 
@@ -53,8 +52,12 @@ def test_report_uses_default_config(tmp_path, monkeypatch):
         '[[headers.groups]]\nname = "Custom component"\npatterns = ["*"]\n'
     )
     monkeypatch.chdir(tmp_path)
-    report = BuildReport(header_exposure=data)
-    monkeypatch.setattr(BuildReport, "from_analysis", lambda **kwargs: report)
+    from build_anatomy.analysis import BuildAnalysis
+
+    report = BuildAnalysis(header_exposure=data)
+    monkeypatch.setattr(
+        "build_anatomy.analysis.analyze_observations", lambda **kwargs: report
+    )
     captured = []
 
     def generate(report, output, **kwargs):

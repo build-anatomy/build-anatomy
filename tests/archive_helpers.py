@@ -1,6 +1,6 @@
 """Semantic replay assertions shared by the existing offline builds."""
 
-from build_anatomy.pipeline import analyze, read_run, metrics
+from build_anatomy.pipeline import analyze, read_run, comparison_values
 from build_anatomy.storage.archive import save
 
 
@@ -12,7 +12,7 @@ def preserve(snapshot, destination):
 
 def check_replay(original, archive):
     report = analyze(read_run(archive))
-    assert metrics(report) == metrics(original)
+    assert comparison_values(report) == comparison_values(original)
     for key in (
         "parallelism",
         "header_exposure",

@@ -65,13 +65,15 @@ def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
     return normalized
 
 
-def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildReport:
+def derive(snapshot: BuildSnapshot):
+    """Analyze observations without constructing a presentation object."""
+    from .analysis import analyze_observations
+
     inputs = snapshot.inputs
-    report = BuildReport.from_analysis(
+    report = analyze_observations(
         log_analysis=snapshot.timing,
         ninja_build=snapshot.ninja,
         build_dir=inputs.build_dir,
-        title=title,
         wheel_path=inputs.wheel,
         ninja_jobs=inputs.ninja_jobs,
         log_df=snapshot.executions,
@@ -79,6 +81,11 @@ def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildRep
         profile=inputs.profile,
         run=snapshot.run,
     )
+    if snapshot.run is not None:
+        from .storage.archive import observation_digest
+
+        report.run_id = snapshot.run.id
+        report.observation_digest = observation_digest(snapshot.run)
     if "headers" in inputs.settings:
         from .header_components import group_components
 
@@ -86,7 +93,16 @@ def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildRep
     return report
 
 
-def metrics(report: BuildReport) -> dict:
+def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildReport:
+    return BuildReport.from_results(
+        derive(snapshot),
+        title=title,
+        build_dir=snapshot.inputs.build_dir,
+        wheel_path=snapshot.inputs.wheel,
+    )
+
+
+def comparison_values(report: BuildReport) -> dict:
     # CPU totals count each matched compiler invocation once, including commands
     # with several outputs. This is measured compiler CPU, not total build CPU.
     targets = report.slowest_targets
@@ -94,7 +110,7 @@ def metrics(report: BuildReport) -> dict:
     from .header_exposure import comparison_summary
 
     return {
-        "duration": report.total_build_time,
+        "duration": report.total_build_time if report.total_targets else None,
         "cpu_s": sum(t["cpu_s"] for t in measured) if measured else None,
         "measured_targets": len(measured),
         "peak_process_rss_bytes": max(

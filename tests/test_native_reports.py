@@ -73,12 +73,17 @@ def test_regeneration_removes_disabled_pages_and_exports(tmp_path):
 
 
 def test_bare_ninja_profile_has_no_python_sections(tmp_path):
-    from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, metrics
+    from build_anatomy.pipeline import (
+        BuildInputs,
+        read_inputs,
+        analyze,
+        comparison_values,
+    )
 
     (tmp_path / "build.ninja").write_text("build plugin.so: link file.o\n")
     report = analyze(read_inputs(BuildInputs(tmp_path)))
     assert report.profile == "ninja"
-    assert metrics(report)["wheel_size_bytes"] is None
+    assert comparison_values(report)["wheel_size_bytes"] is None
     site = generate_site(report, tmp_path / "report")
     assert not (site / "build_targets.html").exists()
     assert not (site / "extension_modules.html").exists()

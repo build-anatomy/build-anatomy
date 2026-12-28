@@ -24,11 +24,18 @@ from urllib.parse import urlparse
 from urllib.request import urlopen
 
 from build_anatomy.buildsystems import read_metadata
+from build_anatomy.comparison_payload import read_public, write_public
 from build_anatomy.ci.logs import run_logged
 from build_anatomy.drivers.cmake import run_native as run_cmake
 from build_anatomy.drivers.meson import run_native as run_meson
 from build_anatomy.drivers.wheel import build_wheel
-from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, metrics, render
+from build_anatomy.pipeline import (
+    BuildInputs,
+    read_inputs,
+    analyze,
+    comparison_values,
+    render,
+)
 
 MANIFEST = Path(__file__).with_name("real-builds.toml")
 
@@ -198,7 +205,7 @@ def verify_portable(snapshot, output: Path) -> dict:
         ):
             replay = read_run(moved)
             actual = analyze(replay)
-            assert metrics(actual) == metrics(expected)
+            assert comparison_values(actual) == comparison_values(expected)
             for key in (
                 "parallelism",
                 "header_exposure",
@@ -247,7 +254,7 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
             if version != pin["version"]:
                 raise ValueError(f"Built version {version} does not match pin")
             site = output / "run/report/site"
-            document = json.loads((site / "metrics.json").read_text())
+            document = read_public(site)
             timings.update(document["metadata"]["timings_s"])
         else:
             prefix = Path(python).absolute().parent.parent
@@ -303,16 +310,14 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
             document = {
                 "schema_version": 1,
                 "metadata": evidence,
-                "metrics": metrics(report),
+                "metrics": comparison_values(report),
             }
-            (site / "metrics.json").write_text(json.dumps(document, indent=2) + "\n")
+            write_public(site, document)
             timings["report"] = time.monotonic() - report_started
         if not (site / "index.html").is_file():
             raise ValueError("Missing report entry point")
         # Read back the serialized result, not only the in-memory report object.
-        check_metrics(
-            json.loads((site / "metrics.json").read_text())["metrics"], profile, project
-        )
+        check_metrics(read_public(site)["metrics"], profile, project)
         if native:
             snapshot = read_inputs(
                 BuildInputs(build, output / "run/resources", profile=profile)

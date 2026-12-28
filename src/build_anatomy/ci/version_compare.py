@@ -356,9 +356,9 @@ def publish_comparisons(
         try:
             for channel in ("release", "dev"):
                 report = channels[channel]
-                document = json.loads(
-                    (destination / report["path"] / "metrics.json").read_text()
-                )
+                from ..comparison_payload import read_public
+
+                document = read_public(destination / report["path"])
                 metadata = document["metadata"]
                 # Never join a new report with stale measurements accidentally
                 # left in its artifact. Both identity and revision must match.
@@ -387,7 +387,7 @@ def publish_comparisons(
             )
             comparisons[package] = {"path": path, **summary}
         except (ValueError, KeyError, OSError, TypeError) as exc:
-            # Old artifacts may not have metrics.json yet. Keep publishing the
+            # Retained HTML may lack the versioned comparison pair. Keep publishing the
             # individual reports; do not offer a broken comparison link.
             print(f"Cannot compare {package}: {exc}")
     return comparisons

@@ -346,7 +346,7 @@ def run_local(
         raise ValueError(
             "Wheel backends select their install targets; --target is native-only"
         )
-    from ..pipeline import BuildInputs, read_inputs, analyze, render, metrics
+    from ..pipeline import BuildInputs, read_inputs, analyze, render, comparison_values
     from ..ci.artifacts import archive_build, collect_data
 
     metadata = dict(schema_version=1, kind="local", profile=profile, status="failed")
@@ -401,12 +401,17 @@ def run_local(
             }
         )
         metadata["status"] = "success"
-        (output / "report/site/metrics.json").write_text(
-            json.dumps(
-                {"schema_version": 1, "metadata": metadata, "metrics": metrics(report)},
-                indent=2,
-            )
-            + "\n"
+        from ..comparison_payload import write_public
+
+        from ..storage.archive import save
+
+        assert snapshot.run is not None
+        snapshot.run.status = "success"
+        save(snapshot.run, output / "normalized-run")
+        metadata["measurement_id"] = snapshot.run.id
+        write_public(
+            output / "report/site",
+            dict(metadata=metadata, metrics=comparison_values(report)),
         )
         return 0
     except Exception as exc:
@@ -418,9 +423,9 @@ def run_local(
             collect_data(output, output / "data")
             archive_build(build_dir, output / "data/build")
             if metadata["status"] == "success":
-                shutil.copy2(
-                    output / "report/site/metrics.json", output / "data/metrics.json"
-                )
+                from ..comparison_payload import copy_public
+
+                copy_public(output / "report/site", output / "data")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Offline native smoke tests; run in Pixi's native-build environment."""
 
+from build_anatomy.comparison_payload import read_public
 import json
 from pathlib import Path
 import shutil
@@ -43,7 +44,7 @@ def test_fresh_native_build_and_archived_reanalysis(tmp_path, capture):
         ],
     )
     assert result.exit_code == 0, result.output
-    saved = json.loads((output / "report/site/metrics.json").read_text())
+    saved = read_public(output / "report/site")
     data = saved["metrics"]
     assert saved["metadata"]["status"] == "success"
     assert data["extensions"] == []
@@ -116,7 +117,7 @@ def test_failure_preserves_evidence_and_never_writes_success_metrics(
     assert len(calls) == 1
     assert json.loads((output / "data/metadata.json").read_text())["status"] == "failed"
     assert "deliberate" in (output / "data/setup.log").read_text()
-    assert not (output / "report/site/metrics.json").exists()
+    assert not (output / "report/site/summary.json").exists()
 
 
 def test_existing_build_rejected_before_running_commands(tmp_path):

@@ -52,7 +52,7 @@ project/profile matrix entries; existing core check names are unchanged.
 
 | Artifact | Evidence available | Limitations |
 | --- | --- | --- |
-| `native-PROJECT-CHANNEL-report` | Rendered site, `metrics.json`, validated identity | HTML reuse only; no build graph or raw capture |
+| `native-PROJECT-CHANNEL-report` | Rendered site, `summary.json` and `comparison-details.json`, validated identity | HTML reuse only; no build graph or raw capture |
 | `native-PROJECT-CHANNEL-data` | `run/data/build` with Ninja log/manifests, Meson introspection or CMake File API replies, compiler dependency snapshot; capture records, metadata, logs, metrics | No original source, objects or installed binaries; output sizes cannot all be recomputed |
 | `PACKAGE-CHANNEL-report` | Rendered site, metrics and validated identity | HTML reuse only |
 | `PACKAGE-CHANNEL-resources` | `data/build`, `data/resources`, built wheel, dependency records, packaging/symbol evidence, logs and metrics; top-level resource and diagnostic copies | Same absence of source/objects; extension output file sizes need saved metrics or wheel attribution |
@@ -70,16 +70,16 @@ and extension identities, Ninja timing, wheel sizes and retained raw capture.
 CPU/RSS replay is explicitly **not** complete: `attach_resources()` checks original
 output paths and live file signatures to reject stale measurements. With those
 objects removed, records remain present but unmatched. The tests assert that
-limitation; saved `metrics.json` still contains the original CPU/RSS results. Native CMake and
+limitation; saved `summary.json` and `comparison-details.json` still contains the original CPU/RSS results. Native CMake and
 meson-python also retain their existing reader/driver tests. Archived readers
 use saved dependency/symbol evidence and never configure the project.
 
-General catalog replay is deferred: raw CPU/RSS needs an archive-aware identity
+Legacy raw catalog replay remains limited: raw CPU/RSS needs an archive-aware identity
 and signature design; saved metrics retain output sizes that cannot be re-derived
 after objects are removed; old artifacts may lack hidden metadata;
-and retained diagnostic trees vary by generation. This pass does not add a
-second privileged replay controller or claim lossless regeneration from every
-retained archive.
+and retained diagnostic trees vary by generation. Portable normalized archives avoid these raw-replay limitations: save before
+cleanup, then validate/analyze/render with `--run`. See [portable data](data-model.md).
+No privileged replay controller or implicit recompilation is added.
 
 ## Measuring the rollout
 

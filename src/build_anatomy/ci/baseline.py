@@ -38,8 +38,13 @@ def published_baseline(
     if urlparse(site_url).scheme != "https" or not urlparse(site_url).netloc:
         raise ValueError("A published HTTPS report site is required")
     report_url = f"{site_url.rstrip('/')}/{package}/dev/"
-    with urlopen(report_url + "metrics.json", timeout=30) as response:
-        document = json.load(response)
+    from ..comparison_payload import FILES, join_documents
+
+    payloads = []
+    for name in FILES:
+        with urlopen(report_url + name, timeout=30) as response:
+            payloads.append(json.load(response))
+    document = join_documents(*payloads)
     metadata, metrics = document["metadata"], document["metrics"]
     if (
         document.get("schema_version") != 1
@@ -87,7 +92,8 @@ def published_baseline(
             "branch": source["branch"],
             "resolved_at": metadata["resolved_at"],
             "report_url": report_url + "index.html",
-            "metrics_url": report_url + "metrics.json",
+            "summary_url": report_url + "summary.json",
+            "details_url": report_url + "comparison-details.json",
         },
     }
 

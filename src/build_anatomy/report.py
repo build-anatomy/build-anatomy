@@ -32,6 +32,8 @@ class ReportSection(Protocol):
 class BuildReport:
     """Container for all build analysis data."""
 
+    analysis: Any | None = None
+
     # Metadata
     title: str = "Build Report"
     site_url: str | None = None
@@ -79,195 +81,50 @@ class BuildReport:
     trace_events: list[dict] | None = None
 
     @classmethod
+    def from_results(
+        cls, results, *, title="Build Report", build_dir=None, wheel_path=None
+    ):
+        """Adapt domain results to presentation without recomputing measurements."""
+        from dataclasses import fields
+
+        names = {f.name for f in fields(cls)}
+        values = {
+            f.name: getattr(results, f.name) for f in fields(results) if f.name in names
+        }
+        values["analysis"] = results
+        return cls(**values, title=title, build_dir=build_dir, wheel_path=wheel_path)
+
+    @classmethod
     def from_analysis(
         cls,
-        log_analysis: dict[str, Any] | None = None,
-        ninja_build: Any | None = None,
-        build_dir: Path | None = None,
-        title: str = "Build Report",
-        wheel_path: Path | None = None,
-        ninja_jobs: int | None = None,
+        log_analysis=None,
+        ninja_build=None,
+        build_dir=None,
+        title="Build Report",
+        wheel_path=None,
+        ninja_jobs=None,
         log_df=None,
         metadata=None,
         profile="auto",
         run=None,
-    ) -> "BuildReport":
-        """Create a BuildReport from analysis results.
+    ):
+        """Convenience adapter for existing Python callers; domain work is shared."""
+        from .analysis import analyze_observations
 
-        Args:
-            log_analysis: Results from analyze_build_log()
-            ninja_build: Parsed NinjaBuildFile object
-            build_dir: Path to build directory
-            title: Report title
-            wheel_path: Built wheel to inspect for download and installed sizes
-            ninja_jobs: Recorded job limit for the measured build; 0 means unlimited
-
-        Returns:
-            Populated BuildReport
-        """
-        if metadata is None and build_dir:
-            from .buildsystems import read_metadata
-
-            metadata = read_metadata(build_dir, profile)
-        report = cls(
-            title=title, build_dir=build_dir, wheel_path=wheel_path, metadata=metadata
-        )
-        observations = None
-        outputs = None
-        if run is not None:
-            from .model.artifacts import output_measurements
-            from .wheel_size import analyze_members, category
-
-            outputs = output_measurements(run.artifacts)
-            observations = run.extensions["build-anatomy/1"]["data"]
-            wheel = next((a for a in run.artifacts if a.kind == "wheel"), None)
-            if wheel is not None:
-                report.wheel_contents = analyze_members(
-                    wheel.path,
-                    wheel.file_bytes,
-                    [
-                        dict(
-                            path=a.path,
-                            installed_bytes=a.file_bytes,
-                            wheel_bytes=a.compressed_bytes,
-                            category=category(a.path),
-                        )
-                        for a in run.artifacts
-                        if a.container_id == wheel.id
-                    ],
-                )
-                report.wheel_size_bytes = wheel.file_bytes
-        elif wheel_path is not None:
-            from .wheel_size import analyze_wheel
-
-            report.wheel_contents = analyze_wheel(wheel_path)
-            report.wheel_size_bytes = report.wheel_contents["wheel_bytes"]
-
-        if log_analysis:
-            report.total_build_time = log_analysis.get("total_time", 0.0)
-            report.total_targets = log_analysis.get("total_targets", 0)
-            report.slowest_targets = log_analysis.get("slowest_targets", [])
-            report.resource_summary = log_analysis.get("resource_summary")
-
-        if (
-            run is None
-            and build_dir
-            and ninja_build is not None
-            and (build_dir / "build.ninja").exists()
-        ):
-            from .compiler_dependencies import load_dependencies
-
-            load_dependencies(build_dir, ninja_build)
-
-        if log_df is not None or (
-            run is None and build_dir and (build_dir / ".ninja_log").exists()
-        ):
-            from .analyzer import parse_ninja_log
-            from .parallelism import analyze_parallelism
-
-            if log_df is None:
-                assert build_dir is not None
-                log_df = parse_ninja_log(build_dir / ".ninja_log")
-            report.parallelism = analyze_parallelism(
-                log_df,
-                ninja_build,
-                jobs=ninja_jobs
-                if ninja_jobs is not None
-                else (log_analysis or {}).get("ninja_jobs"),
-            )
-
-        if outputs is not None:
-            for name, item in outputs.items():
-                if item["size_bytes"] is not None and (
-                    report.largest_output is None
-                    or item["size_bytes"] > report.largest_output["size_bytes"]
-                ):
-                    report.largest_output = dict(
-                        name=name, size_bytes=item["size_bytes"]
-                    )
-        elif build_dir:
-            # Commands can produce several outputs. Inspect each actual file in
-            # this build, including archives and objects, rather than only modules.
-            for target in report.slowest_targets:
-                for name in target.get("outputs", [target["name"]]):
-                    path = build_dir / name
-                    if not path.is_file():
-                        continue  # Outputs may have been cleaned before reporting.
-                    size = path.stat().st_size
-                    if (
-                        report.largest_output is None
-                        or size > report.largest_output["size_bytes"]
-                    ):
-                        report.largest_output = {"name": name, "size_bytes": size}
-
-        if ninja_build:
-            report.dependency_graph = ninja_build.build_dependency_graph()
-            report.total_build_rules = len(ninja_build.build_statements)
-
-        from .profiles import resolve_profile, project_extensions
-        from .native_targets import analyze_targets
-
-        report.profile = resolve_profile(profile, metadata, ninja_build, wheel_path)
-        if metadata is not None:
-            report.native_analysis = analyze_targets(
-                metadata, ninja_build, report.slowest_targets, outputs=outputs
-            )
-        report.extension_modules = project_extensions(
-            metadata,
-            report.native_analysis,
+        results = analyze_observations(
+            log_analysis,
             ninja_build,
-            log_df,
             build_dir,
-            report.profile,
-            explicit_python=profile == "meson-python",
-            wheel_contents=report.wheel_contents,
-            outputs=outputs,
-        )
-
-        if metadata is not None:
-            report.meson_buildtype = metadata.configuration.get("buildtype")
-            report.project_name = metadata.project_name
-            report.project_version = metadata.project_version
-            machine = metadata.machines.get("build", {})
-            if isinstance(machine, dict):
-                report.build_machine_os = machine.get("system")
-                report.build_machine_cpu = machine.get("cpu_family")
-
-        from .diagnostics import analyze_diagnostics
-
-        report.diagnostics = analyze_diagnostics(
-            build_dir,
-            ninja_build,
-            (report.parallelism or {}).get("commands"),
-            report.wheel_contents,
             wheel_path,
-            report.native_analysis,
+            ninja_jobs,
+            log_df,
             metadata,
-            observations=observations,
+            profile,
+            run,
         )
-        from .header_exposure import analyze_headers
-
-        if build_dir and (run is not None or (build_dir / "build.ninja").exists()):
-            report.header_exposure = analyze_headers(
-                build_dir,
-                ninja_build,
-                report.slowest_targets,
-                report.extension_modules,
-                metadata,
-                (report.native_analysis or {}).get("targets", []),
-                observations=observations,
-            )
-        if (
-            build_dir
-            and ninja_build is not None
-            and (run is not None or (build_dir / "build.ninja").exists())
-        ):
-            from .impact import build_impact_index
-
-            report.impact_index = build_impact_index(
-                build_dir, ninja_build, report.extension_modules, metadata
-            )
-        return report
+        return cls.from_results(
+            results, title=title, build_dir=build_dir, wheel_path=wheel_path
+        )
 
 
 # Section registry for extensibility

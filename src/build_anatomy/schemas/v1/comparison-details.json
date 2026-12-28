@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/comparison-details.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "detail_version",
+    "run_id",
+    "revision",
+    "data"
+  ],
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "detail_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "targets",
+        "extensions",
+        "header_exposure",
+        "impact_index",
+        "native_targets"
+      ],
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "header_exposure": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "impact_index": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "native_targets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

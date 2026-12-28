@@ -1,6 +1,7 @@
 """Native snapshots share publication/retention with the Python showcase."""
 
 from copy import deepcopy
+from build_anatomy.comparison_payload import write_public
 import json
 from pathlib import Path
 import sys
@@ -115,13 +116,12 @@ def test_native_controller_offline_identity_and_site_metadata(
         calls.append(kwargs)
         site = output / "report/site"
         site.mkdir(parents=True)
-        (site / "metrics.json").write_text(
-            json.dumps(
-                dict(
-                    metadata=dict(timings_s={"setup": 1, "compile": 2, "report": 3}),
-                    metrics={},
-                )
-            )
+        write_public(
+            site,
+            dict(
+                metadata=dict(timings_s={"setup": 1, "compile": 2, "report": 3}),
+                metrics={},
+            ),
         )
         (output / "data").mkdir()
         (build_dir / "meson-info").mkdir(parents=True)
@@ -360,7 +360,7 @@ def test_native_comparison_has_no_python_metrics_and_checks_context(tmp_path):
         document["metadata"] = native_manifest(channel=channel)
         path = f"native/git/{channel}"
         (tmp_path / path).mkdir(parents=True)
-        (tmp_path / path / "metrics.json").write_text(json.dumps(document))
+        write_public(tmp_path / path, document)
         reports.append(
             native_entry(
                 document["metadata"], "git", channel, workflow_run("build-reports.yml")

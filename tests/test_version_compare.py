@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from build_anatomy.comparison_payload import write_public
 import json
 
 import pytest
@@ -189,7 +190,7 @@ def test_publisher_matches_measurements_to_artifact_identity(tmp_path):
         metadata = document["metadata"]
         path = f"example/{metadata['channel']}"
         (tmp_path / path).mkdir(parents=True)
-        (tmp_path / path / "metrics.json").write_text(json.dumps(document))
+        write_public(tmp_path / path, document)
         reports.append({**metadata, "kind": "package", "path": path})
     result = publish_comparisons(tmp_path, reports)
     assert result["example"]["path"] == "example/compare"

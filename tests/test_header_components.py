@@ -15,7 +15,6 @@ from build_anatomy.header_components import (
 from build_anatomy.config import load_config
 from build_anatomy.header_exposure import HeaderPaths
 from build_anatomy.header_page import render_headers, render_component
-from build_anatomy.report import BuildReport
 from build_anatomy.site_generator import generate_docs_directory
 from tests.test_header_exposure import analyze, measured
 
@@ -154,6 +153,8 @@ def test_installed_dependencies_inside_checkout_are_not_project_code(tmp_path):
 
 def test_page_filenames_escape_names_and_stale_pages_are_removed(tmp_path):
     data = data_with_components(tmp_path)
+    from build_anatomy.report import BuildReport
+
     report = BuildReport(header_exposure=data)
     docs = generate_docs_directory(report, tmp_path / "report")
     old_paths = set((docs / "headers").glob("*.md"))
@@ -201,8 +202,12 @@ def test_cli_applies_group_config(tmp_path, monkeypatch):
     data = data_with_components(tmp_path)
     config = tmp_path / "build_anatomy.toml"
     config.write_text('[[headers.groups]]\nname = "All headers"\npatterns = ["*"]\n')
-    report = BuildReport(header_exposure=data)
-    monkeypatch.setattr(BuildReport, "from_analysis", lambda **kwargs: report)
+    from build_anatomy.analysis import BuildAnalysis
+
+    report = BuildAnalysis(header_exposure=data)
+    monkeypatch.setattr(
+        "build_anatomy.analysis.analyze_observations", lambda **kwargs: report
+    )
     seen = []
 
     def generate(report, output, **kwargs):

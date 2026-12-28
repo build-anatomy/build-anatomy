@@ -10,6 +10,7 @@ import pytest
 from build_anatomy.ci import baseline, pr
 from build_anatomy.ci.compare import target_table, write_comparison
 from tests.test_ci import manifest
+from build_anatomy.comparison_payload import split_document, join_documents, FILES
 
 NOW = datetime(2026, 12, 27, tzinfo=timezone.utc)
 SITE = "https://example.github.io/reports/"
@@ -42,8 +43,9 @@ def document(monkeypatch):
     }
 
     def fetch(url, **kwargs):
-        assert url == SITE + "scipy/dev/metrics.json"
-        return io.BytesIO(json.dumps(data).encode())
+        assert url in [SITE + "scipy/dev/" + name for name in FILES]
+        pair = split_document(data)
+        return io.BytesIO(json.dumps(pair[FILES.index(url.rsplit("/", 1)[1])]).encode())
 
     monkeypatch.setattr(baseline, "urlopen", fetch)
     return data
@@ -71,7 +73,10 @@ def test_snapshot_and_disclaimer(document, tmp_path):
     assert "sequentially on the same runner" not in html
     assert "<td>10.0</td><td>20.0</td><td>—</td>" in html
     saved = json.loads((tmp_path / "comparison.json").read_text())
-    assert saved["results"]["base"]["metrics"] == document["metrics"]
+    assert (
+        saved["results"]["base"]["metrics"]
+        == join_documents(*split_document(document))["metrics"]
+    )
     assert saved["results"]["base"]["metadata"] == document["metadata"]
 
 
@@ -233,9 +238,11 @@ def test_real_package_writer_to_baseline(document, tmp_path, monkeypatch, verifi
         artifacts, "collect_data", lambda *a: (tmp_path / "data").mkdir()
     )
     packages.report(tmp_path)
-    public = (tmp_path / "report/site/metrics.json").read_bytes()
-    assert b"/private/source.c" not in public
-    monkeypatch.setattr(baseline, "urlopen", lambda *a, **k: io.BytesIO(public))
+    public = {name: (tmp_path / "report/site" / name).read_bytes() for name in FILES}
+    assert all(b"/private/source.c" not in b for b in public.values())
+    monkeypatch.setattr(
+        baseline, "urlopen", lambda url, **k: io.BytesIO(public[url.rsplit("/", 1)[1]])
+    )
     if verified:
         assert load()["sha"] == metadata["source"]["sha"]
     else:

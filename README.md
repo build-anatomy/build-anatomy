@@ -198,7 +198,7 @@ Meson introspection or CMake File API replies and cache, compilation commands
 and discovered dependencies; object files
 are excluded. Failures preserve logs and failed-build metadata without successful
 report metrics. Captured resource records retain their original provenance;
-`metrics.json` preserves the measured results even after build cleanup.
+`summary.json` and `comparison-details.json` preserves the measured results even after build cleanup.
 
 ### CMake
 
@@ -738,7 +738,7 @@ Both channels use the same locked conda-forge compiler/Python environment,
 use pip's isolated build dependencies and are not auditwheel-repaired; the
 separate PR workflow uses its manylinux wheel profiles. Exact source versions,
 commits, compiler settings, and isolated dependency versions accompany each
-report in `report-manifest.json` and `metrics.json`.
+report in `report-manifest.json` and `summary.json` and `comparison-details.json`.
 
 Pages keeps the latest successful report independently at `PACKAGE/release/`
 and `PACKAGE/dev/`, with both links on each project card. A failed build does
