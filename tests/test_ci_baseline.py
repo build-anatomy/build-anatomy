@@ -7,8 +7,8 @@ import subprocess
 
 import pytest
 
-from ninja_buildalyzer.ci import baseline, pr
-from ninja_buildalyzer.ci.compare import target_table, write_comparison
+from build_anatomy.ci import baseline, pr
+from build_anatomy.ci.compare import target_table, write_comparison
 from tests.test_ci import manifest
 
 NOW = datetime(2026, 12, 27, tzinfo=timezone.utc)

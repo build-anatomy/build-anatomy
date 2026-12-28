@@ -54,6 +54,7 @@ def generate_zensical_config(
         f"site_name = {json.dumps(report.title, ensure_ascii=False)}\n"
         f"{site_url}"
         "use_directory_urls = false\n"
+        'copyright = "Generated with Build Anatomy"\n'
         f"nav = [{', '.join(nav)}]\n"
         'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/parallelism.js", "js/headers.js", "js/image-zoom.js"]\n'
         'extra_css = ["css/report.css"]\n'

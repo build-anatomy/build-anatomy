@@ -7,16 +7,16 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.header_components import (
+from build_anatomy.cli import main
+from build_anatomy.header_components import (
     group_components,
     component_payload,
 )
-from ninja_buildalyzer.config import load_config
-from ninja_buildalyzer.header_exposure import HeaderPaths
-from ninja_buildalyzer.header_page import render_headers, render_component
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.site_generator import generate_docs_directory
+from build_anatomy.config import load_config
+from build_anatomy.header_exposure import HeaderPaths
+from build_anatomy.header_page import render_headers, render_component
+from build_anatomy.report import BuildReport
+from build_anatomy.site_generator import generate_docs_directory
 from tests.test_header_exposure import analyze, measured
 
 
@@ -184,7 +184,7 @@ def test_page_filenames_escape_names_and_stale_pages_are_removed(tmp_path):
     ],
 )
 def test_invalid_config_is_rejected(tmp_path, content):
-    config = tmp_path / "ninja_buildalyzer.toml"
+    config = tmp_path / "build_anatomy.toml"
     config.write_text(
         "[headers]\n" + content.replace("[[groups]]", "[[headers.groups]]")
     )
@@ -199,7 +199,7 @@ def test_invalid_config_is_rejected(tmp_path, content):
 
 def test_cli_applies_group_config(tmp_path, monkeypatch):
     data = data_with_components(tmp_path)
-    config = tmp_path / "ninja_buildalyzer.toml"
+    config = tmp_path / "build_anatomy.toml"
     config.write_text('[[headers.groups]]\nname = "All headers"\npatterns = ["*"]\n')
     report = BuildReport(header_exposure=data)
     monkeypatch.setattr(BuildReport, "from_analysis", lambda **kwargs: report)
@@ -209,7 +209,7 @@ def test_cli_applies_group_config(tmp_path, monkeypatch):
         seen.extend(report.header_exposure["components"])
         return output / "site"
 
-    monkeypatch.setattr("ninja_buildalyzer.site_generator.generate_site", generate)
+    monkeypatch.setattr("build_anatomy.site_generator.generate_site", generate)
     result = CliRunner().invoke(
         main, ["report", str(tmp_path), "--no-graph", "--config", str(config)]
     )

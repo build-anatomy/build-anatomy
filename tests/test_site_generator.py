@@ -6,13 +6,13 @@ import pytest
 import tomllib
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.site_generator import (
+from build_anatomy.cli import main
+from build_anatomy.site_generator import (
     generate_zensical_config,
     generate_docs_directory,
     generate_site,
 )
-from ninja_buildalyzer.report import BuildReport
+from build_anatomy.report import BuildReport
 
 
 @pytest.mark.parametrize("content", ["", "# ninja log v7\n"])

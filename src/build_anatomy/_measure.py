@@ -1,7 +1,7 @@
 """Standalone Linux compiler launcher; deliberately uses only the standard library.
 
 Capture invokes this file by absolute path with ``python -I -S``. It must also
-work inside a PEP 517 build environment that cannot import ninja_buildalyzer,
+work inside a PEP 517 build environment that cannot import build_anatomy,
 and must not pay the report stack's import cost for every compiler invocation.
 """
 
@@ -159,7 +159,7 @@ def measure(directory: Path, command: list[str]) -> int:
         )
     if error is not None:
         record["error"] = error
-        print(f"ninja-buildalyzer: {error}", file=sys.stderr)
+        print(f"build-anatomy: {error}", file=sys.stderr)
     if record.get("output"):
         record["output_signature"] = output_signature(Path(record["output"]))
     try:
@@ -167,7 +167,7 @@ def measure(directory: Path, command: list[str]) -> int:
     except OSError as exc:
         # Do not turn a successful compilation into a failed build if the
         # measurement disk fills up. The missing coverage is visible in reports.
-        print(f"ninja-buildalyzer: could not save measurement: {exc}", file=sys.stderr)
+        print(f"build-anatomy: could not save measurement: {exc}", file=sys.stderr)
     return returncode
 
 

@@ -3,10 +3,10 @@
 from collections import Counter
 import json
 
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.site_generator import generate_docs_directory
-from ninja_buildalyzer.target_settings import (
+from build_anatomy.ninja_parser import parse_ninja_file
+from build_anatomy.report import BuildReport
+from build_anatomy.site_generator import generate_docs_directory
+from build_anatomy.target_settings import (
     TargetSettings,
     parameter_groups,
     render_target_settings,

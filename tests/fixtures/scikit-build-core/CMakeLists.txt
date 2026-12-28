@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(buildalyzer_wheel_fixture VERSION 1.0.0 LANGUAGES C)
+project(anatomy_wheel_fixture VERSION 1.0.0 LANGUAGES C)
 find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
 add_custom_command(OUTPUT generated.h COMMAND ${CMAKE_COMMAND} -E copy
   ${CMAKE_CURRENT_SOURCE_DIR}/value.h ${CMAKE_CURRENT_BINARY_DIR}/generated.h

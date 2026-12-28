@@ -15,13 +15,13 @@ import sys
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.drivers.wheel import (
+from build_anatomy.cli import main
+from build_anatomy.drivers.wheel import (
     build_wheel,
     cmake_settings,
     verify_cmake_release,
 )
-from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze
+from build_anatomy.pipeline import BuildInputs, read_inputs, analyze
 
 FIXTURE = Path(__file__).parent / "fixtures/scikit-build-core"
 TOOLS = bool(
@@ -103,7 +103,7 @@ def test_wheel_and_moved_archive(tmp_path, capture, monkeypatch):
         raise AssertionError("Archive replay must use saved symbol evidence")
 
     monkeypatch.setattr(
-        "ninja_buildalyzer.python_artifacts.python_exports", no_live_symbols
+        "build_anatomy.python_artifacts.python_exports", no_live_symbols
     )
     replay = analyze(read_inputs(BuildInputs(output / "data/build", wheel=wheel)))
     assert [e["name"] for e in replay.extension_modules] == [
@@ -167,7 +167,7 @@ def test_cmake_settings_preserve_values():
 
 
 def test_cmake_release_is_configuration_not_universal_o3(tmp_path, monkeypatch):
-    from ninja_buildalyzer.build_metadata import BuildMetadata, BuildPaths
+    from build_anatomy.build_metadata import BuildMetadata, BuildPaths
 
     metadata = BuildMetadata(
         BuildPaths(str(tmp_path), str(tmp_path)),
@@ -175,7 +175,7 @@ def test_cmake_release_is_configuration_not_universal_o3(tmp_path, monkeypatch):
         configuration={"generator": "Ninja", "buildtype": "Release"},
     )
     monkeypatch.setattr(
-        "ninja_buildalyzer.buildsystems.cmake.read_metadata", lambda p: metadata
+        "build_anatomy.buildsystems.cmake.read_metadata", lambda p: metadata
     )
     (tmp_path / "compile_commands.json").write_text(
         json.dumps([{"file": "file.c", "command": "cc -Os -c file.c -o file.o"}])

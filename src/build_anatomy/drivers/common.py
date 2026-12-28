@@ -128,7 +128,7 @@ def run_configured(
                 [
                     sys.executable,
                     "-m",
-                    "ninja_buildalyzer.drivers.common",
+                    "build_anatomy.drivers.common",
                     "--execute",
                     str(config_path),
                 ],

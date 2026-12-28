@@ -140,7 +140,7 @@ def container_command(
         '"$1" -m venv "$2/venv"\n'
         '"$2/venv/bin/python" -m pip install --no-cache-dir pip==26.0.1 build==1.3.0\n'
         'export PATH="$2/venv/bin:$PATH"\n'
-        'exec "$2/venv/bin/python" -m ninja_buildalyzer.ci.wheel "$3" "$2"',
+        'exec "$2/venv/bin/python" -m build_anatomy.ci.wheel "$3" "$2"',
         "wheel-build",
         PYTHON,
         str(output),

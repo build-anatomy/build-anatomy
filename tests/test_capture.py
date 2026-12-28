@@ -15,11 +15,11 @@ import time
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer import _measure
-from ninja_buildalyzer.analyzer import analyze_build_log
-from ninja_buildalyzer.capture import attach_resources, capture_build
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.report import BuildReport, TimingSection
+from build_anatomy import _measure
+from build_anatomy.analyzer import analyze_build_log
+from build_anatomy.capture import attach_resources, capture_build
+from build_anatomy.cli import main
+from build_anatomy.report import BuildReport, TimingSection
 
 
 pytestmark = pytest.mark.skipif(

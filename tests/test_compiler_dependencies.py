@@ -8,17 +8,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from ninja_buildalyzer.compiler_dependencies import (
+from build_anatomy.compiler_dependencies import (
     SNAPSHOT,
     capture_dependencies,
     dependency_coverage,
     load_dependencies,
     parse_deps,
 )
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
-from ninja_buildalyzer.parallelism import analyze_parallelism
-from ninja_buildalyzer.parallelism_page import render_parallelism
-from ninja_buildalyzer.report import BuildReport
+from build_anatomy.ninja_parser import parse_ninja_file
+from build_anatomy.parallelism import analyze_parallelism
+from build_anatomy.parallelism_page import render_parallelism
+from build_anatomy.report import BuildReport
 from tests.test_parallelism import log
 
 
@@ -56,7 +56,7 @@ def fake_ninja(monkeypatch, text=None, error=""):
         calls.append((args, kwargs))
         return SimpleNamespace(stdout=record() if text is None else text, stderr=error)
 
-    monkeypatch.setattr("ninja_buildalyzer.compiler_dependencies.subprocess.run", run)
+    monkeypatch.setattr("build_anatomy.compiler_dependencies.subprocess.run", run)
     monkeypatch.setenv("NINJA", "/some path/ninja")
     return calls
 
@@ -187,7 +187,7 @@ def test_collection_failure_becomes_coverage_warning(tmp_path, monkeypatch, fail
             raise subprocess.CalledProcessError(1, args[0], stderr="bad manifest")
 
         monkeypatch.setattr(
-            "ninja_buildalyzer.compiler_dependencies.subprocess.run", fail
+            "build_anatomy.compiler_dependencies.subprocess.run", fail
         )
     load_dependencies(tmp_path, build)
     coverage = dependency_coverage(build, {1})
@@ -243,7 +243,7 @@ def test_obsolete_snapshot_is_not_used_when_ninja_is_unavailable(tmp_path, monke
     def fail(*args, **kwargs):
         raise FileNotFoundError("no ninja")
 
-    monkeypatch.setattr("ninja_buildalyzer.compiler_dependencies.subprocess.run", fail)
+    monkeypatch.setattr("build_anatomy.compiler_dependencies.subprocess.run", fail)
     load_dependencies(tmp_path, build)
     assert build.get_dependencies("obj.o") == {"source.c"}
     assert dependency_coverage(build, {1})["missing"] == 1

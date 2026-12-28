@@ -5,10 +5,10 @@ import zipfile
 
 import pytest
 
-from ninja_buildalyzer.package_size import render_package_size
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.site_generator import generate_docs_directory
-from ninja_buildalyzer.wheel_size import analyze_wheel, category
+from build_anatomy.package_size import render_package_size
+from build_anatomy.report import BuildReport
+from build_anatomy.site_generator import generate_docs_directory
+from build_anatomy.wheel_size import analyze_wheel, category
 
 
 @pytest.mark.parametrize(

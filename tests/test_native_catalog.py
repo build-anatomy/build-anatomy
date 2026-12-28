@@ -9,10 +9,10 @@ import zipfile
 import pytest
 import yaml
 
-from ninja_buildalyzer.ci import native
-from ninja_buildalyzer.ci.landing import NATIVE_PROJECTS, NATIVE_SHOWCASE, PYTHON_SHOWCASE, write_landing
-from ninja_buildalyzer.ci.publish import native_artifact, native_entry, publish
-from ninja_buildalyzer.ci.version_compare import publish_comparisons
+from build_anatomy.ci import native
+from build_anatomy.ci.landing import NATIVE_PROJECTS, NATIVE_SHOWCASE, PYTHON_SHOWCASE, write_landing
+from build_anatomy.ci.publish import native_artifact, native_entry, publish
+from build_anatomy.ci.version_compare import publish_comparisons
 from tests.test_ci import workflow_run
 from tests.test_version_compare import documents
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ninja_buildalyzer.ninja_parser import (
+from build_anatomy.ninja_parser import (
     NinjaBuildFile,
     parse_ninja_file,
     _parse_build_line,

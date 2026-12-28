@@ -7,9 +7,9 @@ import sys
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.drivers.meson import run_native
-from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze
+from build_anatomy.cli import main
+from build_anatomy.drivers.meson import run_native
+from build_anatomy.pipeline import BuildInputs, read_inputs, analyze
 
 FIXTURE = Path(__file__).parent / 'fixtures/native-meson'
 COMPILER = shutil.which('cc') or shutil.which('gcc') or shutil.which('clang')
@@ -56,7 +56,7 @@ def test_failure_preserves_evidence_and_never_writes_success_metrics(tmp_path, m
         calls.append(args)
         log.write_text('deliberate setup failure\n')
         return 7
-    monkeypatch.setattr('ninja_buildalyzer.drivers.common.run_logged', fail)
+    monkeypatch.setattr('build_anatomy.drivers.common.run_logged', fail)
     output = tmp_path / 'run'
     assert run_native(FIXTURE, tmp_path / 'build', output) == 7
     assert len(calls) == 1
@@ -78,7 +78,7 @@ def test_explicit_jobs_and_setup_arguments_are_argument_arrays(tmp_path, monkeyp
     def failed_build(config):
         calls.append(config)
         return 1
-    monkeypatch.setattr('ninja_buildalyzer.drivers.common.execute', failed_build)
+    monkeypatch.setattr('build_anatomy.drivers.common.execute', failed_build)
     run_native(FIXTURE, tmp_path / 'a b', tmp_path / 'output', jobs=0,
                targets=['probe'], setup_args=['-Dlabel=a b'])
     config = calls[0]

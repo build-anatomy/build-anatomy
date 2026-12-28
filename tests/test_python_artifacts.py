@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from ninja_buildalyzer.build_metadata import BuildMetadata, BuildPaths, NativeTarget
-from ninja_buildalyzer.profiles import resolve_profile, project_extensions
-from ninja_buildalyzer.python_artifacts import read_install_rules, installed_key
+from build_anatomy.build_metadata import BuildMetadata, BuildPaths, NativeTarget
+from build_anatomy.profiles import resolve_profile, project_extensions
+from build_anatomy.python_artifacts import read_install_rules, installed_key
 
 
 def test_renamed_component_and_untagged_module_mapping(tmp_path):
@@ -143,7 +143,7 @@ def test_ambiguous_installed_path_is_not_attributed(tmp_path):
 
 
 def test_missing_file_api_retains_ninja_timing(tmp_path):
-    from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze
+    from build_anatomy.pipeline import BuildInputs, read_inputs, analyze
 
     (tmp_path / "CMakeCache.txt").write_text("CMAKE_GENERATOR:INTERNAL=Ninja\n")
     (tmp_path / "build.ninja").write_text(

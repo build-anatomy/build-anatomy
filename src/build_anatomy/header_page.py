@@ -104,7 +104,7 @@ def render_headers(data: dict | None) -> str:
         "Project groups use shallow source directories. These are path-based labels, not package-manager provenance.",
         "",
         f"    Automatic groups need at least {data['component_grouping']['min_headers']} headers; smaller and unrecognized groups go into Other. "
-        "Explicit groups in the `[headers]` section of `ninja_buildalyzer.toml` are retained regardless of size. "
+        "Explicit groups in the `[headers]` section of `build_anatomy.toml` are retained regardless of size. "
         "The first matching configuration rule wins; use patterns such as `source:scipy/spatial/ckdtree/*` and `build:scipy/spatial/ckdtree/*`.",
         "",
         "    Multi-output commands count once; separate compilations of the same source, including SIMD specializations, count separately. "

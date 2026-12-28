@@ -1,0 +1,4 @@
+{
+  "profile": "scikit-build-core",
+  "python_exports": {"libplugin.so": ["PyInit_plugin"]}
+}

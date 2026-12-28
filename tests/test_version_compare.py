@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from ninja_buildalyzer.ci.version_compare import (
+from build_anatomy.ci.version_compare import (
     context,
     publish_comparisons,
     target_changes,
@@ -199,7 +199,7 @@ def test_publisher_matches_measurements_to_artifact_identity(tmp_path):
 
 
 def test_invalid_publisher_threshold_fails_before_network(tmp_path):
-    from ninja_buildalyzer.ci.publish import publish
+    from build_anatomy.ci.publish import publish
 
     with pytest.raises(ValueError, match="change threshold positive"):
         publish(None, tmp_path / "site", change_threshold=0)
@@ -207,7 +207,7 @@ def test_invalid_publisher_threshold_fails_before_network(tmp_path):
 
 
 def test_backend_profiles_and_external_dependencies():
-    from ninja_buildalyzer.ci.version_compare import context
+    from build_anatomy.ci.version_compare import context
     from tests.test_native_catalog import documents
     release,dev = [d['metadata'] for d in documents()]
     release['profile']='meson-python'

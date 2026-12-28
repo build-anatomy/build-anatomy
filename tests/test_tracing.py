@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from ninja_buildalyzer.tracing import generate_trace_json
-from ninja_buildalyzer.analyzer import analyze_build_log, parse_ninja_log
+from build_anatomy.tracing import generate_trace_json
+from build_anatomy.analyzer import analyze_build_log, parse_ninja_log
 
 
 @pytest.mark.parametrize("version", [5, 6, 7])

@@ -53,7 +53,7 @@ jobs:
         run: |
           args=()
           if [ "$PR_BASELINE" != true ]; then args+=(--no-baseline); fi
-          pixi run python -m ninja_buildalyzer.ci.pr \
+          pixi run python -m build_anatomy.ci.pr \
             --repository "$PR_REPOSITORY" --pr "$PR_NUMBER" \
             --architecture "$PR_ARCHITECTURE" "${args[@]}" \
             --output "$RUNNER_TEMP/pr-report"

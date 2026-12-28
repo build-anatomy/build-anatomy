@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from ninja_buildalyzer.report import target_label
+from build_anatomy.report import target_label
 from .compare import copy_assets, page, number, table, metric_table, target_table
 from .landing import report_date
 

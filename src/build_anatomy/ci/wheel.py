@@ -20,8 +20,8 @@ import sys
 import time
 import tomllib
 
-from ninja_buildalyzer.capture import capture_build
-from ninja_buildalyzer.compiler_dependencies import capture_dependencies
+from build_anatomy.capture import capture_build
+from build_anatomy.compiler_dependencies import capture_dependencies
 from .logs import run_logged
 
 

@@ -3,7 +3,7 @@ requires = ["scikit-build-core>=0.11"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "buildalyzer-wheel-fixture"
+name = "anatomy-wheel-fixture"
 version = "1.0.0"
 
 [tool.scikit-build]

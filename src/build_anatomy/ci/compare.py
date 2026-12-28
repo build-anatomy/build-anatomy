@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import shutil
 
-from ninja_buildalyzer.report import target_label
+from build_anatomy.report import target_label
 
 STYLE = """
 :root { color-scheme: light; font-family: system-ui, sans-serif; color: #233346; background: #f3f6fa; }

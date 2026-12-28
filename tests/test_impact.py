@@ -5,14 +5,14 @@ import json
 
 import pytest
 
-from ninja_buildalyzer.impact import (
+from build_anatomy.impact import (
     build_impact_index,
     comparison_impact,
     parse_changed_files,
     select_affected,
 )
-from ninja_buildalyzer.ci.compare import write_comparison
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
+from build_anatomy.ci.compare import write_comparison
+from build_anatomy.ninja_parser import parse_ninja_file
 from tests.test_ci import manifest
 
 
@@ -225,8 +225,8 @@ def test_focused_comparison_ranks_cpu_deltas_and_keeps_all_results(tmp_path):
 
 
 def test_impact_index_is_exported_by_local_reports(tmp_path):
-    from ninja_buildalyzer.report import BuildReport
-    from ninja_buildalyzer.site_generator import generate_docs_directory
+    from build_anatomy.report import BuildReport
+    from build_anatomy.site_generator import generate_docs_directory
 
     index = fixture_index(tmp_path / "inputs")
     docs = generate_docs_directory(BuildReport(impact_index=index), tmp_path / "report")
@@ -243,7 +243,7 @@ def test_focused_matching_across_python_tags_preserves_evidence(tmp_path):
         for command in index["commands"]:
             if command["outputs"] == ["module.so"]:
                 command["outputs"] = [name]
-    from ninja_buildalyzer.impact_page import render_impact
+    from build_anatomy.impact_page import render_impact
 
     base = dict(
         impact_index=base_index,

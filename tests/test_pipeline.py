@@ -1,6 +1,6 @@
 """CLI and CI share analysis; producing metrics never renders a site."""
-from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze, metrics
-from ninja_buildalyzer.ci.analysis import analyze_run
+from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, metrics
+from build_anatomy.ci.analysis import analyze_run
 
 
 def test_shared_analysis_and_multioutput_without_rendering(tmp_path, monkeypatch):
@@ -19,6 +19,6 @@ def test_shared_analysis_and_multioutput_without_rendering(tmp_path, monkeypatch
     assert expected["wheel_size_bytes"] is None
     assert expected["peak_process_rss_bytes"] is None
     seen = []
-    monkeypatch.setattr("ninja_buildalyzer.ci.analysis.render", lambda *a, **k: seen.append(a))
+    monkeypatch.setattr("build_anatomy.ci.analysis.render", lambda *a, **k: seen.append(a))
     assert analyze_run(tmp_path, tmp_path / "report", "CI", wheel=None) == expected
     assert len(seen) == 1

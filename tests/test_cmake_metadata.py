@@ -5,8 +5,8 @@ from pathlib import Path
 import shutil
 
 import pytest
-from ninja_buildalyzer.buildsystems import read_metadata
-from ninja_buildalyzer.profiles import resolve_profile
+from build_anatomy.buildsystems import read_metadata
+from build_anatomy.profiles import resolve_profile
 
 
 @pytest.fixture
@@ -132,7 +132,7 @@ def test_reply_symlink_cannot_escape_directory(replies, tmp_path):
 
 
 def test_fragment_presentation_keeps_order_and_invocations_distinct(replies):
-    from ninja_buildalyzer.target_settings import render_target_settings
+    from build_anatomy.target_settings import render_target_settings
 
     data = read_metadata(replies)
     target = next(t for t in data.targets if t.name == "shared_objects")

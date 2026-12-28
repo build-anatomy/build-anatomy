@@ -54,7 +54,7 @@ def archive_build(build: Path, destination: Path) -> None:
         return
     destination.mkdir(parents=True, exist_ok=True)
     names = {'.ninja_log', 'compiler-deps.json', 'build.ninja', 'compile_commands.json',
-             'meson-info', 'meson-logs', 'buildalyzer-packaging.json', 'CMakeCache.txt', '.cmake/api/v1/reply',
+             'meson-info', 'meson-logs', 'build-anatomy-packaging.json', 'buildalyzer-packaging.json', 'CMakeCache.txt', '.cmake/api/v1/reply',
              'CMakeFiles/CMakeConfigureLog.yaml', 'CMakeFiles/CMakeOutput.log', 'CMakeFiles/CMakeError.log'}
     if (build / 'build.ninja').exists():
         from ..ninja_parser import parse_ninja_file

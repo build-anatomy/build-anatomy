@@ -1,7 +1,7 @@
 """Measured work is unioned by execution, never summed over consumers."""
-from ninja_buildalyzer.build_metadata import BuildMetadata, BuildPaths, NativeTarget
-from ninja_buildalyzer.native_targets import analyze_targets
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
+from build_anatomy.build_metadata import BuildMetadata, BuildPaths, NativeTarget
+from build_anatomy.native_targets import analyze_targets
+from build_anatomy.ninja_parser import parse_ninja_file
 
 
 def fixture(tmp_path):
@@ -51,7 +51,7 @@ def test_incremental_missing_measurements_are_not_invented(tmp_path):
 
 def test_diamond_and_separate_compilation_variants(tmp_path):
     data, build, measured = fixture(tmp_path)
-    from ninja_buildalyzer.ninja_parser import BuildStatement
+    from build_anatomy.ninja_parser import BuildStatement
     build.build_statements += [BuildStatement(['variant.o'], 'cc', ['a.c']),
                               BuildStatement(['both'], 'link', ['app', 'plugin.so', 'variant.o'])]
     data.targets.append(NativeTarget('both', 'both', 'executable', ['both']))
@@ -72,7 +72,7 @@ def test_shared_unowned_command_is_explicitly_ambiguous(tmp_path):
 
 
 def test_native_plugin_and_python_projection(tmp_path):
-    from ninja_buildalyzer.report import BuildReport
+    from build_anatomy.report import BuildReport
     data, build, measured = fixture(tmp_path)
     data.build_system = 'meson'
     data.targets[-1].installed = True
@@ -88,7 +88,7 @@ def test_native_plugin_and_python_projection(tmp_path):
 
 
 def test_native_header_consumers_exclude_order_only_edges(tmp_path):
-    from ninja_buildalyzer.header_exposure import analyze_headers
+    from build_anatomy.header_exposure import analyze_headers
     data, build, measured = fixture(tmp_path)
     build.compiler_deps = {'inputs': {'a.o': ['shared.h']}, 'statuses': {'a.o': 'VALID'}}
     build.build_statements[2].order_only_deps.append('order.h')

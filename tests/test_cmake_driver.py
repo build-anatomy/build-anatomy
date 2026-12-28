@@ -8,9 +8,9 @@ import sys
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.drivers.cmake import run_native
-from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze
+from build_anatomy.cli import main
+from build_anatomy.drivers.cmake import run_native
+from build_anatomy.pipeline import BuildInputs, read_inputs, analyze
 
 FIXTURE = Path(__file__).parent / "fixtures/native-cmake"
 TOOLS = bool(shutil.which("cmake") and shutil.which("cc") and shutil.which("c++"))
@@ -170,8 +170,8 @@ def test_render_failure_preserves_failed_status(tmp_path, monkeypatch):
     def fail(*args, **kwargs):
         raise RuntimeError("deliberate render failure")
 
-    monkeypatch.setattr("ninja_buildalyzer.drivers.common.execute", built)
-    monkeypatch.setattr("ninja_buildalyzer.pipeline.render", fail)
+    monkeypatch.setattr("build_anatomy.drivers.common.execute", built)
+    monkeypatch.setattr("build_anatomy.pipeline.render", fail)
     output = tmp_path / "run"
     assert run_native(FIXTURE, tmp_path / "build", output) == 1
     metadata = json.loads((output / "data/metadata.json").read_text())
@@ -186,7 +186,7 @@ def test_setup_and_unlimited_jobs_are_argument_arrays(tmp_path, monkeypatch):
         calls.append(config)
         return 9
 
-    monkeypatch.setattr("ninja_buildalyzer.drivers.common.execute", fail)
+    monkeypatch.setattr("build_anatomy.drivers.common.execute", fail)
     assert (
         run_native(
             FIXTURE,

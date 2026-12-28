@@ -1,8 +1,8 @@
-# Agent Instructions for ninja-buildalyzer
+# Agent Instructions for Build Anatomy
 
 ## Project Overview
 
-ninja-buildalyzer is a build performance analysis tool for Meson/Ninja and CMake/Ninja projects. It parses `.ninja_log` files and `build.ninja` files to provide timing analysis and dependency visualization.
+Build Anatomy is a build performance analysis tool for Meson/Ninja and CMake/Ninja projects. It parses `.ninja_log` files and `build.ninja` files to provide timing analysis and dependency visualization.
 
 ## Development Commands
 
@@ -20,7 +20,7 @@ Use `pixi run` for all development tasks:
 
 ## CLI Commands
 
-After building, the CLI is available as `ninja-buildalyzer`:
+After building, the CLI is available as `build-anatomy`:
 
 - `pixi run analyze --build-dir <build_dir>` - Analyze build timing from .ninja_log
 - `pixi run graph --build-dir <build_dir>` - Generate dependency graph
@@ -29,7 +29,7 @@ After building, the CLI is available as `ninja-buildalyzer`:
 ## Project Structure
 
 ```
-src/ninja_buildalyzer/
+src/build_anatomy/
 ├── cli.py              # Click CLI entry points
 ├── analyzer.py         # Build log parsing and analysis
 ├── ninja_parser.py     # build.ninja file parser
@@ -39,12 +39,12 @@ src/ninja_buildalyzer/
 ├── timeline.py         # Static PNG timeline visualization (matplotlib)
 └── tracing.py          # Chrome trace format (trace.json) generation
 
-src/ninja_buildalyzer/_vendor/ninjatracing/  # Vendored log converter
+src/build_anatomy/_vendor/ninjatracing/  # Vendored log converter
 ```
 
 ## Key Conventions
 
-- All source code is in `src/ninja_buildalyzer/`
+- All source code is in `src/build_anatomy/`
 - Tests mirror source structure in `tests/`
 - Uses type hints throughout
 - Uses `from __future__ import annotations` for forward references

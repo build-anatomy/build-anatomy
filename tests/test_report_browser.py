@@ -19,8 +19,8 @@ import pytest
 playwright = pytest.importorskip("playwright.sync_api")
 expect = playwright.expect
 
-from ninja_buildalyzer.report import BuildReport  # noqa: E402
-from ninja_buildalyzer.site_generator import generate_site  # noqa: E402
+from build_anatomy.report import BuildReport  # noqa: E402
+from build_anatomy.site_generator import generate_site  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -113,7 +113,7 @@ def browser():
         # Allow a preinstalled Chromium when the Playwright download host is
         # unavailable. CI uses Playwright's matching browser by default.
         browser = driver.chromium.launch(
-            executable_path=os.environ.get("BUILDALYZER_CHROMIUM"),
+            executable_path=os.environ.get("BUILD_ANATOMY_CHROMIUM"),
         )
         yield browser
         browser.close()
@@ -307,7 +307,7 @@ def test_full_target_paths_wrap_and_sort(browser, long_path_site, width):
 
 
 def test_pr_comparison_sorting_offline(browser, tmp_path):
-    from ninja_buildalyzer.ci.compare import write_comparison
+    from build_anatomy.ci.compare import write_comparison
 
     metadata = {
         "repository": "numpy/numpy", "pr": 123, "architecture": "aarch64",
@@ -345,7 +345,7 @@ def test_pr_comparison_sorting_offline(browser, tmp_path):
 
 @pytest.mark.parametrize("width", [390, 1440], ids=["mobile", "desktop"])
 def test_landing_catalog_layout_and_links(browser, tmp_path, width):
-    from ninja_buildalyzer.ci.landing import write_landing
+    from build_anatomy.ci.landing import write_landing
 
     title = '<img src=x onerror="window.injected=true"> A build change'
     write_landing(tmp_path, [
@@ -379,7 +379,7 @@ def test_landing_catalog_layout_and_links(browser, tmp_path, width):
 
 @pytest.mark.parametrize("width", [390, 1440], ids=["mobile", "desktop"])
 def test_version_comparison_initial_order_and_sorting(browser, tmp_path, width):
-    from ninja_buildalyzer.ci.version_compare import write_version_comparison
+    from build_anatomy.ci.version_compare import write_version_comparison
     from tests.test_version_compare import documents
 
     base, dev = documents()
@@ -457,7 +457,7 @@ def test_package_size_distribution_sorting_and_navigation(browser, package_size_
 
 @pytest.fixture(scope="module")
 def parallelism_site(tmp_path_factory):
-    from ninja_buildalyzer.parallelism import analyze_parallelism
+    from build_anatomy.parallelism import analyze_parallelism
     from tests.test_parallelism import log, manifest
 
     root = tmp_path_factory.mktemp("parallelism")
@@ -500,9 +500,9 @@ def test_target_settings_details_and_logo(browser, target_settings_site, width):
 
 @pytest.fixture(scope="module")
 def diagnostics_site(tmp_path_factory):
-    from ninja_buildalyzer.diagnostics import analyze_diagnostics
+    from build_anatomy.diagnostics import analyze_diagnostics
     from tests.test_diagnostics import compdb, ordering_build, command
-    from ninja_buildalyzer.wheel_size import analyze_wheel
+    from build_anatomy.wheel_size import analyze_wheel
 
     root = tmp_path_factory.mktemp("diagnostics")
     ninja = ordering_build(root)
@@ -581,8 +581,8 @@ def test_parallelism_inspection_and_critical_path_links(browser, parallelism_sit
 
 @pytest.fixture(scope="module")
 def header_site(tmp_path_factory):
-    from ninja_buildalyzer.header_exposure import analyze_headers
-    from ninja_buildalyzer.ninja_parser import parse_ninja_file
+    from build_anatomy.header_exposure import analyze_headers
+    from build_anatomy.ninja_parser import parse_ninja_file
 
     root = tmp_path_factory.mktemp("header-report")
     source = "rule cc\n  deps = gcc\nbuild generated.h: gen\n"
@@ -615,7 +615,7 @@ def header_site(tmp_path_factory):
         ],
         [{"name": "one", "path": "one.so"}, {"name": "two", "path": "two.so"}],
     )
-    from ninja_buildalyzer.header_components import group_components
+    from build_anatomy.header_components import group_components
 
     group_components(data, {"groups": [{"name": "Core", "patterns": ["build:*"]}]})
     return generate_site(BuildReport(header_exposure=data), root / "report")
@@ -675,7 +675,7 @@ def test_header_search_sort_pagination_and_details(browser, header_site):
 
 
 def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
-    from ninja_buildalyzer.ci.compare import write_comparison
+    from build_anatomy.ci.compare import write_comparison
     from tests.test_ci import manifest
     from tests.test_impact import fixture_index, changes
 
@@ -770,7 +770,7 @@ def test_native_target_search_sort_and_details(browser, tmp_path, width):
     [(375, 1), (649, 1), (650, 2), (1000, 2), (1001, 3), (1024, 3), (1199, 3), (1200, 3), (1440, 3)],
 )
 def test_four_group_showcase_layout(browser, tmp_path, width, columns):
-    from ninja_buildalyzer.ci.landing import write_landing
+    from build_anatomy.ci.landing import write_landing
     from tests.test_native_catalog import catalog_entries
 
     reports = catalog_entries()

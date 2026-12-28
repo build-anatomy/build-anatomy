@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from ninja_buildalyzer.ci.logs import run_logged
+from build_anatomy.ci.logs import run_logged
 
 
 @pytest.mark.parametrize("status", [0, 7])

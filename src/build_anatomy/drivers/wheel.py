@@ -202,7 +202,7 @@ def build_wheel(
     command = [
         sys.executable,
         "-m",
-        "ninja_buildalyzer.drivers.wheel",
+        "build_anatomy.drivers.wheel",
         str(config_path),
     ]
     start = time.monotonic()
@@ -304,7 +304,7 @@ def build_wheel(
                 for o in t.outputs
                 if o.endswith((".so", ".pyd"))
             }
-        (build_dir / "buildalyzer-packaging.json").write_text(
+        (build_dir / "build-anatomy-packaging.json").write_text(
             json.dumps(evidence, indent=2) + "\n"
         )
         return evidence

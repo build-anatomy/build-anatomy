@@ -5,9 +5,9 @@ import json
 import pandas as pd
 import pytest
 
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
-from ninja_buildalyzer.parallelism import analyze_parallelism, recorded_jobs
-from ninja_buildalyzer.parallelism_page import render_parallelism
+from build_anatomy.ninja_parser import parse_ninja_file
+from build_anatomy.parallelism import analyze_parallelism, recorded_jobs
+from build_anatomy.parallelism_page import render_parallelism
 
 
 def manifest(tmp_path, text):

@@ -43,7 +43,7 @@ jobs:
           REPORT_REPOSITORY: ${{ github.repository }}
           REPORT_RUN_ID: ${{ github.run_id }}
         run: |
-          pixi run python -m ninja_buildalyzer.ci.publish \
+          pixi run python -m build_anatomy.ci.publish \
             --repository "$REPORT_REPOSITORY" --output combined-site --keep 10 \
             --current-run "$REPORT_RUN_ID"
       - uses: actions/upload-pages-artifact@v5.0.1

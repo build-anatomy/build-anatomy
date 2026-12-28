@@ -5,17 +5,17 @@ import zipfile
 
 import pytest
 
-from ninja_buildalyzer.diagnostics import (
+from build_anatomy.diagnostics import (
     analyze_diagnostics,
     missing_generated_ordering,
     repeated_compilation,
     unexpected_installed_files,
 )
-from ninja_buildalyzer.diagnostics_page import render_diagnostics
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.site_generator import generate_docs_directory
-from ninja_buildalyzer.wheel_size import analyze_wheel
+from build_anatomy.diagnostics_page import render_diagnostics
+from build_anatomy.ninja_parser import parse_ninja_file
+from build_anatomy.report import BuildReport
+from build_anatomy.site_generator import generate_docs_directory
+from build_anatomy.wheel_size import analyze_wheel
 
 
 def compdb(root, entries):

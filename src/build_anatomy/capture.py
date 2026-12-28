@@ -119,7 +119,7 @@ def capture_build(
     manifest.update(ended_ns=time.time_ns(), exit_code=returncode)
     if error:
         manifest["error"] = error
-        print(f"ninja-buildalyzer: {error}", file=sys.stderr)
+        print(f"build-anatomy: {error}", file=sys.stderr)
     _measure.write_record(output / "capture.json", manifest)
     return returncode
 

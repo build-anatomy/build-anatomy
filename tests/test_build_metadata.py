@@ -2,11 +2,11 @@
 import json
 from pathlib import Path
 
-from ninja_buildalyzer.build_metadata import BuildMetadata, BuildPaths, NativeTarget
-from ninja_buildalyzer.buildsystems.meson import read_metadata
-from ninja_buildalyzer.header_exposure import HeaderPaths
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.target_settings import TargetSettings
+from build_anatomy.build_metadata import BuildMetadata, BuildPaths, NativeTarget
+from build_anatomy.buildsystems.meson import read_metadata
+from build_anatomy.header_exposure import HeaderPaths
+from build_anatomy.report import BuildReport
+from build_anatomy.target_settings import TargetSettings
 
 
 def test_relocated_metadata_preserves_roots_groups_and_installation(tmp_path):
@@ -57,7 +57,7 @@ def test_constructed_metadata_drives_reports_and_ambiguous_settings(tmp_path):
 
 
 def test_snapshot_reads_each_introspection_file_once(tmp_path, monkeypatch):
-    from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze
+    from build_anatomy.pipeline import BuildInputs, read_inputs, analyze
     from tests.test_target_settings import settings_fixture
     settings_fixture(tmp_path)
     counts = {}

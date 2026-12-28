@@ -15,7 +15,7 @@ from ..build_metadata import BuildMetadata, BuildPaths, NativeTarget, absolute
 QUERY_HELP = (
     "CMake target metadata is incomplete or unavailable. Before the next configure, "
     "create empty codemodel-v2, cache-v2 and toolchains-v1 query files under "
-    ".cmake/api/v1/query/client-ninja-buildalyzer/, or use build --profile cmake "
+    ".cmake/api/v1/query/client-build-anatomy/, or use build --profile cmake "
     "(native) or --profile scikit-build-core (wheel) "
     "with a fresh build directory. Analysis never reconfigures an existing tree."
 )
@@ -50,7 +50,7 @@ CACHE_KEYS = {
 
 def prepare_query(build_dir: Path) -> None:
     """Opt-in producer helper; readers never call this or create query files."""
-    query = build_dir / ".cmake/api/v1/query/client-ninja-buildalyzer"
+    query = build_dir / ".cmake/api/v1/query/client-build-anatomy"
     query.mkdir(parents=True, exist_ok=True)
     for name in ("codemodel-v2", "cache-v2", "toolchains-v1"):
         (query / name).touch()
@@ -70,8 +70,13 @@ def read_metadata(build_dir: Path) -> BuildMetadata:
         build_system="cmake",
         settings_source="CMake File API (configured fragments)",
     )
+    # Compatibility for immutable pre-rename build archives. Review removal
+    # after 0.1.x; writers always use the current name.
+    sidecar = build_dir / "build-anatomy-packaging.json"
+    if not sidecar.exists():
+        sidecar = build_dir / "buildalyzer-packaging.json"
     try:
-        saved = json.loads((build_dir / "buildalyzer-packaging.json").read_text())
+        saved = json.loads(sidecar.read_text())
         if isinstance(saved, dict):
             data.packaging = {
                 key: saved[key]

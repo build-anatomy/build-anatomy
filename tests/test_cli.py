@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main, resolve_build_paths
+from build_anatomy.cli import main, resolve_build_paths
 
 
 @pytest.mark.parametrize("command", ["analyze", "graph"])
@@ -187,7 +187,7 @@ def test_report_passes_wheel_size(sample_build_dir: Path, monkeypatch) -> None:
         reports.append(report)
         return output
 
-    monkeypatch.setattr("ninja_buildalyzer.site_generator.generate_site", generate)
+    monkeypatch.setattr("build_anatomy.site_generator.generate_site", generate)
     result = CliRunner().invoke(main, [
         "report", str(sample_build_dir), "--no-graph", "--wheel", str(wheel), "--ninja-jobs", "8",
     ])

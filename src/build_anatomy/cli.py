@@ -1,4 +1,4 @@
-"""Command-line interface for ninja-buildalyzer."""
+"""Command-line interface for build-anatomy."""
 
 from pathlib import Path
 
@@ -326,7 +326,7 @@ def graph(
 @click.option("--ninja-jobs", type=click.IntRange(min=0), help="Job limit used for the measured build (0: unlimited). Annotates the report; does not run or configure Ninja.")
 @click.option(
     "--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="General report configuration. Defaults to ninja_buildalyzer.toml in the current directory, if present.",
+    help="General report configuration. Defaults to build_anatomy.toml in the current directory, if present.",
 )
 @click.option("--profile", type=click.Choice(["auto", "meson", "meson-python", "cmake", "scikit-build-core"]), default="auto",
               help="Analysis profile; automatic detection keeps ambiguous modules native.")

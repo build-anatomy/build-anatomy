@@ -9,11 +9,11 @@ import zipfile
 
 import pytest
 
-from ninja_buildalyzer.ci.compare import write_comparison
-from ninja_buildalyzer.ci.github import repository_name, sha, GitHub
-from ninja_buildalyzer.ci.pr import container_command, collect_data, resolve
-from ninja_buildalyzer.ci.publish import extract, trusted_run, report_path, publish
-from ninja_buildalyzer.ci.wheel import group_requirements, recipe, verify_release
+from build_anatomy.ci.compare import write_comparison
+from build_anatomy.ci.github import repository_name, sha, GitHub
+from build_anatomy.ci.pr import container_command, collect_data, resolve
+from build_anatomy.ci.publish import extract, trusted_run, report_path, publish
+from build_anatomy.ci.wheel import group_requirements, recipe, verify_release
 
 
 @pytest.mark.parametrize(
@@ -132,7 +132,7 @@ def test_container_boundary(tmp_path):
 
 
 def test_resolve_uses_immutable_shas_and_merge_base(tmp_path, monkeypatch):
-    import ninja_buildalyzer.ci.pr as controller
+    import build_anatomy.ci.pr as controller
 
     head, tip, base = "a" * 40, "b" * 40, "c" * 40
     monkeypatch.setattr(
@@ -333,7 +333,7 @@ def test_catalog_preserves_packages_and_prs(tmp_path, current_run_id):
 
 
 def test_failed_container_keeps_diagnostics_and_runs_head(tmp_path, monkeypatch):
-    import ninja_buildalyzer.ci.pr as controller
+    import build_anatomy.ci.pr as controller
 
     monkeypatch.setattr(controller.platform, "machine", lambda: "aarch64")
     monkeypatch.setattr(controller, "resolve", lambda *a: manifest())
@@ -360,7 +360,7 @@ def test_failed_container_keeps_diagnostics_and_runs_head(tmp_path, monkeypatch)
 def test_artifact_redirect_does_not_forward_token(tmp_path, monkeypatch):
     import io
     from urllib.error import HTTPError
-    import ninja_buildalyzer.ci.github as github
+    import build_anatomy.ci.github as github
 
     monkeypatch.setenv("GH_TOKEN", "test-token")
     requests = []
@@ -389,7 +389,7 @@ def test_artifact_redirect_does_not_forward_token(tmp_path, monkeypatch):
 
 def test_repository_api_root_has_no_trailing_slash(monkeypatch):
     import io
-    import ninja_buildalyzer.ci.github as github
+    import build_anatomy.ci.github as github
 
     urls = []
 
@@ -398,12 +398,12 @@ def test_repository_api_root_has_no_trailing_slash(monkeypatch):
         return io.BytesIO(b'{"default_branch": "main"}')
 
     monkeypatch.setattr(github, "urlopen", response)
-    client = GitHub("rgommers/ninja-buildalyzer")
+    client = GitHub("build-anatomy/build-anatomy")
     assert client.repo_get("")["default_branch"] == "main"
     client.repo_get("actions/runs/42")
     assert urls == [
-        "https://api.github.com/repos/rgommers/ninja-buildalyzer",
-        "https://api.github.com/repos/rgommers/ninja-buildalyzer/actions/runs/42",
+        "https://api.github.com/repos/build-anatomy/build-anatomy",
+        "https://api.github.com/repos/build-anatomy/build-anatomy/actions/runs/42",
     ]
 
 

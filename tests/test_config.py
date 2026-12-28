@@ -3,9 +3,9 @@
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.config import DEFAULT_CONFIG, load_config
-from ninja_buildalyzer.report import BuildReport
+from build_anatomy.cli import main
+from build_anatomy.config import DEFAULT_CONFIG, load_config
+from build_anatomy.report import BuildReport
 from tests.test_header_components import data_with_components
 
 
@@ -61,7 +61,7 @@ def test_report_uses_default_config(tmp_path, monkeypatch):
         captured.extend(report.header_exposure["components"])
         return output / "site"
 
-    monkeypatch.setattr("ninja_buildalyzer.site_generator.generate_site", generate)
+    monkeypatch.setattr("build_anatomy.site_generator.generate_site", generate)
     result = CliRunner().invoke(main, ["report", str(tmp_path / "build"), "--no-graph"])
     assert result.exit_code == 0, result.output
     assert [c["name"] for c in captured] == ["Custom component"]

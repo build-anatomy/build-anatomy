@@ -11,7 +11,7 @@ import tomllib
 
 from .header_components import validate_header_config
 
-DEFAULT_CONFIG = "ninja_buildalyzer.toml"
+DEFAULT_CONFIG = "build_anatomy.toml"
 _SECTION_VALIDATORS = {"headers": validate_header_config}
 
 

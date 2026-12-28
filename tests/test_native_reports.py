@@ -5,8 +5,8 @@ import zipfile
 
 import pytest
 
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.site_generator import generate_site
+from build_anatomy.report import BuildReport
+from build_anatomy.site_generator import generate_site
 from tests.test_native_targets import fixture
 
 
@@ -60,7 +60,7 @@ def test_regeneration_removes_disabled_pages_and_exports(tmp_path):
 
 
 def test_bare_ninja_profile_has_no_python_sections(tmp_path):
-    from ninja_buildalyzer.pipeline import BuildInputs, read_inputs, analyze, metrics
+    from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, metrics
     (tmp_path / 'build.ninja').write_text('build plugin.so: link file.o\n')
     report = analyze(read_inputs(BuildInputs(tmp_path)))
     assert report.profile == 'ninja'

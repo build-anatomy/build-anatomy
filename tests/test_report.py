@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from ninja_buildalyzer.report import (
+from build_anatomy.report import (
     BuildReport,
     SummarySection,
     TimingSection,
@@ -37,7 +37,7 @@ def sample_log_analysis() -> dict:
 def sample_ninja_build():
     """Mock NinjaBuildFile object."""
 
-    from ninja_buildalyzer.ninja_parser import BuildStatement
+    from build_anatomy.ninja_parser import BuildStatement
 
     class MockNinjaBuild:
         compiler_deps = None

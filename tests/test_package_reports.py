@@ -8,8 +8,8 @@ import zipfile
 
 import pytest
 
-from ninja_buildalyzer.ci import packages
-from ninja_buildalyzer.ci.publish import package_artifact, package_entry, publish
+from build_anatomy.ci import packages
+from build_anatomy.ci.publish import package_artifact, package_entry, publish
 
 
 def sdist(*, yanked=False):
@@ -89,7 +89,7 @@ def test_release_date_is_first_distribution_upload(tmp_path, monkeypatch):
 
 
 def test_catalog_uses_source_dates_and_omits_unknown_dates():
-    from ninja_buildalyzer.ci.landing import project_card
+    from build_anatomy.ci.landing import project_card
 
     release = {
         "channel": "release",
@@ -230,8 +230,8 @@ def test_scikit_backend_manifest_required(package):
 
 def test_scikit_catalog_settings_are_explicit_and_separate():
     from pathlib import Path
-    from ninja_buildalyzer.ci.python_recipes import settings, profile_for
-    from ninja_buildalyzer.drivers.wheel import cmake_settings
+    from build_anatomy.ci.python_recipes import settings, profile_for
+    from build_anatomy.drivers.wheel import cmake_settings
 
     prefix = Path("/wheel prefix")
     for package in ("pyzmq", "onnx", "rapidfuzz"):
@@ -276,7 +276,7 @@ def test_catalog_failure_never_publishes_success(tmp_path, monkeypatch):
 
 
 def test_old_catalog_hides_empty_scikit_group(tmp_path):
-    from ninja_buildalyzer.ci.landing import write_landing
+    from build_anatomy.ci.landing import write_landing
 
     write_landing(
         tmp_path, [manifest("release") | {"path": "scipy/release"}], "me/reports"

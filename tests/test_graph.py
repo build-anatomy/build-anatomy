@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from ninja_buildalyzer.cli import main
-from ninja_buildalyzer.graph import (
+from build_anatomy.cli import main
+from build_anatomy.graph import (
     generate_dot,
     get_build_times_from_log,
     render_graph,
@@ -14,7 +14,7 @@ from ninja_buildalyzer.graph import (
     _get_node_label,
     _get_node_attrs,
 )
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
+from build_anatomy.ninja_parser import parse_ninja_file
 
 
 @pytest.fixture

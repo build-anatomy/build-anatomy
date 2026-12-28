@@ -57,7 +57,7 @@ jobs:
           pixi-version: v0.87.0
           environments: default ${{ matrix.wheel-environment }}
 
-      - name: Install ninja-buildalyzer
+      - name: Install build-anatomy
         run: pixi run build
 
       - name: Resolve the release or development revision
@@ -66,7 +66,7 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           CHANNEL: ${{ matrix.channel }}
         run: |
-          pixi run python -m ninja_buildalyzer.ci.packages resolve \
+          pixi run python -m build_anatomy.ci.packages resolve \
             --package "$PACKAGE" --channel "$CHANNEL" --output "$RUNNER_TEMP/package-build"
 
       - name: Build from source and measure compiler resources
@@ -76,14 +76,14 @@ jobs:
           WHEEL_ENVIRONMENT: ${{ matrix.wheel-environment }}
         run: |
           pixi run -e "$WHEEL_ENVIRONMENT" "$PWD/.pixi/envs/default/bin/python" \
-            -m ninja_buildalyzer.ci.packages build "$RUNNER_TEMP/package-build" \
+            -m build_anatomy.ci.packages build "$RUNNER_TEMP/package-build" \
             --python "$PWD/.pixi/envs/$WHEEL_ENVIRONMENT/bin/python"
 
       - name: Generate report
         env:
           REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ matrix.package }}/${{ matrix.channel }}/
         run: |
-          pixi run python -m ninja_buildalyzer.ci.packages report \
+          pixi run python -m build_anatomy.ci.packages report \
             "$RUNNER_TEMP/package-build" --site-url "$REPORT_SITE_URL"
 
       - name: Upload resource measurements and build metadata
@@ -154,7 +154,7 @@ jobs:
           CHANNEL: ${{ matrix.channel }}
           REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/native/${{ matrix.project }}/${{ matrix.channel }}/
         run: |
-          pixi run -e native-build python -m ninja_buildalyzer.ci.native \
+          pixi run -e native-build python -m build_anatomy.ci.native \
             --project "$PROJECT" --channel "$CHANNEL" --output "$RUNNER_TEMP/native-report" \
             --site-url "$REPORT_SITE_URL" \
             --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++

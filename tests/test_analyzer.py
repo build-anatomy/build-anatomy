@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from ninja_buildalyzer.analyzer import (
+from build_anatomy.analyzer import (
     analyze_build_log,
     analyze_extension_modules,
     parse_ninja_log,
     _extract_module_name,
 )
-from ninja_buildalyzer.ninja_parser import NinjaBuildFile, BuildStatement
+from build_anatomy.ninja_parser import NinjaBuildFile, BuildStatement
 
 
 @pytest.fixture
@@ -192,8 +192,8 @@ def test_analyze_extension_modules_empty() -> None:
 
 @pytest.mark.parametrize("execution_metadata", [True, False])
 def test_multioutput_command_counted_once(tmp_path: Path, execution_metadata: bool) -> None:
-    from ninja_buildalyzer.graph import get_build_times_from_log
-    from ninja_buildalyzer.tracing import generate_trace_json
+    from build_anatomy.graph import get_build_times_from_log
+    from build_anatomy.tracing import generate_trace_json
     import json
 
     log = tmp_path / ".ninja_log"

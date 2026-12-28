@@ -1,4 +1,4 @@
-# ninja-buildalyzer
+# Build Anatomy
 
 Build performance analysis for native Meson or CMake projects using Ninja and Python projects
 using [meson-python](https://meson-python.readthedocs.io/), with optional compiler
@@ -8,7 +8,7 @@ CPU and memory measurements. Generic Ninja trees retain timing and graph analysi
 
 ## What it does
 
-ninja-buildalyzer parses `.ninja_log` and `build.ninja` files from a
+Build Anatomy parses `.ninja_log` and `build.ninja` files from a
 Meson/meson-python build directory to provide:
 
 - **Build timing analysis** — identify the slowest compilation targets
@@ -26,15 +26,16 @@ archive or remove the old log before starting a clean build.
 
 ## Live demo
 
-See example reports at **https://rgommers.github.io/ninja-buildalyzer/**
+The planned report catalog is **https://build-anatomy.github.io/build-anatomy/**.
+The repository transfer and first deployment there are pending.
 
 ## Quick start
 
 Install with [pixi](https://pixi.sh):
 
 ```bash
-git clone https://github.com/rgommers/ninja-buildalyzer.git
-cd ninja-buildalyzer
+git clone https://github.com/build-anatomy/build-anatomy.git
+cd build-anatomy
 pixi install
 pixi run build
 ```
@@ -122,8 +123,8 @@ report tools on PATH. The `native-build` Pixi environment supplies them; neither
 Meson nor CMake is an analysis runtime dependency:
 
 ```bash
-pixi run -e native-build build  # installs ninja-buildalyzer into this environment
-pixi run -e native-build ninja-buildalyzer build tests/fixtures/native-meson \
+pixi run -e native-build build  # installs build-anatomy into this environment
+pixi run -e native-build build-anatomy build tests/fixtures/native-meson \
   --profile meson --build-dir /tmp/probe-build --output-dir /tmp/probe-run \
   --capture --cc cc --cxx c++
 # Open /tmp/probe-run/report/site/index.html
@@ -162,7 +163,7 @@ pixi run -e native-build cmake-smoke
 nor are Make, Xcode or Visual Studio. Auto detection also recognizes CMake.
 
 ```bash
-pixi run -e native-build ninja-buildalyzer build /path/to/source \
+pixi run -e native-build build-anatomy build /path/to/source \
   --profile cmake --build-dir /tmp/cmake-build --output-dir /tmp/cmake-run \
   --capture --cc cc --cxx c++
 pixi run report /tmp/cmake-build --profile cmake -o /tmp/cmake-replay
@@ -174,7 +175,7 @@ toolchain files and compiler/launcher overrides are rejected; select compilers
 with `--cc`, `--cxx`, `--fc` or their environment variables instead.
 
 Managed builds prepare empty `codemodel-v2`, `cache-v2` and `toolchains-v1` files
-in `.cmake/api/v1/query/client-ninja-buildalyzer/` **before** configuration. To
+in `.cmake/api/v1/query/client-build-anatomy/` **before** configuration. To
 include metadata in a future independently managed build, create those query
 files before its next configure. No CMake invocation or query creation occurs
 during analysis. Existing trees without replies still provide Ninja timing,
@@ -201,13 +202,13 @@ Native module libraries are not assumed to be Python extension modules.
 
 Build a local checkout through its declared PEP 517 backend, then render the
 retained Ninja tree and wheel. The `--python` interpreter builds the wheel;
-the interpreter running ninja-buildalyzer analyzes it. Install compilers and
+the interpreter running build-anatomy analyzes it. Install compilers and
 native dependencies in the wheel environment first.
 
 ```bash
 pixi run build
 pixi install -e cmake-wheel
-pixi run ninja-buildalyzer build /path/to/source \
+pixi run build-anatomy build /path/to/source \
   --profile scikit-build-core --python "$PWD/.pixi/envs/cmake-wheel/bin/python" \
   --build-dir /tmp/wheel-build --output-dir /tmp/wheel-run \
   --capture --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++ \
@@ -291,7 +292,7 @@ report artifacts contain the static site and compact measurements. The separate
 raw measurement evidence, including on failure.
 
 Native source snapshots are pinned in
-[`native_projects.toml`](src/ninja_buildalyzer/ci/native_projects.toml). They are
+[`native_projects.toml`](src/build_anatomy/ci/native_projects.toml). They are
 samples of release tags and default branches, not automatically updated upstream
 heads. Cards show source dates; comparison pages label report-generation dates
 separately. Both channels share setup options:
@@ -320,7 +321,7 @@ Ninja's default parallelism and no compiler cache. Meson uses
 `native-build` Pixi environment, separately from Python wheel dependencies.
 
 ```bash
-pixi run -e native-build python -m ninja_buildalyzer.ci.native \
+pixi run -e native-build python -m build_anatomy.ci.native \
   --project freetype --channel release --output /tmp/freetype-report \
   --cc cc --cxx c++
 ```
@@ -420,7 +421,7 @@ code, shallow source directories provide an initial grouping without assuming
 semantic ownership. Automatic groups with fewer than five headers, and otherwise
 unrecognized headers, go into **Other**. Counts and costs include all of them.
 
-Use the `[headers]` section of the general **`ninja_buildalyzer.toml`** configuration
+Use the `[headers]` section of the general **`build_anatomy.toml`** configuration
 to refine those choices. Other report features can add their own sections later:
 
 ```toml
@@ -436,12 +437,12 @@ name = "Other spatial code"
 patterns = ["source:scipy/spatial/*", "build:scipy/spatial/*"]
 ```
 
-`report` automatically reads `ninja_buildalyzer.toml` from the current working
+`report` automatically reads `build_anatomy.toml` from the current working
 directory, if present. An explicit `--config` file replaces that default:
 
 ```bash
 pixi run report /path/to/builddir
-pixi run report /path/to/builddir --config /path/to/ninja_buildalyzer.toml
+pixi run report /path/to/builddir --config /path/to/build_anatomy.toml
 ```
 
 Only the current directory is searched, not parent directories, the home directory,
@@ -573,10 +574,10 @@ On Linux, run a **fresh build** through `capture`, then pass the records directo
 to `report`. For example, inside an environment providing the compilers:
 
 ```bash
-ninja-buildalyzer capture --output "$PWD/resources" \
+build-anatomy capture --output "$PWD/resources" \
   --cc gcc --cxx g++ --fc gfortran \
   -- python -m pip install . --no-cache-dir -Cbuild-dir="$PWD/builddir" -v
-ninja-buildalyzer report builddir --resources resources
+build-anatomy report builddir --resources resources
 ```
 
 The **Timing Analysis** tables show duration, CPU time, then peak RSS.
@@ -595,7 +596,7 @@ For this repository's separate Pixi environments, the equivalent is:
 
 ```bash
 pixi run build
-pixi run -e build-deps "$PWD/.pixi/envs/default/bin/ninja-buildalyzer" capture \
+pixi run -e build-deps "$PWD/.pixi/envs/default/bin/build-anatomy" capture \
   --output "$PWD/resources" --cc cc --cxx c++ --fc gfortran \
   -- python -m pip install scipy --no-binary scipy --no-cache-dir \
      -Cbuild-dir="$PWD/builddir" -v
@@ -726,7 +727,7 @@ Use **Actions → PR Build Report → Run workflow** on the default branch. Inpu
 For example, from an authenticated GitHub CLI:
 
 ```bash
-gh workflow run pr-reports.yml -R rgommers/ninja-buildalyzer \
+gh workflow run pr-reports.yml -R build-anatomy/build-anatomy \
   -f repository=scipy -f pr=26979 -f architecture=aarch64 -F baseline=true
 ```
 
@@ -736,7 +737,7 @@ build backend. SciPy and NumPy profiles select their declared `openblas32` and
 `openblas64` dependency groups respectively. Other Meson-Python projects use
 `build-system.requires`, an optional `build` dependency group, and backend build
 requirements. Extra system dependencies or special wheel preparation need an
-adapter in `src/ninja_buildalyzer/ci/wheel.py`; project CI hooks are not run.
+adapter in `src/build_anatomy/ci/wheel.py`; project CI hooks are not run.
 The SciPy/NumPy profiles require their modern dependency-group configuration.
 
 The controller resolves immutable head and merge-base commits before building.
@@ -823,7 +824,7 @@ controller locally on a matching Linux architecture with Docker installed:
 
 ```bash
 pixi run build
-pixi run python -m ninja_buildalyzer.ci.pr --repository numpy --pr NUMBER \
+pixi run python -m build_anatomy.ci.pr --repository numpy --pr NUMBER \
   --architecture aarch64 --output /absolute/path/to/new-report-directory
 ```
 
@@ -850,7 +851,7 @@ pixi run -e browser-tests test-browser     # Test sorting and instant navigation
 ```
 
 Browser tests can use an existing Chromium installation by setting
-`BUILDALYZER_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
+`BUILD_ANATOMY_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
 
 Generate `.github/workflows/actions.lock` to lock GitHub Actions dependencies,
 including transitive action dependencies. After changing a workflow's `uses:`
@@ -871,8 +872,29 @@ The local workflow task runs zizmor offline; CI also runs its online audits.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Build Anatomy’s own code is MIT — see [LICENSE](LICENSE), which retains its
+original copyright notice. The source and wheel distributions also bundle
+Tablesort (MIT, Tristen Brown) and ninjatracing (Apache-2.0, Nico Weber).
+The combined SPDX expression is `MIT AND Apache-2.0`: both licenses apply to
+different bundled components. MIT appears once in the expression, while the two
+distinct MIT copyright notices are preserved. Separately installed dependencies
+are not part of this bundled inventory. Generated offline reports carry
+Tablesort’s MIT notice alongside its JavaScript.
 
-The vendored [ninjatracing](src/ninja_buildalyzer/_vendor/ninjatracing/) library is licensed under
+The vendored [ninjatracing](src/build_anatomy/_vendor/ninjatracing/) library is licensed under
 Apache 2.0.
-The vendored [Tablesort](src/ninja_buildalyzer/_vendor/tablesort/) library is licensed under MIT.
+The vendored [Tablesort](src/build_anatomy/_vendor/tablesort/) library is licensed under MIT.
+
+## Checkout migration
+
+The pre-release project was renamed from `ninja-buildalyzer` to **Build Anatomy**:
+install/run `build-anatomy`, import `build_anatomy`, and rename configuration to
+`build_anatomy.toml`. Browser testing now uses `BUILD_ANATOMY_CHROMIUM`. There is
+no old command/import shim. In an existing checkout, remove stale editable
+installs with `pixi run pip uninstall ninja-buildalyzer`, then run `pixi run build`.
+Recreate an affected Pixi environment if it retains old entry points.
+
+Archived pre-rename packaging sidecars remain readable; newly produced builds
+use `build-anatomy-packaging.json`. Report schemas and artifact identifiers are
+unchanged. Old Pages URLs do not redirect; update external links after the new
+deployment is verified.

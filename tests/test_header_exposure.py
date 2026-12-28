@@ -4,20 +4,20 @@ import json
 
 import pytest
 
-from ninja_buildalyzer.header_exposure import (
+from build_anatomy.header_exposure import (
     HeaderPaths,
     analyze_headers,
     compare_headers,
     comparison_summary,
 )
-from ninja_buildalyzer.header_page import (
+from build_anatomy.header_page import (
     render_headers,
     render_header_comparison,
     render_component,
 )
-from ninja_buildalyzer.ninja_parser import parse_ninja_file
-from ninja_buildalyzer.report import BuildReport
-from ninja_buildalyzer.site_generator import generate_docs_directory
+from build_anatomy.ninja_parser import parse_ninja_file
+from build_anatomy.report import BuildReport
+from build_anatomy.site_generator import generate_docs_directory
 
 
 def analyze(
@@ -309,7 +309,7 @@ def test_real_ninja_rebuild_matches_header_exposure(tmp_path):
     import shutil
     import subprocess
 
-    from ninja_buildalyzer.compiler_dependencies import load_dependencies
+    from build_anatomy.compiler_dependencies import load_dependencies
 
     ninja, cc = shutil.which("ninja"), shutil.which("cc")
     if not ninja or not cc or os.name != "posix":

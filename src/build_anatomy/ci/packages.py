@@ -230,7 +230,7 @@ def build(output: Path, python: str) -> int:
         if profile == "scikit-build-core":
             metadata["environment"]["tools"] = evidence["tools"]
         verify(metadata["package"], evidence, output / "build", prefix)
-        (output / "build/buildalyzer-packaging.json").write_text(
+        (output / "build/build-anatomy-packaging.json").write_text(
             json.dumps(evidence, indent=2) + "\n"
         )
         metadata.update(

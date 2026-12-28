@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-from ninja_buildalyzer.timeline import detect_package_name, get_submodule
+from build_anatomy.timeline import detect_package_name, get_submodule
 
 
 class TestDetectPackageName:
