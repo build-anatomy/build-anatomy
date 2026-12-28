@@ -8,9 +8,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-
 
 def load_trace(trace_path: Path) -> list[dict[str, Any]]:
     """Load trace events from a trace.json file.
@@ -114,154 +111,168 @@ def generate_timeline_image(
     output_path: Path,
     *,
     project_name: str | None = None,
-    figsize: tuple[float, float] | None = None,
-    dpi: int = 150,
-    colormap: str = "tab20",
 ) -> Path:
-    """Generate a static PNG timeline image from a trace.json file.
+    """Write a deterministic, self-contained SVG (timestamps are microseconds).
 
-    Args:
-        trace_path: Path to the trace.json file
-        output_path: Path where the PNG should be saved
-        project_name: Package name (e.g., 'numpy') for submodule detection.
-            If None, auto-detected from target paths.
-        figsize: Figure size (width, height) in inches. Auto-calculated if None.
-        dpi: Resolution in dots per inch
-        colormap: Matplotlib colormap name for coloring bars
-
-    Returns:
-        Path to the generated PNG file
+    One rectangle per execution preserves overlap and zero-duration markers;
+    detailed exploration remains available in the unchanged Perfetto trace.
+    No user text is interpreted as XML, styling or a URL.
     """
-    events = load_trace(trace_path)
+    import hashlib
+    import math
+    import xml.etree.ElementTree as ET
 
-    if not events:
-        raise ValueError("No events found in trace file")
+    def clean(value):
+        # XML 1.0 excludes control characters and unpaired Unicode surrogates.
+        return "".join(
+            c
+            for c in str(value)
+            if c in "\t\n\r"
+            or 0x20 <= ord(c) <= 0xD7FF
+            or 0xE000 <= ord(c) <= 0xFFFD
+            or 0x10000 <= ord(c) <= 0x10FFFF
+        )
 
-    # Auto-detect package name from extension module paths
-    detected_name = detect_package_name(events)
-    if detected_name is not None:
-        project_name = detected_name
+    def add(parent, tag, text=None, **attrs):
+        node = ET.SubElement(
+            parent, tag, {k.replace("_", "-"): clean(v) for k, v in attrs.items()}
+        )
+        if text is not None:
+            node.text = clean(text)
+        return node
 
-    # Extract unique thread IDs and sort them
-    tids = sorted(set(event["tid"] for event in events))
-    tid_to_row = {tid: i for i, tid in enumerate(tids)}
-    num_threads = len(tids)
-
-    # Convert timestamps from microseconds to seconds
-    # Find time range for x-axis
-    min_ts = min(event["ts"] for event in events) / 1_000_000
-    max_ts = max((event["ts"] + event["dur"]) for event in events) / 1_000_000
-
-    # Collect unique submodules and assign colors
-    # None represents root-level files (e.g., scipy/__init__.py)
-    submodules_with_none = set(
-        get_submodule(event["name"], project_name) for event in events
-    )
-    submodules = sorted(s for s in submodules_with_none if s is not None)
-    cmap = plt.get_cmap(colormap)
-    submodule_colors: dict[str | None, str | tuple[float, float, float, float]] = {}
-    color_idx = 0
-    for submod in submodules:
-        if submod == "submodules":
-            submodule_colors[submod] = "#d3d3d3"  # Light gray
-        else:
-            submodule_colors[submod] = cmap(color_idx % 20 / 20)
-            color_idx += 1
-    # Root-level files get light gray, excluded from legend
-    submodule_colors[None] = "#d3d3d3"
-
-    # Auto-calculate figure size if not provided
-    if figsize is None:
-        width = max(16, (max_ts - min_ts) / 5)  # Scale width with duration
-        height = max(6, num_threads * 0.6 + 2)  # Scale height with threads
-        figsize = (min(width, 24), min(height, 20))  # Cap at reasonable size
-
-    fig, ax = plt.subplots(figsize=figsize)
-
-    # Draw bars for each event
+    events = [e for e in load_trace(trace_path) if e.get("ph", "X") == "X"]
     for event in events:
-        tid = event["tid"]
-        row = tid_to_row[tid]
-        start = event["ts"] / 1_000_000  # Convert to seconds
-        duration = event["dur"] / 1_000_000
-        name = shorten_target_name(event["name"])
-        submod = get_submodule(event["name"], project_name)
-
-        # Color by submodule
-        color = submodule_colors[submod]
-
-        # Draw the bar
-        ax.barh(
-            row,
-            duration,
-            left=start,
-            height=0.8,
-            color=color,
-            edgecolor="white",
-            linewidth=0.5,
-        )
-
-        # Add label if bar is wide enough
-        if duration > (max_ts - min_ts) * 0.02:  # Only label if > 2% of total width
-            # Truncate label to fit
-            max_chars = int(duration / (max_ts - min_ts) * 100)
-            label = name[:max_chars] + "..." if len(name) > max_chars else name
-            ax.text(
-                start + duration / 2,
-                row,
-                label,
-                ha="center",
-                va="center",
-                fontsize=13,
-                color="black",
-                clip_on=True,
-            )
-
-    # Configure axes
-    ax.set_yticks(range(num_threads))
-    ax.set_yticklabels([f"Process {tid + 1}" for tid in tids], fontsize=15)
-    ax.set_xlabel("Time (seconds)", fontsize=15)
-    ax.set_xlim(min_ts, max_ts)
-    ax.set_ylim(-0.5, num_threads - 0.5)
-    ax.tick_params(axis="x", labelsize=15)
-
-    # Add grid
-    ax.grid(axis="x", alpha=0.3, linestyle="--")
-
-    # Title (positioned at x=0.25 of axis width)
-    total_duration = max_ts - min_ts
-    ax.set_title(
-        f"Build Timeline ({total_duration:.1f}s total, {num_threads} threads)",
-        fontsize=17,
-        loc="left",
-        x=0.15,
+        if not all(math.isfinite(event[k]) for k in ("ts", "dur")) or event["dur"] < 0:
+            raise ValueError("Timeline intervals must be finite and nonnegative")
+    project_name = detect_package_name(events) or project_name
+    lanes = sorted({(e.get("pid", 0), e["tid"]) for e in events})
+    rows = {lane: i for i, lane in enumerate(lanes)}
+    groups = sorted({get_submodule(e["name"], project_name) or "Other" for e in events})
+    palette = (
+        "#85b9df",
+        "#f5bc78",
+        "#93cd9e",
+        "#e89b9c",
+        "#baabe0",
+        "#d2b698",
+        "#e6b2d7",
+        "#abc6c6",
     )
-
-    # Add legend for submodules (above the figure, top right)
-    legend_patches = [
-        mpatches.Patch(color=submodule_colors[submod], label=submod)
-        for submod in submodules
-    ]
-    if legend_patches:
-        ax.legend(
-            handles=legend_patches,
-            loc="lower right",
-            bbox_to_anchor=(1, 1.02),
-            ncol=min(len(submodules), 8),
-            fontsize=13,
-            title="Submodule",
-            title_fontsize=15,
-        )
-
-    # Tight layout
-    plt.tight_layout()
-
-    # Save
-    output_path = Path(output_path)
-    if not output_path.suffix:
-        output_path = output_path.with_suffix(".png")
-
-    fig.savefig(output_path, dpi=dpi, bbox_inches="tight")
-    plt.close(fig)
-
+    colors = {
+        g: palette[
+            int.from_bytes(hashlib.sha256(clean(g).encode()).digest()[:2])
+            % len(palette)
+        ]
+        for g in groups
+    }
+    colors["Other"] = colors["submodules"] = "#c9ced6"
+    left, top, width, row_height = 130, 85, 1050, 30
+    bottom = top + max(1, len(lanes)) * row_height
+    height = bottom + 65 + math.ceil(len(groups) / 5) * 28
+    root = ET.Element(
+        "svg",
+        {
+            "xmlns": "http://www.w3.org/2000/svg",
+            "viewBox": f"0 0 {left + width + 25} {height}",
+            "role": "img",
+            "aria-labelledby": "timeline-title timeline-description",
+        },
+    )
+    add(root, "title", "Build timeline", id="timeline-title")
+    add(
+        root,
+        "desc",
+        "Elapsed time by execution lane. Hover over a bar for its full target and duration. Download trace.json for Perfetto.",
+        id="timeline-description",
+    )
+    add(root, "rect", x=0, y=0, width="100%", height="100%", fill="#ffffff", rx=6)
+    content = add(
+        root, "g", font_family="system-ui, sans-serif", font_size=13, fill="#202938"
+    )
+    add(
+        content,
+        "text",
+        "Build timeline",
+        x=left,
+        y=30,
+        font_size=20,
+        font_weight="bold",
+    )
+    if events:
+        start = min(e["ts"] for e in events) / 1e6
+        end = max(e["ts"] + e["dur"] for e in events) / 1e6
+        span = end - start
+        scale = width / (span or 1)
+        raw_tick = (span or 1) / 8
+        power = 10 ** math.floor(math.log10(raw_tick))
+        step = next(m * power for m in (1, 2, 5, 10) if m * power >= raw_tick)
+        add(content, "text", f"{span:.1f}s elapsed · {len(lanes)} lanes", x=left, y=55)
+        tick = math.ceil(start / step) * step
+        while tick <= end + step * 0.001:
+            x = left + (tick - start) * scale
+            add(
+                content,
+                "line",
+                x1=f"{x:.2f}",
+                x2=f"{x:.2f}",
+                y1=top - 10,
+                y2=bottom,
+                stroke="#d9dee7",
+            )
+            add(
+                content,
+                "text",
+                f"{tick:g}s",
+                x=f"{x:.2f}",
+                y=bottom + 23,
+                text_anchor="middle",
+            )
+            tick += step
+        for lane, row in rows.items():
+            add(
+                content,
+                "text",
+                f"Process {lane[0]} · {lane[1]}",
+                x=left - 10,
+                y=top + row * row_height + 18,
+                text_anchor="end",
+            )
+        for event in events:
+            x = left + (event["ts"] / 1e6 - start) * scale
+            y = top + rows[(event.get("pid", 0), event["tid"])] * row_height
+            bar_width = max(1, event["dur"] / 1e6 * scale)
+            group = add(content, "g")
+            details = [event["name"], f"Duration: {event['dur'] / 1e6:.6g}s"]
+            details.extend(
+                f"{key}: {value}"
+                for key, value in sorted(event.get("args", {}).items())
+            )
+            add(group, "title", "\n".join(details))
+            add(
+                group,
+                "rect",
+                x=f"{x:.2f}",
+                y=y,
+                width=f"{bar_width:.2f}",
+                height=24,
+                rx=2,
+                fill=colors[get_submodule(event["name"], project_name) or "Other"],
+                stroke="#ffffff",
+                stroke_width="0.5",
+            )
+            if bar_width >= 80:
+                name = shorten_target_name(event["name"])
+                limit = int(bar_width / 8) - 2
+                label = name if len(name) <= limit else name[: limit - 1] + "…"
+                add(group, "text", label, x=f"{x + 5:.2f}", y=y + 17, font_size=12)
+    else:
+        add(content, "text", "No measured executions", x=left, y=top)
+    for i, group in enumerate(groups):
+        x, y = left + (i % 5) * 210, bottom + 50 + (i // 5) * 28
+        add(content, "rect", x=x, y=y, width=15, height=15, fill=colors[group])
+        label = add(content, "text", group[:23], x=x + 22, y=y + 13)
+        add(label, "title", group)
+    output_path = Path(output_path).with_suffix(".svg")
+    ET.ElementTree(root).write(output_path, encoding="utf-8", xml_declaration=True)
     return output_path

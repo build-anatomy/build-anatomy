@@ -120,3 +120,49 @@ class TestGetSubmodule:
 
     def test_windows_backslashes(self):
         assert get_submodule("numpy\\random\\_gen.cpython-314.so", "numpy") == "random"
+
+
+def test_svg_intervals_tooltips_and_escaping(tmp_path):
+    import json
+    import xml.etree.ElementTree as ET
+    from build_anatomy.timeline import generate_timeline_image
+
+    name = 'pkg/math\ud800/<script>alert("x")</script>&[a]λ\x00.o'
+    events = [
+        dict(name=name, pid=0, tid=500, ts=0, dur=1000000, args={"cpu_s": 0.8}),
+        dict(name="zero.o", pid=1, tid=500, ts=500000, dur=0),
+    ]
+    trace = tmp_path / "trace.json"
+    trace.write_text(json.dumps(events))
+    svg = generate_timeline_image(trace, tmp_path / "timeline")
+    original = svg.read_bytes()
+    root = ET.fromstring(original)
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    assert root.attrib["viewBox"]
+    assert not root.findall(".//s:script", ns)
+    titles = [e.text for e in root.findall(".//s:title", ns)]
+    assert any(
+        name.replace("\x00", "").replace("\ud800", "") in t and "cpu_s: 0.8" in t
+        for t in titles
+    )
+    assert any("zero.o" in t and "Duration: 0s" in t for t in titles)
+    labels = [e.text for e in root.findall(".//s:text", ns)]
+    assert "Process 0 · 500" in labels and "Process 1 · 500" in labels
+    generate_timeline_image(trace, svg)
+    assert svg.read_bytes() == original
+
+
+def test_svg_empty_and_dense_traces(tmp_path):
+    import json
+    import xml.etree.ElementTree as ET
+    from build_anatomy.timeline import generate_timeline_image
+
+    trace = tmp_path / "trace.json"
+    for events in (
+        [],
+        [dict(name="obj.o", tid=i % 4, ts=i, dur=1) for i in range(10000)],
+    ):
+        trace.write_text(json.dumps(events))
+        svg = generate_timeline_image(trace, tmp_path / "timeline.svg")
+        ET.parse(svg)
+        assert svg.stat().st_size < 4_000_000

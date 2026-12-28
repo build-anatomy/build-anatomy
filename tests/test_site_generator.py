@@ -23,7 +23,7 @@ def test_empty_log_report(tmp_path: Path, content: str) -> None:
     assert result.exit_code == 0, result.output
     assert (output / "site/index.html").exists()
     assert (output / "docs/trace.json").read_text() == "[]"
-    assert not (output / "docs/timeline.png").exists()
+    assert not (output / "docs/timeline.svg").exists()
 
 
 @pytest.fixture

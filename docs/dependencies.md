@@ -18,3 +18,18 @@ Zensical 0.1.7 is covered in Pixi and the current PyPI resolution by installed t
 
 Adding uv to the dist environment required zstd 1.6 and corresponding libtiff,
 libdeflate and linker package changes on Linux; other environments were retained.
+
+## Step 2: SVG timelines
+
+The generated timeline is now `timeline.svg`, embedded as an SVG object so hover
+labels work without scripts. The chart has its own high-contrast background,
+responsive coordinates, separate process/thread lanes and deterministic colors.
+Trace JSON remains complete and downloadable. The experimental Python helper
+`generate_timeline_image` now writes SVG and no longer accepts Matplotlib-specific
+`figsize`, `dpi` or `colormap` arguments. Graph PNG export is unaffected.
+Obsolete generated timeline files are removed on rerender, including empty traces.
+Matplotlib is removed from runtime and default Pixi dependencies.
+
+Validation: 662 unit tests passed (16 skipped), lint/type checks and clean
+Python 3.11 distribution/uv checks passed. Browser checks are included for SVG
+hover titles and responsive widths; browser runtime verification follows below.

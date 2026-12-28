@@ -117,6 +117,12 @@ def generate_docs_directory(
         for directory in (docs_dir, output_dir / "site"):
             (directory / "deps.svg").unlink(missing_ok=True)
 
+    # Remove only our generated timeline assets, including the former PNG.
+    report.timeline_path = None
+    for directory in (docs_dir, output_dir / "site"):
+        for name in ("timeline.png", "timeline.svg", "trace.json"):
+            (directory / name).unlink(missing_ok=True)
+
     # Generate trace.json from ninja log if available
     if report.trace_events is not None or (ninja_log_path and ninja_log_path.exists()):
         from .tracing import generate_trace_json
@@ -132,11 +138,11 @@ def generate_docs_directory(
 
         # A new/empty build has no events to plot, but still deserves a report.
         if json.loads(trace_path.read_text()):
-            timeline_path = docs_dir / "timeline.png"
+            timeline_path = docs_dir / "timeline.svg"
             generate_timeline_image(
                 trace_path, timeline_path, project_name=report.project_name
             )
-            report.timeline_png_path = timeline_path
+            report.timeline_path = timeline_path
 
     # Remove only files owned by disabled sections, including previous exports.
     # This matters when reusing one report directory for different capabilities.

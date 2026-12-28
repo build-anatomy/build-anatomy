@@ -24,7 +24,6 @@ dependencies = [
     "pandas>=2.0",
     "packaging>=23",
     "graphviz>=0.20",
-    "matplotlib>=3.7",
     "zensical>=0.1.7",
 ]
 

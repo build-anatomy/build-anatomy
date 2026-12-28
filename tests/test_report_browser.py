@@ -27,6 +27,12 @@ from build_anatomy.site_generator import generate_site  # noqa: E402
 def report_data() -> BuildReport:
     return BuildReport(
         title="Sortable report test",
+        trace_events=[
+            dict(
+                name="pkg/slow.o", ph="X", ts=0, dur=100_000_000, pid=0, tid=0, args={}
+            ),
+            dict(name="pkg/fast.o", ph="X", ts=0, dur=2_000_000, pid=0, tid=1, args={}),
+        ],
         total_build_time=111.0,
         total_targets=4,
         slowest_targets=[
@@ -1053,5 +1059,29 @@ def test_four_group_showcase_layout(browser, tmp_path, width, columns):
         )
         page.locator("#native-projects a.version-link").first.click()
         expect(page.get_by_role("heading", level=1)).to_have_text("Snapshot report")
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("width", [390, 1400])
+def test_svg_timeline_resizes_and_exposes_hover_titles(browser, report_url, width):
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    try:
+        page.goto(report_url + "/index.html")
+        chart = page.locator('object[data="timeline.svg"]')
+        expect(chart).to_be_visible()
+        page.wait_for_function(
+            "document.querySelector('object[data=\"timeline.svg\"]').contentDocument?.querySelector('svg')"
+        )
+        assert (
+            chart.evaluate(
+                "e => e.contentDocument.querySelectorAll('g > title').length"
+            )
+            == 2
+        )
+        assert chart.bounding_box()["width"] <= width
+        expect(
+            page.get_by_role("link", name="Download timeline SVG")
+        ).to_have_attribute("href", "timeline.svg")
     finally:
         page.close()

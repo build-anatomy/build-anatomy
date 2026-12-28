@@ -562,3 +562,12 @@ class TestGenerateAllSections:
             assert isinstance(content, str)
             # All sections should start with a heading
             assert content.startswith("#")
+
+
+def test_trace_labels_cannot_terminate_embedded_script():
+    import json
+
+    trace = json.dumps([{"name": "</script><script>alert(1)</script>"}])
+    section = "\n".join(SummarySection()._generate_perfetto_section(trace))
+    assert "<script>alert(1)" not in section
+    assert "\\u003c/script>" in section
