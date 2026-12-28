@@ -6,6 +6,8 @@ platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
 version = "0.2.0.dev0"
 
 [tasks]
+docs-build = "python -m tools.docs build"
+docs-serve = "python -m tools.docs serve"
 graphviz-setup = "dot -c"  # workaround for graphviz-feedstock#152 on macOS arm64
 build = { cmd = "pip install -e . --no-build-isolation", depends-on = ["graphviz-setup"] }
 test = { cmd = "pytest tests/", depends-on = ["build"] }

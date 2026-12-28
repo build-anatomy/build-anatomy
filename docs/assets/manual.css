@@ -1,0 +1,5 @@
+:root { --md-primary-fg-color: #2459ce; }
+.md-header__button.md-logo img { width: 1.6rem; height: 1.6rem; }
+.md-typeset h1 { font-weight: 650; letter-spacing: -.025em; }
+.md-typeset h2 { font-weight: 600; }
+.md-typeset .admonition { border-radius: .4rem; }

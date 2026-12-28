@@ -1,0 +1,50 @@
+# Understanding reports
+
+Use the [quickstart's file-generation example](quickstart.md#no-build-directory-yet)
+to explore a real report with three measured commands. Exact times vary with
+your machine. The example's `build.ninja` and `work.py` are its complete provenance.
+
+## Start with a question
+
+1. Open **Command timings**. There are two file-generation commands and one
+   combine command. Sort by duration to see which took longest in your run.
+   These durations include process startup; they are not Python function timings.
+2. Open **Dependencies**. `bundle.txt` depends on `left.txt` and `right.txt`.
+   When Graphviz is installed the diagram makes that ordering visible. The two
+   inputs can be generated concurrently; the combine step must wait for both.
+3. Open **Critical path & parallelism**. Compare the observed activity with the
+   dependency model. This tiny build is dominated by startup and scheduling,
+   so increasing worker count is not evidence of a useful optimization.
+
+The example has no compiler capture or Meson/CMake target metadata. Missing CPU,
+RSS and configured-target pages are expected; they are not zero measurements.
+
+## Move on to a compiled project
+
+In the [native Ninja report]({{native_example}}), use **Build targets** to compare
+libraries and executables. **Own work** excludes prerequisite targets;
+**Including prerequisites** counts the union of their commands. Shared work
+appears under multiple consumers, so never sum inclusive rows.
+
+In the [SciPy report]({{python_example}}), use **Extension modules** to find large
+extensions and **Package Size** to distinguish wheel download bytes from unpacked
+contents. **Header dependencies** identifies potential rebuild work, not the time
+spent parsing each header. **Build diagnostics** offers findings to investigate,
+not proof that an intentional duplicate or development file is a bug.
+
+## Keep the measurements separate
+
+| Measurement | What it answers |
+| --- | --- |
+| Elapsed time | How long did the selected Ninja execution span last? |
+| Summed command duration | How much work overlapped across workers? |
+| Compiler CPU | How much measured user/system CPU did captured invocations use? |
+| Peak process RSS | Which invocation had the largest individual process peak? |
+| Output size | How large were observed build files? |
+
+A ten-second command overlapping other work need not add ten seconds to the
+build. RSS is not total machine memory or the sum of an LTO process tree. Missing
+measurements remain unknown. Compare equivalent compilers, options and machines;
+a single pair of runs cannot establish a small performance improvement.
+
+[Return to the live catalog]({{home}}).
