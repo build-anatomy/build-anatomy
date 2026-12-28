@@ -86,6 +86,8 @@ class Summary:
     run_id: str
     observation_digest: str | None = None
     definition: str = "build-anatomy.summary/1"
+    context: dict[str, Any] = field(default_factory=dict)
+    details_sha256: str | None = None
     executor_elapsed_ns: int | None = None
     end_to_end_ns: int | None = None
     action_work_ns: int | None = None

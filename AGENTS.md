@@ -68,7 +68,10 @@ Managed via pixi.toml. Key dependencies:
 
 ## Analysis boundaries
 
-- CLI and CI use `pipeline.py` for shared reading, analysis, metrics and rendering.
+- CLI and CI use `pipeline.py` for shared observation collection, analysis and rendering.
+- Portable run archives are private. Public comparison consumers use the validated
+  `summary.json` / `comparison-details.json` pair; never restore the retired
+  monolithic metrics format or infer a new run ID while replaying an archive.
 - `buildsystems/` selects saved Meson introspection or CMake File API metadata. Readers must
   never configure, compile or install a project; drivers are separate producers.
 - `BuildMetadata` and `BuildPaths` retain recorded roots for archived builds.

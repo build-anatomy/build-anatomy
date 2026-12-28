@@ -1,6 +1,6 @@
 # Portable data implementation
 
-The v1 contract is experimental through the archive/replay stages. JSON Schemas
+The core v1 contract is versioned independently of the Python release. JSON Schemas
 are packaged resources; codecs are explicit Python dataclasses, not generated
 classes. Stable core records reject unknown fields. Backend extension keys have
 `namespace/version` identities; unknown extension payloads never supply core
@@ -94,3 +94,25 @@ Offline native Meson/CMake and scikit-build-core fixtures also delete their buil
 outputs and compare saved observations. No additional upstream build was run.
 Tests exercise corrupt checksums, truncated records, versions, counts, references,
 run identity, partial data and failed atomic writes.
+
+
+Stage 5 separates domain `BuildAnalysis` from the presentation adapter. Use
+`pipeline.derive(snapshot)` without HTML; `pipeline.analyze(snapshot)` adapts those
+results for the existing report API. Analysis carries its definition version,
+input run ID and observation fingerprint, without creating a measurement attempt.
+
+The public contract is now a bounded `summary.json` and separately versioned
+`comparison-details.json`. The summary binds details by run ID, source revision
+and digest. Context is allowlisted; detailed raw compiler commands and private
+absolute paths are excluded. There is no old-format reader, converter, fallback
+URL or dual writer. Existing specialized report exports remain available.
+
+After merge, maintainers should manually run the full showcase refresh once,
+then check all 24 release/dev slots (12 projects) and their comparison links.
+Retained older HTML is display-only until refreshed. Missing comparison data
+suppresses release/dev comparisons; cached PR baselines report an explicit
+unavailable reason and show head-only measurements. Malformed or mismatched new
+pairs are rejected. The workflow trust gates, seven-day baseline limit, verified
+release flags, architecture/profile checks and same-workflow comparison rules
+remain in force. Assembly-only and partial refreshes remain compilation-free.
+No hosted refresh or live publication was performed during implementation.

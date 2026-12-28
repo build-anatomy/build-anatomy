@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import shutil
 import subprocess
 import sys
 import time
@@ -270,6 +269,10 @@ def report(output: Path, site_url: str | None = None) -> None:
     )
     title = f"{metadata['package']} · {metadata['channel']} · {label}"
     wheels = list((output / "wheels").glob("*.whl"))
+    from ..model.context import write_context
+
+    write_context(metadata, output)
+
     started = time.monotonic()
     metrics = analyze_run(
         output,
@@ -295,14 +298,11 @@ def report(output: Path, site_url: str | None = None) -> None:
 
     metadata = {**metadata, "flags": verified_release(metadata.get("flags", {}))}
     (site / "report-manifest.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    (site / "metrics.json").write_text(
-        json.dumps(
-            {"schema_version": 1, "metadata": metadata, "metrics": metrics}, indent=2
-        )
-        + "\n"
-    )
+    from ..comparison_payload import write_public, copy_public
+
+    write_public(site, dict(metadata=metadata, metrics=metrics))
     collect_data(output, output / "data")
-    shutil.copy2(site / "metrics.json", output / "data/metrics.json")
+    copy_public(site, output / "data")
 
 
 def main():

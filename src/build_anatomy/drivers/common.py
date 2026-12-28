@@ -149,7 +149,13 @@ def run_configured(
             raise RuntimeError(f"Native build exited with status {status}")
         status = 1  # Compilation succeeded; rendering must still succeed.
         report_started = time.monotonic()
-        from ..pipeline import BuildInputs, read_inputs, analyze, metrics, render
+        from ..pipeline import (
+            BuildInputs,
+            read_inputs,
+            analyze,
+            comparison_values,
+            render,
+        )
 
         from ..model.context import from_metadata
 
@@ -179,8 +185,15 @@ def run_configured(
         metadata["timings_s"]["report"] = time.monotonic() - report_started
         metadata["status"] = "success"
         metadata["ended_ns"] = time.time_ns()
-        result = dict(schema_version=1, metadata=metadata, metrics=metrics(report))
-        (site / "metrics.json").write_text(json.dumps(result, indent=2) + "\n")
+        result = dict(
+            schema_version=1, metadata=metadata, metrics=comparison_values(report)
+        )
+        from ..comparison_payload import write_public
+        from ..storage.archive import save
+
+        snapshot.run.status = "success"
+        save(snapshot.run, output / "normalized-run")
+        write_public(site, result)
         (site / "report-manifest.json").write_text(
             json.dumps(metadata, indent=2) + "\n"
         )
@@ -204,11 +217,9 @@ def run_configured(
         collect_data(output, output / "data")
         archive_build(build_dir, output / "data/build")
         if status == 0:
-            import shutil
+            from ..comparison_payload import copy_public
 
-            shutil.copy2(
-                output / "report/site/metrics.json", output / "data/metrics.json"
-            )
+            copy_public(output / "report/site", output / "data")
     return status
 
 

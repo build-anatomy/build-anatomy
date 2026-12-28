@@ -1,8 +1,9 @@
 """Adapt CI's artifact layout to the shared report pipeline."""
 
 from pathlib import Path
+import json
 
-from ..pipeline import BuildInputs, read_inputs, analyze, metrics, render
+from ..pipeline import BuildInputs, read_inputs, analyze, comparison_values, render
 
 
 def analyze_run(
@@ -14,16 +15,32 @@ def analyze_run(
     site_url: str | None = None,
     profile: str = "meson-python",
 ) -> dict:
-    resources = output / "resources"
-    snapshot = read_inputs(
-        BuildInputs(
-            output / "build",
-            resources if resources.exists() else None,
-            wheel,
-            profile=profile,
+    from ..storage.archive import save
+    from ..pipeline import read_run
+
+    archive = output / "normalized-run"
+    if archive.exists():
+        snapshot = read_run(archive)
+    else:
+        resources = output / "resources"
+        snapshot = read_inputs(
+            BuildInputs(
+                output / "build",
+                resources if resources.exists() else None,
+                wheel,
+                profile=profile,
+            )
         )
-    )
+        assert snapshot.run is not None
+        save(snapshot.run, archive)
     report = analyze(snapshot, title=title)
-    result = metrics(report)
+    result = comparison_values(report)
     render(snapshot, report, report_dir, site_url=site_url)
+    from ..comparison_payload import write_public
+
+    metadata_path = output / "metadata.json"
+    metadata = json.loads(metadata_path.read_text()) if metadata_path.is_file() else {}
+    if snapshot.run is not None:
+        metadata["measurement_id"] = snapshot.run.id
+    write_public(report_dir / "site", dict(metadata=metadata, metrics=result))
     return result

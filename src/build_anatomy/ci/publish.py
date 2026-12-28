@@ -296,6 +296,7 @@ def publish(
                 size = extract(archive, extracted, budget)
                 if not (extracted / "index.html").is_file():
                     raise ValueError("Missing report landing page")
+                manifest = {}
                 if is_pr:
                     manifest = json.loads(
                         (extracted / "report-manifest.json").read_text()
@@ -343,6 +344,14 @@ def publish(
                         )
                         entry = package_entry(manifest, package, channel, run)
                     path = entry["path"]
+                if is_native or (is_package and package_key[1] != "legacy"):
+                    from ..comparison_payload import check_manifest
+
+                    entry["comparison_data"] = (
+                        "available"
+                        if check_manifest(extracted, manifest)
+                        else "display-only"
+                    )
             except (
                 ValueError,
                 TypeError,

@@ -211,7 +211,9 @@ def run(
         if status:
             return status
         site = output / "run/report/site"
-        document = json.loads((site / "metrics.json").read_text())
+        from ..comparison_payload import read_public, write_public, copy_public
+
+        document = read_public(site)
         timings = document["metadata"]["timings_s"]
         timings["checkout"] = checkout_s
         metadata["timings_s"] = timings
@@ -238,11 +240,11 @@ def run(
         )
         metadata["generated_at"] = datetime.now(timezone.utc).isoformat()
         document["metadata"] = metadata
-        (site / "metrics.json").write_text(json.dumps(document, indent=2) + "\n")
+        write_public(site, document)
         (site / "report-manifest.json").write_text(
             json.dumps(metadata, indent=2) + "\n"
         )
-        shutil.copy2(site / "metrics.json", output / "run/data/metrics.json")
+        copy_public(site, output / "run/data")
         return 0
     except Exception as exc:
         metadata.update(status="failed", error=str(exc))

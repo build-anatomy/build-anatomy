@@ -75,6 +75,16 @@
     "measured_actions": {
       "type": "integer",
       "minimum": 0
+    },
+    "context": {
+      "type": "object"
+    },
+    "details_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -90,7 +100,9 @@
     "wheel_bytes",
     "installed_bytes",
     "action_count",
-    "measured_actions"
+    "measured_actions",
+    "context",
+    "details_sha256"
   ],
   "additionalProperties": false
 }

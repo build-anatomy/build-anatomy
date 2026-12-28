@@ -17,7 +17,7 @@ from build_anatomy.pipeline import (
     BuildInputs,
     read_inputs,
     analyze,
-    metrics,
+    comparison_values,
     read_run,
     render,
 )
@@ -70,7 +70,7 @@ def test_relocation_without_evidence(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "open", no_original)
     replay = read_run(relocated)
     actual = analyze(replay)
-    assert metrics(actual) == metrics(expected)
+    assert comparison_values(actual) == comparison_values(expected)
     assert actual.diagnostics == expected.diagnostics
     assert actual.header_exposure == expected.header_exposure
     assert actual.wheel_contents == expected.wheel_contents

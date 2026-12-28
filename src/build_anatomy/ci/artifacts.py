@@ -15,6 +15,8 @@ def collect_data(output: Path, destination: Path) -> None:
         "cpuinfo.txt",
         "meminfo.txt",
         "resources",
+        "run-context.json",
+        "normalized-run",
         "wheels",
     ):
         path = output / name

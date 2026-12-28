@@ -1,5 +1,6 @@
 """Offline native CMake integration: paths, shared work, archives and failures."""
 
+from build_anatomy.comparison_payload import read_public
 import json
 from pathlib import Path
 import shutil
@@ -44,7 +45,7 @@ def test_build_and_replay(tmp_path, capture):
         ],
     )
     assert result.exit_code == 0, result.output
-    doc = json.loads((output / "report/site/metrics.json").read_text())
+    doc = read_public(output / "report/site")
     assert doc["metadata"]["status"] == "success"
     assert doc["metrics"]["extensions"] == []
     assert (
@@ -146,7 +147,7 @@ def test_failed_build_preserves_evidence(tmp_path, stage):
     )
     assert (run / f"{stage}.log").exists()
     assert json.loads((run / "data/metadata.json").read_text())["status"] == "failed"
-    assert not (run / "report/site/metrics.json").exists()
+    assert not (run / "report/site/summary.json").exists()
 
 
 @pytest.mark.skipif(not TOOLS, reason="Run cmake-smoke")
@@ -184,7 +185,7 @@ def test_render_failure_preserves_failed_status(tmp_path, monkeypatch):
     assert run_native(FIXTURE, tmp_path / "build", output) == 1
     metadata = json.loads((output / "data/metadata.json").read_text())
     assert metadata["status"] == "failed" and "render failure" in metadata["error"]
-    assert not (output / "data/metrics.json").exists()
+    assert not (output / "data/summary.json").exists()
 
 
 def test_setup_and_unlimited_jobs_are_argument_arrays(tmp_path, monkeypatch):

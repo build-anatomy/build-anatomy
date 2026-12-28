@@ -1,6 +1,6 @@
 """CLI and CI share analysis; producing metrics never renders a site."""
 
-from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, metrics
+from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, comparison_values
 from build_anatomy.ci.analysis import analyze_run
 
 
@@ -13,7 +13,7 @@ def test_shared_analysis_and_multioutput_without_rendering(tmp_path, monkeypatch
     )
     snapshot = read_inputs(BuildInputs(root, profile="meson-python"))
     report = analyze(snapshot)
-    expected = metrics(report)
+    expected = comparison_values(report)
     assert expected["duration"] == 2
     assert len(expected["targets"]) == 1
     assert expected["cpu_s"] is None
