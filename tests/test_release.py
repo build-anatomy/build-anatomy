@@ -217,3 +217,11 @@ def test_release_workflow_privilege_boundary():
     assert upload["uses"].startswith("pypa/gh-action-pypi-publish@")
     assert upload["with"] == {"attestations": "true"}
     assert not any("run" in step for step in publish["steps"])
+
+
+def test_schema_resources_in_wheel(archives):
+    import zipfile
+
+    with zipfile.ZipFile(next(archives.glob("*.whl"))) as wheel:
+        names = wheel.namelist()
+        assert "build_anatomy/schemas/v1/run.json" in names

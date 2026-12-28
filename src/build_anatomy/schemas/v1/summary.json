@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/summary.json",
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "observation_digest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "definition": {
+      "const": "build-anatomy.summary/1"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "executor_elapsed_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "end_to_end_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "action_work_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "compiler_cpu_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "peak_process_rss_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "wheel_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "installed_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "action_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "measured_actions": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "run_id",
+    "observation_digest",
+    "definition",
+    "format_version",
+    "executor_elapsed_ns",
+    "end_to_end_ns",
+    "action_work_ns",
+    "compiler_cpu_ns",
+    "peak_process_rss_bytes",
+    "wheel_bytes",
+    "installed_bytes",
+    "action_count",
+    "measured_actions"
+  ],
+  "additionalProperties": false
+}

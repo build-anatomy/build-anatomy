@@ -206,3 +206,38 @@ def test_match_only_python_version_and_preserve_ambiguities():
         match_python_versions=True,
     )
     assert "(removed)" in html and "-37.5%" in html
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_real_package_writer_to_baseline(document, tmp_path, monkeypatch, verified):
+    from build_anatomy.ci import packages, analysis, artifacts
+
+    metadata = dict(document["metadata"], version="1.18.1")
+    metadata["flags"] = (
+        {
+            "optimization": "3",
+            "debug": False,
+            "target_overrides": {"/private/source.c": "-O2"},
+        }
+        if verified
+        else {}
+    )
+    (tmp_path / "metadata.json").write_text(json.dumps(metadata))
+
+    def analyze(*args, **kwargs):
+        (tmp_path / "report/site").mkdir(parents=True)
+        return document["metrics"]
+
+    monkeypatch.setattr(analysis, "analyze_run", analyze)
+    monkeypatch.setattr(
+        artifacts, "collect_data", lambda *a: (tmp_path / "data").mkdir()
+    )
+    packages.report(tmp_path)
+    public = (tmp_path / "report/site/metrics.json").read_bytes()
+    assert b"/private/source.c" not in public
+    monkeypatch.setattr(baseline, "urlopen", lambda *a, **k: io.BytesIO(public))
+    if verified:
+        assert load()["sha"] == metadata["source"]["sha"]
+    else:
+        with pytest.raises(ValueError, match="release build"):
+            load()
