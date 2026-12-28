@@ -97,7 +97,20 @@ def test_wheel_and_moved_archive(tmp_path, capture, monkeypatch):
         read_inputs(BuildInputs(build, profile="cmake"))
     ).extension_modules
     assert json.loads((output / "build-command.json").read_text())["jobs"] == 2
+    from tests.archive_helpers import preserve, check_replay
+
+    portable = tmp_path / "portable"
+    portable_snapshot = read_inputs(
+        BuildInputs(
+            build,
+            output / "resources" if capture else None,
+            wheel,
+            profile="scikit-build-core",
+        )
+    )
+    portable_report = preserve(portable_snapshot, portable)
     shutil.rmtree(build)
+    check_replay(portable_report, portable)
 
     def no_live_symbols(path):
         raise AssertionError("Archive replay must use saved symbol evidence")

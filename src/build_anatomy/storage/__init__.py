@@ -63,9 +63,14 @@ def validate_document(name: str, document: dict) -> None:
         raise ValueError(f"{name}: {field or '/'}: {exc.message}") from exc
 
 
-def encode_run(run: BuildRun) -> dict[str, Any]:
-    result = asdict(run)
-    validate_document("run", result)
+def encode_run(run: BuildRun, *, validate: bool = True) -> dict[str, Any]:
+    result = {
+        k: v
+        for k, v in asdict(run).items()
+        if k not in {"actions", "resources", "dependencies", "targets", "artifacts"}
+    }
+    if validate:
+        validate_document("run", result)
     return result
 
 
@@ -91,4 +96,5 @@ def decode_run(data: dict[str, Any]) -> BuildRun:
         provenance=Provenance(**data["provenance"]),
         completeness=Completeness(**data["completeness"]),
         extensions=data["extensions"],
+        inventory=data["inventory"],
     )

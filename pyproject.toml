@@ -18,6 +18,7 @@ authors = [
     {name = "Ralf Gommers", email = "ralf.gommers@gmail.com"},
 ]
 dependencies = [
+    "jsonschema>=4.23,<5",
     "click>=8.1",
     "rich>=13.0",
     "pandas>=2.0",

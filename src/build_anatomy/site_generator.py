@@ -101,11 +101,16 @@ def generate_docs_directory(
     docs_dir.mkdir(parents=True, exist_ok=True)
 
     # Generate trace.json from ninja log if available
-    if ninja_log_path and ninja_log_path.exists():
+    if report.trace_events is not None or (ninja_log_path and ninja_log_path.exists()):
         from .tracing import generate_trace_json
         from .timeline import generate_timeline_image
 
-        trace_path = generate_trace_json(ninja_log_path, docs_dir)
+        if report.trace_events is not None:
+            trace_path = docs_dir / "trace.json"
+            trace_path.write_text(json.dumps(report.trace_events))
+        else:
+            assert ninja_log_path is not None
+            trace_path = generate_trace_json(ninja_log_path, docs_dir)
         report.trace_json_path = trace_path
 
         # A new/empty build has no events to plot, but still deserves a report.

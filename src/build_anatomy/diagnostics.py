@@ -96,22 +96,33 @@ def _configuration(
     return result
 
 
-def repeated_compilation(build_dir: Path | None, build, commands: list[dict]) -> dict:
+def repeated_compilation(
+    build_dir: Path | None, build, commands: list[dict], *, observations=None
+) -> dict:
     result = {"status": "unavailable", "findings": [], "notes": [], "entries": 0}
-    if build_dir is None or not (build_dir / "compile_commands.json").exists():
-        result["notes"].append(
-            "Supply compile_commands.json to check for repeated compilation."
-        )
-        return result
-    try:
-        entries = json.loads((build_dir / "compile_commands.json").read_text())
-        if not isinstance(entries, list):
-            raise ValueError("expected a list of compile commands")
-    except (OSError, ValueError) as exc:
-        result["notes"].append(f"Cannot read compilation database: {exc}")
-        return result
-    # Follow the manifest's location for a build-directory view made of symlinks.
-    root = (build_dir / "build.ninja").resolve().parent
+    if observations is not None:
+        entries = observations.get("compile_commands")
+        root = Path(observations["compilation_root"])
+        if entries is None:
+            result["notes"].append(
+                "Supply compile_commands.json to check for repeated compilation."
+            )
+            return result
+    else:
+        if build_dir is None or not (build_dir / "compile_commands.json").exists():
+            result["notes"].append(
+                "Supply compile_commands.json to check for repeated compilation."
+            )
+            return result
+        try:
+            entries = json.loads((build_dir / "compile_commands.json").read_text())
+            if not isinstance(entries, list):
+                raise ValueError("expected a list of compile commands")
+        except (OSError, ValueError) as exc:
+            result["notes"].append(f"Cannot read compilation database: {exc}")
+            return result
+        # Follow the manifest's location for a build-directory view made of symlinks.
+        root = (build_dir / "build.ninja").resolve().parent
     measured = {_absolute(output, root): c for c in commands for output in c["outputs"]}
     consumers = defaultdict(set)
     primary = {}
@@ -304,7 +315,9 @@ def _install_reason(path: str) -> str | None:
     return None
 
 
-def unexpected_installed_files(contents: dict | None, wheel: Path | None) -> dict:
+def unexpected_installed_files(
+    contents: dict | None, wheel: Path | None, *, observations=None
+) -> dict:
     result = {
         "status": "unavailable",
         "findings": [],
@@ -337,48 +350,33 @@ def unexpected_installed_files(contents: dict | None, wheel: Path | None) -> dic
         key=lambda row: (-row["installed_bytes"], row["reason"]),
     )
     result["status"] = "checked"
-    if wheel is None or not wheel.exists():
+    hashes = (
+        observations.get("wheel_binary_hashes")
+        if observations is not None
+        else collect_binary_hashes(wheel)
+    )
+    if hashes is None:
         result["status"] = "partial"
         result["notes"].append(
             "Wheel archive unavailable: identical-binary check was not run."
         )
     else:
-        # Cheap ZIP metadata narrows the candidates before streaming their
-        # bytes. CRC equality alone is not proof of identical files. Nothing is
-        # extracted, recompressed, loaded as a library, or installed.
-        with zipfile.ZipFile(wheel) as archive:
-            candidates = defaultdict(list)
-            for info in archive.infolist():
-                if (
-                    not info.is_dir()
-                    and info.file_size
-                    and re.search(
-                        r"\.(?:so(?:\.\d+)*|pyd|dll|dylib|a|lib|exe|wasm)$",
-                        info.filename,
-                        re.I,
-                    )
-                ):
-                    candidates[(info.file_size, info.CRC)].append(info)
-            for infos in candidates.values():
-                if len(infos) < 2:
-                    continue
-                identical = defaultdict(list)
-                for info in infos:
-                    with archive.open(info) as stream:
-                        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                    identical[digest].append(info)
-                for copies in identical.values():
-                    if len(copies) < 2:
-                        continue
-                    names = sorted(info.filename for info in copies)
-                    flagged.update(names)
-                    result["duplicates"].append(
-                        {
-                            "files": names,
-                            "installed_bytes": copies[0].file_size * len(copies),
-                            "repeated_bytes": copies[0].file_size * (len(copies) - 1),
-                        }
-                    )
+        identical = defaultdict(list)
+        for file in contents["files"]:
+            if file["path"] in hashes:
+                identical[hashes[file["path"]]].append(file)
+        for copies in identical.values():
+            if len(copies) < 2:
+                continue
+            names = sorted(f["path"] for f in copies)
+            flagged.update(names)
+            result["duplicates"].append(
+                dict(
+                    files=names,
+                    installed_bytes=copies[0]["installed_bytes"] * len(copies),
+                    repeated_bytes=copies[0]["installed_bytes"] * (len(copies) - 1),
+                )
+            )
         result["duplicates"].sort(
             key=lambda row: (-row["repeated_bytes"], row["files"])
         )
@@ -394,8 +392,12 @@ def analyze_diagnostics(
     wheel=None,
     native_analysis=None,
     metadata=None,
+    *,
+    observations=None,
 ) -> dict:
-    compilation = repeated_compilation(build_dir, build, commands or [])
+    compilation = repeated_compilation(
+        build_dir, build, commands or [], observations=observations
+    )
     consumers = (native_analysis or {}).get("output_consumers", {})
     for finding in compilation["findings"]:
         for output in finding["outputs"]:
@@ -413,5 +415,35 @@ def analyze_diagnostics(
             for t in (native_analysis or {}).get("targets", [])
         ],
         "ordering": missing_generated_ordering(build),
-        "installation": unexpected_installed_files(contents, wheel),
+        "installation": unexpected_installed_files(
+            contents, wheel, observations=observations
+        ),
     }
+
+
+def collect_binary_hashes(wheel: Path | None) -> dict[str, str] | None:
+    """Observe only plausible duplicate binaries, narrowed by ZIP size and CRC."""
+    if wheel is None or not wheel.exists():
+        return None
+    hashes = {}
+    with zipfile.ZipFile(wheel) as archive:
+        candidates = defaultdict(list)
+        for info in archive.infolist():
+            if (
+                not info.is_dir()
+                and info.file_size
+                and re.search(
+                    r"\.(?:so(?:\.\d+)*|pyd|dll|dylib|a|lib|exe|wasm)$",
+                    info.filename,
+                    re.I,
+                )
+            ):
+                candidates[(info.file_size, info.CRC)].append(info)
+        for infos in candidates.values():
+            if len(infos) > 1:
+                for info in infos:
+                    with archive.open(info) as stream:
+                        hashes[info.filename] = hashlib.file_digest(
+                            stream, "sha256"
+                        ).hexdigest()
+    return hashes

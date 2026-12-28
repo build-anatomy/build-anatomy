@@ -63,7 +63,15 @@ def test_fresh_native_build_and_archived_reanalysis(tmp_path, capture):
     assert not list((output / "data/build").rglob("*.o"))
     # Remove original objects; the snapshot, recorded roots and copied manifests
     # must suffice without configuring the archived project or invoking a rule.
+    from tests.archive_helpers import preserve, check_replay
+
+    portable = tmp_path / "portable"
+    portable_snapshot = read_inputs(
+        BuildInputs(build, output / "resources" if capture else None, profile="meson")
+    )
+    portable_report = preserve(portable_snapshot, portable)
     shutil.rmtree(build)
+    check_replay(portable_report, portable)
     # Match the uploaded run/data directory, including hidden Ninja metadata.
     # The original run is gone, so capture must also match after relocation.
     downloaded = tmp_path / "downloaded"

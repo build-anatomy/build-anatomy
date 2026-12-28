@@ -15,6 +15,7 @@ from .ninja_parser import NinjaBuildFile, parse_ninja_file
 from .report import BuildReport
 from .build_metadata import BuildMetadata
 from .buildsystems import read_metadata
+from .model import BuildRun
 
 
 @dataclass
@@ -25,6 +26,7 @@ class BuildInputs:
     profile: str = "auto"
     settings: dict = field(default_factory=dict)
     ninja_jobs: int | None = None
+    context: BuildRun | None = None
 
 
 @dataclass
@@ -34,6 +36,7 @@ class BuildSnapshot:
     executions: pd.DataFrame | None
     timing: dict | None
     metadata: BuildMetadata
+    run: BuildRun | None = None
 
 
 def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
@@ -51,9 +54,15 @@ def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
         else None
     )
     ninja = parse_ninja_file(manifest) if manifest.exists() else None
-    return BuildSnapshot(
+    snapshot = BuildSnapshot(
         inputs, ninja, executions, timing, read_metadata(root, inputs.profile)
     )
+    from .model.collect import collect_run
+
+    run = collect_run(snapshot)
+    normalized = from_run(run)
+    normalized.inputs = inputs
+    return normalized
 
 
 def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildReport:
@@ -68,6 +77,7 @@ def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildRep
         log_df=snapshot.executions,
         metadata=snapshot.metadata,
         profile=inputs.profile,
+        run=snapshot.run,
     )
     if "headers" in inputs.settings:
         from .header_components import group_components
@@ -147,12 +157,97 @@ def render(
             output / "docs/deps",
             format="svg",
         )
-    log = snapshot.inputs.build_dir / ".ninja_log"
+    log = None
+    if snapshot.run is not None:
+        from .tracing import action_events
+
+        report.trace_events = action_events(snapshot.run.actions)
+    else:
+        log = snapshot.inputs.build_dir / ".ninja_log"
     return generate_site(
         report,
         output,
         build=build,
         ninja_build=snapshot.ninja,
         build_times=times,
-        ninja_log_path=log if log.exists() else None,
+        ninja_log_path=log if log is not None and log.exists() else None,
     )
+
+
+def from_run(run: BuildRun) -> BuildSnapshot:
+    """Adapt validated observations without opening their recorded paths."""
+    from .build_metadata import BuildPaths
+    from .ninja_parser import BuildStatement
+    from .model.actions import action_frame, action_totals
+
+    data = run.extensions["build-anatomy/1"]["data"]
+    meta = data["metadata"]
+    metadata = BuildMetadata(
+        **{k: v for k, v in meta.items() if k != "paths"},
+        paths=BuildPaths(**meta["paths"]),
+        targets=run.targets,
+    )
+    ninja = None
+    if "ninja/1" in run.extensions:
+        graph = run.extensions["ninja/1"]["data"]
+        ninja = NinjaBuildFile(
+            **{k: v for k, v in graph.items() if k != "build_statements"},
+            build_statements=[BuildStatement(**s) for s in graph["build_statements"]],
+        )
+    resources = {r.action_id: r for r in run.resources if r.association == "accepted"}
+    measurements = []
+    for action in sorted(run.actions, key=lambda a: -(a.duration_ns or 0)):
+        if action.duration_ns is None:
+            continue
+        row = dict(
+            name=", ".join(action.outputs),
+            outputs=action.outputs,
+            duration=action.duration_ns / 1e9,
+        )
+        resource = resources.get(action.id)
+        if resource:
+            row["capture_id"] = resource.id
+            if resource.compiler_cpu_ns is not None:
+                row["cpu_s"] = resource.compiler_cpu_ns / 1e9
+            if resource.peak_process_rss_bytes is not None:
+                row["peak_process_rss_bytes"] = resource.peak_process_rss_bytes
+        measurements.append(row)
+    totals = action_totals(run.actions, run.resources)
+    timing = dict(
+        total_time=(totals["executor_elapsed_ns"] or 0) / 1e9,
+        total_targets=len(measurements),
+        slowest_targets=measurements,
+        ninja_jobs=run.configuration.jobs,
+    )
+    if run.resources:
+        failed = sum(r.reason == "failed-execution" for r in run.resources)
+        timing["resource_summary"] = dict(
+            recorded=len(run.resources),
+            matched=len(resources),
+            failed=failed,
+            unmatched=len(run.resources) - len(resources) - failed,
+        )
+    inputs = BuildInputs(
+        Path(metadata.paths.local),
+        profile=run.configuration.profile,
+        settings=data.get("settings", {}),
+        ninja_jobs=run.configuration.jobs,
+    )
+    wheel = next((a for a in run.artifacts if a.kind == "wheel"), None)
+    if wheel:
+        inputs.wheel = Path(wheel.path)  # logical display name, never read
+    frame = action_frame(run.actions)
+    return BuildSnapshot(
+        inputs,
+        ninja,
+        frame if measurements else None,
+        timing if measurements else None,
+        metadata,
+        run,
+    )
+
+
+def read_run(path: Path) -> BuildSnapshot:
+    from .storage.archive import load
+
+    return from_run(load(path))

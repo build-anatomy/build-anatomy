@@ -76,7 +76,15 @@ def test_build_and_replay(tmp_path, capture):
     assert before == {
         str(p): p.stat().st_mtime_ns for p in build.rglob("*") if p.is_file()
     }
+    from tests.archive_helpers import preserve, check_replay
+
+    portable = tmp_path / "portable"
+    portable_snapshot = read_inputs(
+        BuildInputs(build, output / "resources" if capture else None, profile="cmake")
+    )
+    portable_report = preserve(portable_snapshot, portable)
     shutil.rmtree(build)
+    check_replay(portable_report, portable)
     archive = output / "data/build"
     assert (archive / "CMakeCache.txt").exists()
     assert not list(archive.rglob("*.o"))

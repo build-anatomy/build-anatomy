@@ -245,18 +245,39 @@ def build_native(
     default=10,
     help="Number of slowest targets to show.",
 )
-def analyze(log_file: str | None, build_dir: str | None, top: int) -> None:
+@click.option(
+    "--run",
+    "run_path",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Analyze a portable run archive.",
+)
+def analyze(
+    log_file: str | None, build_dir: str | None, top: int, run_path: Path | None
+) -> None:
     """Analyze a ninja build log file.
 
     Provide either a direct path to a .ninja_log file, or use --build-dir
     to specify a build directory containing ninja files.
     """
-    ninja_log_path, build_ninja_path = resolve_build_paths(log_file, build_dir)
+    if run_path is not None:
+        if log_file or build_dir:
+            raise click.UsageError("--run cannot be combined with live inputs")
+        from .pipeline import read_run
 
-    if ninja_log_path is None:
-        raise click.UsageError("No .ninja_log file found.")
-
-    results = analyze_build_log(ninja_log_path)
+        try:
+            snapshot = read_run(run_path)
+        except (OSError, ValueError, KeyError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        if snapshot.timing is None:
+            console.print("Timing unavailable: this run has no measured executions.")
+            return
+        results = snapshot.timing
+        ninja_log_path, build_ninja_path = run_path, None
+    else:
+        ninja_log_path, build_ninja_path = resolve_build_paths(log_file, build_dir)
+        if ninja_log_path is None:
+            raise click.UsageError("No .ninja_log file found.")
+        results = analyze_build_log(ninja_log_path)
 
     console.print(f"\n[bold]Build Analysis for:[/bold] {ninja_log_path}")
     console.print(f"[bold]Total build time:[/bold] {results['total_time']:.2f}s")
@@ -308,6 +329,9 @@ def analyze(log_file: str | None, build_dir: str | None, top: int) -> None:
     default=False,
     help="Annotate nodes with build times from .ninja_log.",
 )
+@click.option(
+    "--run", "run_path", type=click.Path(exists=True, file_okay=False, path_type=Path)
+)
 def graph(
     ninja_file: str | None,
     build_dir: str | None,
@@ -316,47 +340,66 @@ def graph(
     format: str,
     max_depth: int | None,
     with_times: bool,
+    run_path: Path | None,
 ) -> None:
     """Generate a dependency graph from build.ninja.
 
     Provide either a direct path to a build.ninja file, or use --build-dir
     to specify a build directory.
     """
-    # Resolve build.ninja path
-    build_ninja_path: Path | None = None
-    ninja_log_path: Path | None = None
+    if run_path is not None:
+        if ninja_file or build_dir:
+            raise click.UsageError("--run cannot be combined with live inputs")
+        from .pipeline import read_run
 
-    if ninja_file:
-        build_ninja_path = Path(ninja_file)
-
-    if build_dir:
-        build_path = Path(build_dir)
-        candidate = build_path / "build.ninja"
-        if candidate.exists():
-            build_ninja_path = candidate
-        log_candidate = build_path / ".ninja_log"
-        if log_candidate.exists():
-            ninja_log_path = log_candidate
-
-    if build_ninja_path is None:
-        raise click.UsageError(
-            "No build.ninja file found. Provide --build-dir or a file path."
+        try:
+            snapshot = read_run(run_path)
+        except (OSError, ValueError, KeyError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        ninja_build = snapshot.ninja
+        if ninja_build is None:
+            raise click.UsageError("This run has no dependency graph")
+        build_times = (
+            get_build_times_from_log(snapshot.timing)
+            if with_times and snapshot.timing
+            else None
         )
+    else:
+        # Resolve build.ninja path
+        build_ninja_path: Path | None = None
+        ninja_log_path: Path | None = None
 
-    # Parse the ninja file
-    ninja_build = parse_ninja_file(build_ninja_path)
+        if ninja_file:
+            build_ninja_path = Path(ninja_file)
 
-    # Get build times if requested
-    build_times: dict[str, float] | None = None
-    if with_times:
-        if ninja_log_path is None:
-            console.print(
-                "[yellow]Warning:[/yellow] --with-times requires .ninja_log, "
-                "use --build-dir to auto-detect or times will be omitted."
+        if build_dir:
+            build_path = Path(build_dir)
+            candidate = build_path / "build.ninja"
+            if candidate.exists():
+                build_ninja_path = candidate
+            log_candidate = build_path / ".ninja_log"
+            if log_candidate.exists():
+                ninja_log_path = log_candidate
+
+        if build_ninja_path is None:
+            raise click.UsageError(
+                "No build.ninja file found. Provide --build-dir or a file path."
             )
-        else:
-            log_results = analyze_build_log(ninja_log_path)
-            build_times = get_build_times_from_log(log_results)
+
+        # Parse the ninja file
+        ninja_build = parse_ninja_file(build_ninja_path)
+
+        # Get build times if requested
+        build_times: dict[str, float] | None = None
+        if with_times:
+            if ninja_log_path is None:
+                console.print(
+                    "[yellow]Warning:[/yellow] --with-times requires .ninja_log, "
+                    "use --build-dir to auto-detect or times will be omitted."
+                )
+            else:
+                log_results = analyze_build_log(ninja_log_path)
+                build_times = get_build_times_from_log(log_results)
 
     # Generate the graph
     dot = generate_dot(
@@ -380,7 +423,9 @@ def graph(
 
 
 @main.command()
-@click.argument("build_dir", type=click.Path(exists=True, file_okay=False))
+@click.argument(
+    "build_dir", type=click.Path(exists=True, file_okay=False), required=False
+)
 @click.option(
     "--output-dir",
     "-o",
@@ -439,6 +484,9 @@ def graph(
     default="auto",
     help="Analysis profile; automatic detection keeps ambiguous modules native.",
 )
+@click.option(
+    "--run", "run_path", type=click.Path(exists=True, file_okay=False, path_type=Path)
+)
 def report(
     build_dir: str,
     output_dir: str,
@@ -452,6 +500,7 @@ def report(
     ninja_jobs: int | None,
     config_path: Path | None,
     profile: str,
+    run_path: Path | None,
 ) -> None:
     """Generate a Zensical website with build analysis.
 
@@ -464,22 +513,39 @@ def report(
         settings = load_config(config_path)
     except (OSError, ValueError) as exc:
         raise click.ClickException(f"Cannot load configuration: {exc}") from exc
-    build_path = Path(build_dir)
+    build_path = Path(build_dir) if build_dir else None
     output_path = Path(output_dir)
 
-    from .pipeline import BuildInputs, read_inputs, analyze, render
+    from .pipeline import BuildInputs, read_inputs, read_run, analyze, render
 
     try:
-        snapshot = read_inputs(
-            BuildInputs(
-                build_path,
-                resources,
-                wheel,
-                profile=profile,
-                settings=settings,
-                ninja_jobs=ninja_jobs,
+        if run_path is not None:
+            if (
+                build_path
+                or resources
+                or wheel
+                or ninja_jobs is not None
+                or profile != "auto"
+            ):
+                raise click.UsageError(
+                    "--run cannot be combined with live build options"
+                )
+            snapshot = read_run(run_path)
+            if config_path is not None:
+                snapshot.inputs.settings = settings
+        else:
+            if build_path is None:
+                raise click.UsageError("Provide BUILD_DIR or --run ARCHIVE")
+            snapshot = read_inputs(
+                BuildInputs(
+                    build_path,
+                    resources,
+                    wheel,
+                    profile=profile,
+                    settings=settings,
+                    ninja_jobs=ninja_jobs,
+                )
             )
-        )
         build_report = analyze(snapshot, title=title)
         site_path = render(
             snapshot,
@@ -498,6 +564,53 @@ def report(
         console.print(f"\n[bold]Starting server at http://localhost:{port}[/bold]")
         console.print("[dim]Press Ctrl+C to stop.[/dim]")
         serve_site(output_path, port=port)
+
+
+@main.command("save")
+@click.option(
+    "--build-dir",
+    required=True,
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+)
+@click.option("--output", required=True, type=click.Path(path_type=Path))
+@click.option(
+    "--resources", type=click.Path(exists=True, file_okay=False, path_type=Path)
+)
+@click.option("--wheel", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--profile",
+    default="auto",
+    type=click.Choice(["auto", "meson", "meson-python", "cmake", "scikit-build-core"]),
+)
+def save_command(build_dir, output, resources, wheel, profile):
+    """Save observations before cleaning build outputs; no HTML is generated."""
+    from .pipeline import BuildInputs, read_inputs
+    from .storage.archive import save
+
+    try:
+        snapshot = read_inputs(
+            BuildInputs(build_dir, resources=resources, wheel=wheel, profile=profile)
+        )
+        assert snapshot.run is not None
+        save(snapshot.run, output)
+    except (OSError, ValueError, KeyError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Saved run {snapshot.run.id} to {output}")
+
+
+@main.command("validate")
+@click.argument(
+    "archive", type=click.Path(exists=True, file_okay=False, path_type=Path)
+)
+def validate_command(archive):
+    """Validate schemas, digests, counts and references completely offline."""
+    from .storage.archive import load
+
+    try:
+        run = load(archive)
+    except (OSError, ValueError, KeyError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Valid run {run.id} ({run.completeness.status})")
 
 
 if __name__ == "__main__":

@@ -149,6 +149,14 @@ def analyze_wheel(wheel: Path, *, top_binaries: int = 10) -> dict:
     if len({file["path"] for file in files}) != len(files):
         raise ValueError("Duplicate wheel members make installed sizes ambiguous")
     wheel_bytes = wheel.stat().st_size
+    return analyze_members(wheel.name, wheel_bytes, files, top_binaries=top_binaries)
+
+
+def analyze_members(
+    name: str, wheel_bytes: int, files: list[dict], *, top_binaries: int = 10
+) -> dict:
+    """Classify recorded ZIP member observations without the original archive."""
+    files = [dict(f) for f in files]
     overhead = wheel_bytes - sum(file["wheel_bytes"] for file in files)
     if overhead < 0:
         raise ValueError("Wheel member sizes exceed the archive size")
@@ -194,7 +202,7 @@ def analyze_wheel(wheel: Path, *, top_binaries: int = 10) -> dict:
     groups.sort(key=lambda group: (-group["installed_bytes"], group["label"]))
     return {
         "schema_version": 1,
-        "wheel": wheel.name,
+        "wheel": name,
         "wheel_bytes": wheel_bytes,
         "installed_bytes": sum(file["installed_bytes"] for file in files),
         "file_count": len(files),

@@ -408,6 +408,42 @@
         ],
         "additionalProperties": false
       }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "schema",
+          "encoding",
+          "count",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "string"
+          },
+          "encoding": {
+            "enum": [
+              "json",
+              "jsonl+gzip"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -420,7 +456,8 @@
     "configuration",
     "provenance",
     "completeness",
-    "extensions"
+    "extensions",
+    "inventory"
   ],
   "additionalProperties": false
 }

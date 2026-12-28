@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from ..build_metadata import NativeTarget
+    from .artifacts import Artifact
 
 FORMAT_VERSION = 1
 
@@ -106,6 +110,12 @@ class BuildRun:
     provenance: Provenance = field(default_factory=Provenance)
     completeness: Completeness = field(default_factory=Completeness)
     extensions: dict[str, Any] = field(default_factory=dict)
+    inventory: dict[str, Any] = field(default_factory=dict)
+    actions: list[Action] = field(default_factory=list)
+    resources: list[ResourceObservation] = field(default_factory=list)
+    dependencies: list[Dependency] = field(default_factory=list)
+    targets: list[NativeTarget] = field(default_factory=list)
+    artifacts: list[Artifact] = field(default_factory=list)
 
 
 @dataclass
