@@ -304,6 +304,6 @@ def test_matrix_selects_environment_without_additional_jobs():
     ]["build-report"]["strategy"]["matrix"]
     include = {i["package"]: i["wheel-environment"] for i in matrix["include"]}
     assert set(include) == set(matrix["package"])
-    assert len(include) * len(matrix["channel"]) == 12
+    assert len(include) == 6  # Each job builds both channels on the same runner.
     assert {include[p] for p in ("numpy", "scipy", "scikit-learn")} == {"build-deps"}
     assert {include[p] for p in ("pyzmq", "onnx", "rapidfuzz")} == {"cmake-wheel"}

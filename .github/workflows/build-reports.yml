@@ -21,13 +21,12 @@ jobs:
   build-report:
     if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || !inputs.native_demos)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 180
     continue-on-error: true
 
     strategy:
       fail-fast: false
       matrix:
-        channel: [release, dev]
         package:
           - numpy
           - scipy
@@ -56,61 +55,89 @@ jobs:
         with:
           pixi-version: v0.87.0
           environments: default ${{ matrix.wheel-environment }}
-          # Share caches across projects/channels, with one writer per
+          # Share caches across projects, with one writer per
           # environment set: NumPy for build-deps, PyZMQ for cmake-wheel.
           cache-write: >-
-            ${{ matrix.channel == 'release' &&
-                (matrix.package == 'numpy' || matrix.package == 'pyzmq') }}
+            ${{ matrix.package == 'numpy' || matrix.package == 'pyzmq' }}
 
       - name: Install build-anatomy
         run: pixi run build
 
-      - name: Resolve the release or development revision
+      - name: Build and report release and development on the same runner
+        id: snapshots
+        # The ARM runner label can allocate different CPU models. Keep each
+        # comparison on one machine, with separate builds and full Ninja parallelism.
         env:
           GH_TOKEN: ${{ github.token }}
           PACKAGE: ${{ matrix.package }}
-          CHANNEL: ${{ matrix.channel }}
-        run: |
-          pixi run python -m build_anatomy.ci.packages resolve \
-            --package "$PACKAGE" --channel "$CHANNEL" --output "$RUNNER_TEMP/package-build"
-
-      - name: Build from source and measure compiler resources
-        # Both channels get a fresh build directory, the same locked compiler
-        # environment and release flags, with Ninja's default parallelism.
-        env:
           WHEEL_ENVIRONMENT: ${{ matrix.wheel-environment }}
+          REPORT_SITE_ROOT: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ matrix.package }}
         run: |
-          pixi run -e "$WHEEL_ENVIRONMENT" "$PWD/.pixi/envs/default/bin/python" \
-            -m build_anatomy.ci.packages build "$RUNNER_TEMP/package-build" \
-            --python "$PWD/.pixi/envs/$WHEEL_ENVIRONMENT/bin/python"
+          status=0
+          for channel in release dev; do
+            output="$RUNNER_TEMP/package-$channel"
+            if pixi run python -m build_anatomy.ci.packages resolve \
+                 --package "$PACKAGE" --channel "$channel" --output "$output" &&
+               pixi run -e "$WHEEL_ENVIRONMENT" "$PWD/.pixi/envs/default/bin/python" \
+                 -m build_anatomy.ci.packages build "$output" \
+                 --python "$PWD/.pixi/envs/$WHEEL_ENVIRONMENT/bin/python" &&
+               pixi run python -m build_anatomy.ci.packages report \
+                 "$output" --site-url "$REPORT_SITE_ROOT/$channel/"; then
+              echo "$channel=success" >> "$GITHUB_OUTPUT"
+              # Measurements and replay evidence have been exported. Free object
+              # files before the next build; neither channel reuses compilations.
+              rm -rf -- "$output/build"
+            else
+              # A failed release must not prevent a useful development report.
+              status=1
+            fi
+          done
+          exit "$status"
 
-      - name: Generate report
-        env:
-          REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ matrix.package }}/${{ matrix.channel }}/
-        run: |
-          pixi run python -m build_anatomy.ci.packages report \
-            "$RUNNER_TEMP/package-build" --site-url "$REPORT_SITE_URL"
-
-      - name: Upload resource measurements and build metadata
+      - name: Upload release resource measurements and build metadata
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.package }}-${{ matrix.channel }}-resources
+          name: ${{ matrix.package }}-release-resources
           path: |
-            ${{ runner.temp }}/package-build/data/
-            ${{ runner.temp }}/package-build/resources/
-            ${{ runner.temp }}/package-build/metadata.json
-            ${{ runner.temp }}/package-build/*.log
-            ${{ runner.temp }}/package-build/build-command.json
-            ${{ runner.temp }}/package-build/stage-timings.json
+            ${{ runner.temp }}/package-release/data/
+            ${{ runner.temp }}/package-release/resources/
+            ${{ runner.temp }}/package-release/metadata.json
+            ${{ runner.temp }}/package-release/*.log
+            ${{ runner.temp }}/package-release/build-command.json
+            ${{ runner.temp }}/package-release/stage-timings.json
           if-no-files-found: ignore
           retention-days: 90
 
-      - name: Upload report
+      - name: Upload release report
+        if: ${{ !cancelled() && steps.snapshots.outputs.release == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.package }}-${{ matrix.channel }}-report
-          path: ${{ runner.temp }}/package-build/report/site/
+          name: ${{ matrix.package }}-release-report
+          path: ${{ runner.temp }}/package-release/report/site/
+          retention-days: 90
+
+      - name: Upload development resource measurements and build metadata
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.package }}-dev-resources
+          path: |
+            ${{ runner.temp }}/package-dev/data/
+            ${{ runner.temp }}/package-dev/resources/
+            ${{ runner.temp }}/package-dev/metadata.json
+            ${{ runner.temp }}/package-dev/*.log
+            ${{ runner.temp }}/package-dev/build-command.json
+            ${{ runner.temp }}/package-dev/stage-timings.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Upload development report
+        if: ${{ !cancelled() && steps.snapshots.outputs.dev == 'success' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.package }}-dev-report
+          path: ${{ runner.temp }}/package-dev/report/site/
           retention-days: 90
 
   deploy:
@@ -136,13 +163,12 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 60
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         project: [git, cairo, harfbuzz, ninja, libjpeg-turbo, catch2]
-        channel: [release, dev]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -152,34 +178,65 @@ jobs:
           pixi-version: v0.87.0
           environments: native-build
           # All native builds share this environment; only one saves it.
-          cache-write: ${{ matrix.project == 'git' && matrix.channel == 'release' }}
+          cache-write: ${{ matrix.project == 'git' }}
       - name: Install report tools
         run: pixi run -e native-build build
-      - name: Build native snapshot and generate report
+      - name: Build and report native release and development on the same runner
+        id: snapshots
         env:
           PROJECT: ${{ matrix.project }}
-          CHANNEL: ${{ matrix.channel }}
-          REPORT_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/native/${{ matrix.project }}/${{ matrix.channel }}/
+          REPORT_SITE_ROOT: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/native/${{ matrix.project }}
         run: |
-          pixi run -e native-build python -m build_anatomy.ci.native \
-            --project "$PROJECT" --channel "$CHANNEL" --output "$RUNNER_TEMP/native-report" \
-            --site-url "$REPORT_SITE_URL" \
-            --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++
-      - name: Upload native report
+          status=0
+          for channel in release dev; do
+            output="$RUNNER_TEMP/native-$channel"
+            if pixi run -e native-build python -m build_anatomy.ci.native \
+                 --project "$PROJECT" --channel "$channel" --output "$output" \
+                 --site-url "$REPORT_SITE_ROOT/$channel/" \
+                 --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++; then
+              echo "$channel=success" >> "$GITHUB_OUTPUT"
+              # The report and data archive no longer need the object files.
+              rm -rf -- "$output/build"
+            else
+              status=1
+            fi
+          done
+          exit "$status"
+      - name: Upload native release report
+        if: ${{ !cancelled() && steps.snapshots.outputs.release == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: native-${{ matrix.project }}-${{ matrix.channel }}-report
-          path: ${{ runner.temp }}/native-report/run/report/site/
+          name: native-${{ matrix.project }}-release-report
+          path: ${{ runner.temp }}/native-release/run/report/site/
           retention-days: 90
-      - name: Upload build evidence even on failure
+      - name: Upload native release evidence even on failure
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: native-${{ matrix.project }}-${{ matrix.channel }}-data
+          name: native-${{ matrix.project }}-release-data
           path: |
-            ${{ runner.temp }}/native-report/run/data/
-            ${{ runner.temp }}/native-report/*.log
-            ${{ runner.temp }}/native-report/metadata.json
+            ${{ runner.temp }}/native-release/run/data/
+            ${{ runner.temp }}/native-release/*.log
+            ${{ runner.temp }}/native-release/metadata.json
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 90
+      - name: Upload native development report
+        if: ${{ !cancelled() && steps.snapshots.outputs.dev == 'success' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: native-${{ matrix.project }}-dev-report
+          path: ${{ runner.temp }}/native-dev/run/report/site/
+          retention-days: 90
+      - name: Upload native development evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: native-${{ matrix.project }}-dev-data
+          path: |
+            ${{ runner.temp }}/native-dev/run/data/
+            ${{ runner.temp }}/native-dev/*.log
+            ${{ runner.temp }}/native-dev/metadata.json
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 90

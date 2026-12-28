@@ -432,15 +432,12 @@ def test_workflow_matrix_and_dependencies():
     python, meson = jobs["build-report"], jobs["native-report"]
     assert python["strategy"]["matrix"]["package"] == list(PYTHON_SHOWCASE)
     assert meson["strategy"]["matrix"]["project"] == list(NATIVE_SHOWCASE)
-    assert (
-        python["strategy"]["matrix"]["channel"]
-        == meson["strategy"]["matrix"]["channel"]
-        == list(native.CHANNELS)
-    )
-    # Six per group, no architecture/compiler axis or extra demo build.
+    # Pair channels inside each job: the same runner label can allocate different
+    # CPU models to separate jobs, making release/dev timings incomparable.
     assert set(jobs) == {"build-report", "native-report", "deploy"}
-    assert set(python["strategy"]["matrix"]) == {"package", "channel", "include"}
-    assert set(meson["strategy"]["matrix"]) == {"project", "channel"}
+    assert set(python["strategy"]["matrix"]) == {"package", "include"}
+    assert set(meson["strategy"]["matrix"]) == {"project"}
+    assert len(PYTHON_SHOWCASE) + len(NATIVE_SHOWCASE) == 12
     assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 24
     assert (
         python["if"]

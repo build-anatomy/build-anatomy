@@ -658,8 +658,11 @@ so table sorting does not need a CDN connection and works after instant navigati
 ## Release and development reports
 
 **Build Reports** refreshes the [twelve-project showcase](#published-showcase-snapshots)
-in two channels: twelve independent jobs with fresh build directories and
-compiler capture. Native projects use checked-in release/dev pins.
+in two channels. Each of the twelve jobs builds release and development
+sequentially on the same runner, using separate fresh build directories and
+compiler capture. This keeps each comparison on the same CPU model even when
+GitHub assigns different hardware to jobs with the same runner label.
+Native projects use checked-in release/dev pins.
 
 For the three meson-python projects, `release` resolves the latest stable,
 non-yanked source release on PyPI and pins its sdist URL/hash. `dev` resolves the
@@ -678,7 +681,7 @@ and `PACKAGE/dev/`, with both links on each project card. A failed build does
 not replace the last successful report. Original `PACKAGE/` bookmarks point to
 the available release (or development report if no release exists). Older
 unversioned artifacts remain accessible during the transition. Artifacts have
-90-day retention; a full **Build Reports** run refreshes all eighteen reports.
+90-day retention; a full **Build Reports** run refreshes all twenty-four reports.
 
 ### Comparing release and development
 
@@ -695,7 +698,8 @@ measurements and zero baselines have no percentage change.
 
 Changes of **20% or more** in duration, compiler CPU, or peak RSS are highlighted
 for review. These are attention flags, not statistical significance tests: each
-version has only one measurement, on separate runners. Flags require matching
+version has only one measurement. New builds pair both versions on one runner;
+older reports may come from separate runners. Flags require matching
 workflow run/attempt and recorded build environments; stale reports or changed
 compiler/Python/CPU settings still show their measurements but disable flags.
 Differences in isolated build dependencies are called out as another possible

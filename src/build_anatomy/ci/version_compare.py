@@ -264,7 +264,7 @@ def write_version_comparison(
             + "</p>"
             f'<a href="../{channel}/index.html">Full report and trace ↗</a></section>'
         )
-    body += '</div><p class="note">One build per version, on separate CI runners. These are attention flags, not statistical significance tests. Repeat a measurement before drawing conclusions from small differences.</p>'
+    body += '</div><p class="note">One build per version. These are attention flags, not statistical significance tests. Repeat a measurement before drawing conclusions from small differences.</p>'
     for note in notes:
         body += f'<p class="note warning">{escape(note)}</p>'
     body += "<h2>Overall measurements</h2>" + metric_table(
