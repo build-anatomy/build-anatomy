@@ -207,6 +207,9 @@ def build_wheel(
     ]
     start = time.monotonic()
     metadata = None
+    from ..model import new_id
+
+    measurement_id = new_id()
     try:
         if capture:
             from ..capture import capture_build
@@ -288,6 +291,7 @@ def build_wheel(
             if profile == "scikit-build-core" or tool == "ninja"
         }
         evidence = dict(
+            measurement_id=measurement_id,
             tools=tools,
             profile=profile,
             backend=BACKENDS[profile],

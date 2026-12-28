@@ -94,7 +94,10 @@ def run_configured(
     )
     config_path = output / "build-command.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
+    from ..model import new_id
+
     metadata = dict(
+        measurement_id=new_id(),
         schema_version=1,
         kind="native",
         profile=profile,
@@ -189,6 +192,9 @@ def run_configured(
             metadata["timings_s"] = json.loads(
                 (output / "stage-timings.json").read_text()
             )
+        from ..model.context import write_context
+
+        write_context(metadata, output)
         (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
         from ..ci.artifacts import collect_data, archive_build
 

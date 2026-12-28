@@ -60,7 +60,10 @@ def run(
     checkout_started = time.monotonic()
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
+    from ..model import new_id
+
     metadata = dict(
+        measurement_id=new_id(),
         schema_version=1,
         kind="native",
         project=project,
@@ -245,6 +248,9 @@ def run(
         metadata.update(status="failed", error=str(exc))
         raise
     finally:
+        from ..model.context import write_context
+
+        write_context(metadata, output)
         (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
 
 

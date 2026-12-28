@@ -284,11 +284,16 @@ def report(output: Path, site_url: str | None = None) -> None:
     timings["report"] = time.monotonic() - started
     timings_path.write_text(json.dumps(timings, indent=2) + "\n")
     metadata["generated_at"] = datetime.now(timezone.utc).isoformat()
+    from ..model.context import write_context
+
+    write_context(metadata, output)
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     site = output / "report/site"
     # Full per-source flag evidence belongs in downloadable data. Public
     # comparison context only needs the stable environment/profile identity.
-    metadata = {k: v for k, v in metadata.items() if k != "flags"}
+    from ..model.context import verified_release
+
+    metadata = {**metadata, "flags": verified_release(metadata.get("flags", {}))}
     (site / "report-manifest.json").write_text(json.dumps(metadata, indent=2) + "\n")
     (site / "metrics.json").write_text(
         json.dumps(
