@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, fields, is_dataclass
+from copy import deepcopy
 from datetime import datetime
 from functools import cache
 from importlib.resources import files
@@ -64,11 +65,16 @@ def validate_document(name: str, document: dict) -> None:
 
 
 def encode_run(run: BuildRun, *, validate: bool = True) -> dict[str, Any]:
-    result = {
-        k: v
-        for k, v in asdict(run).items()
-        if k not in {"actions", "resources", "dependencies", "targets", "artifacts"}
-    }
+    collections = {"actions", "resources", "dependencies", "targets", "artifacts"}
+    result = {}
+    for item in fields(run):
+        if item.name not in collections:
+            value = getattr(run, item.name)
+            result[item.name] = (
+                asdict(value)
+                if is_dataclass(value) and not isinstance(value, type)
+                else deepcopy(value)
+            )
     if validate:
         validate_document("run", result)
     return result

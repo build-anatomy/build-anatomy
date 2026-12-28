@@ -164,6 +164,11 @@ def attach_resources(
             "id": record["id"],
             "association": "unmatched",
             "reason": "no-matching-execution",
+            "evidence": {
+                key: record[key]
+                for key in ("output_signature", "started_ns", "ended_ns", "exit_code")
+                if key in record
+            },
             "compiler_cpu_ns": round(
                 (record.get("user_s", 0) + record.get("system_s", 0)) * 1_000_000_000
             )

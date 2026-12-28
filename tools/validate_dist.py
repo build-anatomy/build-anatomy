@@ -222,6 +222,10 @@ def smoke_install(
             "-c",
             "import importlib.metadata as m; import pathlib, sys; "
             "import build_anatomy as b; "
+            "from build_anatomy.model import BuildRun; "
+            "from build_anatomy.storage import encode_run, decode_run; "
+            "assert decode_run(encode_run(BuildRun())).id; "
+            "assert 'pyarrow' not in sys.modules; "
             f"assert m.version('build-anatomy') == b.__version__ == {version!r}; "
             "assert pathlib.Path(b.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix)); "
             "assert m.distribution('build-anatomy').read_text('direct_url.json') is not None",
@@ -285,6 +289,25 @@ def smoke_install(
             == (ROOT / "src/build_anatomy" / source).read_bytes(),
             f"Report resource differs: {target}",
         )
+
+    archive = work / "portable-run"
+    run([cli, "save", "--build-dir", str(fixture), "--output", str(archive)], work, env)
+    shutil.rmtree(fixture)
+    run([cli, "validate", str(archive)], work, env)
+    run([cli, "analyze", "--run", str(archive)], work, env)
+    run(
+        [
+            cli,
+            "report",
+            "--run",
+            str(archive),
+            "--output-dir",
+            str(work / "replay"),
+            "--no-graph",
+        ],
+        work,
+        env,
+    )
 
 
 def main() -> None:

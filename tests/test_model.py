@@ -93,3 +93,12 @@ def test_scopes_and_missing_resource_values():
         action_totals([Action("reused", state="reused")], [])["executor_elapsed_ns"]
         is None
     )
+
+
+def test_source_resolution_date_is_not_measurement_time():
+    from build_anatomy.model.context import from_metadata
+
+    metadata = {"resolved_at": "2026-12-01T10:00:00+00:00"}
+    assert from_metadata(metadata).measured_at is None
+    metadata["started_ns"] = 1_000_000_000
+    assert from_metadata(metadata).measured_at == "1970-01-01T00:00:01+00:00"

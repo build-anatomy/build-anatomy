@@ -28,6 +28,9 @@ dependencies = [
     "zensical>=0.1.7",
 ]
 
+[project.optional-dependencies]
+parquet = ["pyarrow>=20"]
+
 [project.scripts]
 build-anatomy = "build_anatomy.cli:main"
 

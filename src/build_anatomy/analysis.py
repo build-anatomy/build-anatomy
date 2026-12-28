@@ -8,11 +8,12 @@ from typing import Any
 
 @dataclass
 class BuildAnalysis:
+    end_to_end_ns: int | None = None
     run_id: str | None = None
     observation_digest: str | None = None
     definition: str = "build-anatomy.analysis/1"
     # Timing analysis (from .ninja_log)
-    total_build_time: float = 0.0
+    total_build_time: float | None = None
     total_targets: int = 0
     slowest_targets: list[dict[str, Any]] = field(default_factory=list)
     resource_summary: dict[str, int] | None = None
@@ -98,7 +99,7 @@ def analyze_observations(
         report.wheel_size_bytes = report.wheel_contents["wheel_bytes"]
 
     if log_analysis:
-        report.total_build_time = log_analysis.get("total_time", 0.0)
+        report.total_build_time = log_analysis.get("total_time")
         report.total_targets = log_analysis.get("total_targets", 0)
         report.slowest_targets = log_analysis.get("slowest_targets", [])
         report.resource_summary = log_analysis.get("resource_summary")

@@ -44,6 +44,9 @@
         "string",
         "null"
       ]
+    },
+    "evidence": {
+      "type": "object"
     }
   },
   "required": [
@@ -54,6 +57,7 @@
     "peak_process_rss_bytes",
     "scope",
     "association",
-    "reason"
+    "reason",
+    "evidence"
   ]
 }

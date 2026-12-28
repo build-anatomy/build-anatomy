@@ -280,7 +280,12 @@ def analyze(
         results = analyze_build_log(ninja_log_path)
 
     console.print(f"\n[bold]Build Analysis for:[/bold] {ninja_log_path}")
-    console.print(f"[bold]Total build time:[/bold] {results['total_time']:.2f}s")
+    duration = (
+        f"{results['total_time']:.2f}s"
+        if results["total_time"] is not None
+        else "unavailable"
+    )
+    console.print(f"[bold]Total build time:[/bold] {duration}")
     console.print(f"[bold]Total targets:[/bold] {results['total_targets']}")
 
     if build_ninja_path:

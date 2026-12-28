@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-import pandas as pd
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 from . import Action, ResourceObservation, Dependency
 
@@ -85,6 +88,8 @@ def collect_actions(frame: pd.DataFrame | None, timing: dict | None, ninja=None)
 
 
 def action_frame(actions: list[Action]) -> pd.DataFrame:
+    import pandas as pd
+
     rows = []
     for number, action in enumerate(actions):
         if action.start_ns is None or action.end_ns is None:

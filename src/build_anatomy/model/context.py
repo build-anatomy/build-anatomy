@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..storage import encode_run
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import platform
 from typing import Any
@@ -36,12 +37,18 @@ def from_metadata(metadata: dict[str, Any]) -> BuildRun:
         architecture=env.get("architecture"),
         cpu_model=model,
         available_cpus=env.get("cpu_count"),
+        memory_bytes=env.get("memory_bytes"),
     )
     # Do not silently equate the build and output machine for a cross build.
     output = metadata.get("output_machine") or {}
+    measured_at = metadata.get("measured_at")
+    if measured_at is None and isinstance(metadata.get("started_ns"), int):
+        measured_at = datetime.fromtimestamp(
+            metadata["started_ns"] / 1e9, timezone.utc
+        ).isoformat()
     run = BuildRun(
         id=metadata.setdefault("measurement_id", new_id()),
-        measured_at=metadata.get("measured_at") or metadata.get("resolved_at"),
+        measured_at=measured_at,
         status=metadata.get("status", "unknown")
         if metadata.get("status") in {"running", "success", "failed", "cancelled"}
         else "unknown",

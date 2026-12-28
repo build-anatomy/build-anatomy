@@ -41,7 +41,7 @@ class BuildReport:
     generated_at: datetime = field(default_factory=datetime.now)
 
     # Timing analysis (from .ninja_log)
-    total_build_time: float = 0.0
+    total_build_time: float | None = 0.0
     total_targets: int = 0
     slowest_targets: list[dict[str, Any]] = field(default_factory=list)
     resource_summary: dict[str, int] | None = None
@@ -251,7 +251,7 @@ class SummarySection:
             (
                 "time",
                 "Build duration",
-                f"{report.total_build_time:.2f}s",
+                f"{report.total_build_time:.2f}s" if report.total_targets else "—",
                 "Elapsed build time",
                 "timing.html",
             ),
@@ -528,7 +528,9 @@ class TimingSection:
         lines = [
             "# Command timings",
             "",
-            f"Total build time: **{report.total_build_time:.2f}s**",
+            f"Total build time: **{report.total_build_time:.2f}s**"
+            if report.total_targets and report.total_build_time is not None
+            else "Total build time: **unavailable** (no common measured interval).",
             "",
             f"Total commands: **{report.total_targets}**",
             "",
