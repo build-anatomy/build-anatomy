@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/extension.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]+/[1-9][0-9]*$"
+    },
+    "producer": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+}

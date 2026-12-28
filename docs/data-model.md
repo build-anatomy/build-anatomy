@@ -51,3 +51,46 @@ Artifact extensions can carry stage-specific analyses such as Bloaty sections
 Native and Python projections accept saved sizes. Tests cover original sizes after
 cleanup, aliases, duplicate basenames, missing outputs, exact installs and stripped
 wheel members. Focused tests (30), lint, formatting and type checks passed.
+
+Portable archive workflow (stage 4):
+
+```sh
+build-anatomy save --build-dir BUILD --resources RESOURCES --wheel PACKAGE.whl --output RUN
+build-anatomy validate RUN
+build-anatomy analyze --run RUN
+build-anatomy graph --run RUN --format dot
+build-anatomy report --run RUN -o REPORT
+```
+
+`--resources` and `--wheel` are optional. Save before cleaning outputs. Python
+callers use `pipeline.read_inputs()`, `storage.archive.save(snapshot.run, path)`,
+`pipeline.read_run(path)`, `pipeline.analyze()` and `pipeline.render()`.
+
+An archive contains `run.json`, `summary.json`, five compressed record collections
+(actions, resources, dependencies, targets, artifacts) and `extensions.jsonl.gz`.
+The latter stores versioned parsed backend observations, compiler settings,
+discovered headers and optional binary inspection results. It contains no binaries.
+The inventory records schemas, encodings, counts and SHA256 digests. The canonical
+observation fingerprint excludes derived summaries and archive compression.
+Archives are private: compiler arguments and recorded roots can contain sensitive
+paths. Public comparison exports are separate. Optional `evidence/` and `analyses/`
+are not consulted by core validation or replay. Embedded compiler time traces
+require optional original evidence; the Ninja executor timeline does not.
+
+Writes stage into a new directory before rename; existing destinations are never
+overwritten. Validation uses packaged schemas offline, rejects unknown versions,
+checks reciprocal resource associations and graph/artifact references, and guards
+JSONL decompression (64 MiB per line, 512 MiB per collection). It never executes
+archive commands or follows inventory symlinks. Partial runs retain null timings,
+sizes and CPU values. Importing raw evidence again is a new import attempt; saving
+and loading an existing normalized run preserves its identity.
+
+Stage 4 verification: existing FreeType, Ninja, PyWavelets and PyZMQ builds passed
+semantic replay with original-file access denied, covering metrics, headers,
+parallelism, diagnostics and wheel attribution. Archive sizes for these small
+builds were 29,611; 49,927; 26,392; and 16,218 bytes, respectively (before the final
+fingerprint implementation; equal-length digests do not change these sizes).
+Offline native Meson/CMake and scikit-build-core fixtures also delete their build
+outputs and compare saved observations. No additional upstream build was run.
+Tests exercise corrupt checksums, truncated records, versions, counts, references,
+run identity, partial data and failed atomic writes.

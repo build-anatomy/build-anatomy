@@ -161,7 +161,14 @@ def summarize_units(units: list[dict], ids: list[int]) -> dict:
 
 
 def analyze_headers(
-    build_dir, build, measurements, extensions, metadata=None, native_targets=None
+    build_dir,
+    build,
+    measurements,
+    extensions,
+    metadata=None,
+    native_targets=None,
+    *,
+    observations=None,
 ) -> dict | None:
     """Compute invalidation reachability, counting each native command once.
 
@@ -191,7 +198,11 @@ def analyze_headers(
     # for archived builds without a compilation database.
     sources = {}
     try:
-        records = json.loads((Path(build_dir) / "compile_commands.json").read_text())
+        records = (
+            (observations.get("compile_commands") or [])
+            if observations is not None
+            else json.loads((Path(build_dir) / "compile_commands.json").read_text())
+        )
         for entry in records:
             if entry.get("output") and entry.get("file"):
                 directory = entry.get("directory", paths.build)

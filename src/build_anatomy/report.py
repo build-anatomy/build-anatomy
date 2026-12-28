@@ -76,6 +76,7 @@ class BuildReport:
     graph_svg_path: Path | None = None
     trace_json_path: Path | None = None
     timeline_png_path: Path | None = None
+    trace_events: list[dict] | None = None
 
     @classmethod
     def from_analysis(
@@ -89,6 +90,7 @@ class BuildReport:
         log_df=None,
         metadata=None,
         profile="auto",
+        run=None,
     ) -> "BuildReport":
         """Create a BuildReport from analysis results.
 
@@ -110,7 +112,32 @@ class BuildReport:
         report = cls(
             title=title, build_dir=build_dir, wheel_path=wheel_path, metadata=metadata
         )
-        if wheel_path is not None:
+        observations = None
+        outputs = None
+        if run is not None:
+            from .model.artifacts import output_measurements
+            from .wheel_size import analyze_members, category
+
+            outputs = output_measurements(run.artifacts)
+            observations = run.extensions["build-anatomy/1"]["data"]
+            wheel = next((a for a in run.artifacts if a.kind == "wheel"), None)
+            if wheel is not None:
+                report.wheel_contents = analyze_members(
+                    wheel.path,
+                    wheel.file_bytes,
+                    [
+                        dict(
+                            path=a.path,
+                            installed_bytes=a.file_bytes,
+                            wheel_bytes=a.compressed_bytes,
+                            category=category(a.path),
+                        )
+                        for a in run.artifacts
+                        if a.container_id == wheel.id
+                    ],
+                )
+                report.wheel_size_bytes = wheel.file_bytes
+        elif wheel_path is not None:
             from .wheel_size import analyze_wheel
 
             report.wheel_contents = analyze_wheel(wheel_path)
@@ -123,7 +150,8 @@ class BuildReport:
             report.resource_summary = log_analysis.get("resource_summary")
 
         if (
-            build_dir
+            run is None
+            and build_dir
             and ninja_build is not None
             and (build_dir / "build.ninja").exists()
         ):
@@ -131,7 +159,9 @@ class BuildReport:
 
             load_dependencies(build_dir, ninja_build)
 
-        if log_df is not None or (build_dir and (build_dir / ".ninja_log").exists()):
+        if log_df is not None or (
+            run is None and build_dir and (build_dir / ".ninja_log").exists()
+        ):
             from .analyzer import parse_ninja_log
             from .parallelism import analyze_parallelism
 
@@ -146,7 +176,16 @@ class BuildReport:
                 else (log_analysis or {}).get("ninja_jobs"),
             )
 
-        if build_dir:
+        if outputs is not None:
+            for name, item in outputs.items():
+                if item["size_bytes"] is not None and (
+                    report.largest_output is None
+                    or item["size_bytes"] > report.largest_output["size_bytes"]
+                ):
+                    report.largest_output = dict(
+                        name=name, size_bytes=item["size_bytes"]
+                    )
+        elif build_dir:
             # Commands can produce several outputs. Inspect each actual file in
             # this build, including archives and objects, rather than only modules.
             for target in report.slowest_targets:
@@ -171,7 +210,7 @@ class BuildReport:
         report.profile = resolve_profile(profile, metadata, ninja_build, wheel_path)
         if metadata is not None:
             report.native_analysis = analyze_targets(
-                metadata, ninja_build, report.slowest_targets
+                metadata, ninja_build, report.slowest_targets, outputs=outputs
             )
         report.extension_modules = project_extensions(
             metadata,
@@ -182,6 +221,7 @@ class BuildReport:
             report.profile,
             explicit_python=profile == "meson-python",
             wheel_contents=report.wheel_contents,
+            outputs=outputs,
         )
 
         if metadata is not None:
@@ -203,10 +243,11 @@ class BuildReport:
             wheel_path,
             report.native_analysis,
             metadata,
+            observations=observations,
         )
         from .header_exposure import analyze_headers
 
-        if build_dir and (build_dir / "build.ninja").exists():
+        if build_dir and (run is not None or (build_dir / "build.ninja").exists()):
             report.header_exposure = analyze_headers(
                 build_dir,
                 ninja_build,
@@ -214,11 +255,12 @@ class BuildReport:
                 report.extension_modules,
                 metadata,
                 (report.native_analysis or {}).get("targets", []),
+                observations=observations,
             )
         if (
             build_dir
             and ninja_build is not None
-            and (build_dir / "build.ninja").exists()
+            and (run is not None or (build_dir / "build.ninja").exists())
         ):
             from .impact import build_impact_index
 

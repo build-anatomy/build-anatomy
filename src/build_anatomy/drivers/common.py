@@ -151,6 +151,8 @@ def run_configured(
         report_started = time.monotonic()
         from ..pipeline import BuildInputs, read_inputs, analyze, metrics, render
 
+        from ..model.context import from_metadata
+
         snapshot = read_inputs(
             BuildInputs(
                 build_dir,
@@ -158,6 +160,7 @@ def run_configured(
                 profile=profile,
                 settings=settings or {},
                 ninja_jobs=jobs,
+                context=from_metadata(metadata),
             )
         )
         report = analyze(

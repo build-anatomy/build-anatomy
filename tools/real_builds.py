@@ -160,6 +160,57 @@ def diagnostics(output: Path) -> None:
                 budget -= len(content)
 
 
+def verify_portable(snapshot, output: Path) -> dict:
+    """Replay the same build with access to original files explicitly denied.
+
+    Real-build directories may belong to a developer. Never remove them for a
+    test: use a temporary relocated archive and guard every original file open.
+    Offline fixture tests additionally delete their own original build tree.
+    """
+    import tempfile
+    from unittest.mock import patch
+    from build_anatomy.pipeline import read_run
+    from build_anatomy.storage.archive import save
+
+    expected = analyze(snapshot)
+    original_open = Path.open
+    roots = [Path(snapshot.metadata.paths.local)]
+    if snapshot.metadata.paths.source:
+        roots.append(Path(snapshot.metadata.paths.source))
+    wheel = snapshot.inputs.wheel
+
+    def guarded_open(path, *args, **kwargs):
+        if any(path.is_relative_to(root) for root in roots) or path == wheel:
+            raise AssertionError(f"Replay attempted to read original input: {path}")
+        return original_open(path, *args, **kwargs)
+
+    with tempfile.TemporaryDirectory(prefix="portable-", dir=output) as temp:
+        archive = save(snapshot.run, Path(temp) / "archive")
+        moved = Path(temp) / "relocated"
+        archive.rename(moved)
+        size = sum(p.stat().st_size for p in moved.iterdir())
+        with (
+            patch.object(Path, "open", guarded_open),
+            patch(
+                "subprocess.run",
+                side_effect=AssertionError("Replay executed a process"),
+            ),
+        ):
+            replay = read_run(moved)
+            actual = analyze(replay)
+            assert metrics(actual) == metrics(expected)
+            for key in (
+                "parallelism",
+                "header_exposure",
+                "diagnostics",
+                "wheel_contents",
+                "largest_output",
+            ):
+                assert getattr(actual, key) == getattr(expected, key), key
+            assert replay.run.id == snapshot.run.id
+    return dict(status="passed", archive_bytes=size, actions=len(snapshot.run.actions))
+
+
 def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
     pin = pins()[project]
     output = output.resolve()
@@ -262,6 +313,11 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
         check_metrics(
             json.loads((site / "metrics.json").read_text())["metrics"], profile, project
         )
+        if native:
+            snapshot = read_inputs(
+                BuildInputs(build, output / "run/resources", profile=profile)
+            )
+        summary["portable_replay"] = verify_portable(snapshot, output)
         summary["status"] = "success"
         summary["report"] = str(site / "index.html")
         return 0

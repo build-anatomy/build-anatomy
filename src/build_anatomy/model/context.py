@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from ..storage import encode_run
 import json
 from pathlib import Path
 import platform
@@ -96,5 +96,7 @@ def from_metadata(metadata: dict[str, Any]) -> BuildRun:
 
 def write_context(metadata: dict[str, Any], output: Path) -> BuildRun:
     run = from_metadata(metadata)
-    (output / "run-context.json").write_text(json.dumps(asdict(run), indent=2) + "\n")
+    (output / "run-context.json").write_text(
+        json.dumps(encode_run(run, validate=False), indent=2) + "\n"
+    )
     return run
