@@ -9,7 +9,6 @@ from __future__ import annotations
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import os
 import re
 import zipfile
 from threading import Thread
@@ -111,18 +110,6 @@ def report_url(report_data, tmp_path_factory: pytest.TempPathFactory):
         server.shutdown()
         server.server_close()
         thread.join()
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with playwright.sync_playwright() as driver:
-        # Allow a preinstalled Chromium when the Playwright download host is
-        # unavailable. CI uses Playwright's matching browser by default.
-        browser = driver.chromium.launch(
-            executable_path=os.environ.get("BUILD_ANATOMY_CHROMIUM"),
-        )
-        yield browser
-        browser.close()
 
 
 def row_names(table) -> list[str]:

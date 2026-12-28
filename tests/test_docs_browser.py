@@ -3,13 +3,13 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import posixpath
+import re
 from threading import Thread
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
-from tests.test_report_browser import browser as browser  # noqa: E402
 from tests.test_native_catalog import catalog_entries  # noqa: E402
 from build_anatomy.ci.landing import write_landing  # noqa: E402
 from tools.docs import build, install  # noqa: E402
@@ -103,6 +103,14 @@ def test_documentation_journey(browser, documentation_url, width):
         page.locator(".pr-card").click()
         expect(page.get_by_role("heading", level=1)).to_have_text("Example report")
         page.get_by_role("link", name="All projects").click()
+        page.get_by_role("navigation", name="Main navigation").get_by_role(
+            "link", name="Documentation", exact=True
+        ).click()
+        expect(page.get_by_role("heading", level=1)).to_have_text(
+            "Build Anatomy documentation"
+        )
+        assert page.url == documentation_url + "docs/"
+        page.goto(documentation_url)
         page.get_by_role("link", name="Analyze your build", exact=True).click()
         expect(page.get_by_role("heading", level=1)).to_have_text(
             "Generate your first report"
@@ -128,9 +136,9 @@ def test_documentation_journey(browser, documentation_url, width):
             "data-md-color-scheme", "default"
         )
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.locator(
-            'button.md-search__button:visible, label[for="__search"]:visible'
-        ).first.click()
+        # The desktop button's CSS shortcut hint contributes to its accessible
+        # name ("Search Ctrl+K" or "Search ⌘K"); mobile has just "Search".
+        page.get_by_role("button", name=re.compile(r"^Search\b")).click()
         page.get_by_role("combobox", name="Search", exact=True).fill("rebuild exposure")
         # Assert a search result, not a sidebar link that was already present.
         expect(
