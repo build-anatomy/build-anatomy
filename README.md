@@ -269,10 +269,21 @@ reports contain compatible measurements. Native comparisons
 show command duration, compiler CPU and peak RSS; wheel and extension-module
 metrics apply only to Python projects.
 
-**Build Reports** runs 24 fresh Linux ARM64 builds on default-branch pushes and
-full manual dispatches. Select **native_demos** for a twelve-job native-only
-refresh. External builds are skipped on pull requests; the offline native fixture
-is tested in the regular CI workflow. Publication waits for both matrices and
+**Build Reports** runs 24 fresh Linux ARM64 builds every Tuesday at 04:23 UTC
+and on full manual dispatches. Release and dev share one runner per project
+(12 jobs). Select **native_demos** for a native-only refresh (six jobs, 12 builds).
+Ordinary main pushes and pull requests do not compile the showcase or deploy Pages.
+A main push therefore does **not** update the public site. To force a refresh,
+open **Actions → Build Reports → Run workflow**, select the default branch and
+leave **native_demos** unchecked, or run:
+
+```bash
+gh workflow run build-reports.yml --ref main
+```
+
+Overlapping refreshes queue rather than interrupt a publication. Report and data
+artifacts retain their 90-day lifetime; missing slots and reports older than two
+weeks produce publication warnings. The offline fixtures remain in regular CI. Publication waits for both matrices and
 retains each project's latest successful artifacts, including after partial
 failures or native-only refreshes. The separate PR comparison workflow remains
 **meson-python only**.
@@ -803,7 +814,7 @@ artifacts expire and the next publication runs. The publisher checks the
 originating repository, default branch, event, and workflow for every artifact;
 it extracts static files and never executes artifact scripts or PR code.
 The build jobs have read-only permissions; only the dependent deployment job
-can deploy. Deployment runs only for default-branch push/manual builds, including
+can deploy. Deployment runs only for default-branch scheduled catalog or manual builds, including
 partial build failures, and is skipped for pull-request validation and cancelled
 runs. The publisher accepts completed historical runs and the explicitly supplied
 current run, whose build jobs have finished but whose deployment is still active.

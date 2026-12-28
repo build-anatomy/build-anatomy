@@ -1,7 +1,7 @@
 """Rebuild the Pages catalog from retained artifacts, without executing them.
 
 The publisher is a dependent job in the build workflow. It only accepts
-artifacts from our own default-branch push/manual workflows. PR code runs in
+artifacts from our own default-branch catalog and manual PR workflows. PR code runs in
 the separate build job, which has neither Pages permissions nor access to
 publication credentials.
 """
@@ -9,6 +9,7 @@ publication credentials.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
 import math
 from pathlib import Path, PurePosixPath
@@ -61,11 +62,18 @@ def trusted_run(
         and run.get("id") == current_run_id
         and run.get("status") == "in_progress"
     )
+    # Historical catalog pushes remain usable until retention expires. Schedule
+    # is intentionally *not* a global event permission for artifact producers.
+    events = {
+        "build-reports.yml": {"push", "workflow_dispatch", "schedule"},
+        "pr-reports.yml": {"workflow_dispatch"},
+    }.get(workflow, set())
     return (
-        (run.get("head_repository") or {}).get("full_name", "").lower()
+        run.get("conclusion") != "cancelled"
+        and (run.get("head_repository") or {}).get("full_name", "").lower()
         == repository.lower()
         and run.get("head_branch") == branch
-        and run.get("event") in ("push", "workflow_dispatch")
+        and run.get("event") in events
         and run.get("path") == f".github/workflows/{workflow}"
         and ready
     )
@@ -348,6 +356,22 @@ def publish(
         raise ValueError(
             "No eligible reports; refusing to replace the published site with an empty catalog"
         )
+    expected = {f"{p}/{c}" for p in PACKAGES for c in ("release", "dev")} | {
+        f"native/{p}/{c}" for p in NATIVE_PROJECTS for c in ("release", "dev")
+    }
+    missing = expected - {r["path"] for r in reports}
+    if missing:
+        print(
+            "WARNING: Missing catalog slots (no retained valid report): "
+            + ", ".join(sorted(missing))
+        )
+    cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+    for entry in reports:
+        created = entry.get("created_at")
+        if created and datetime.fromisoformat(created.replace("Z", "+00:00")) < cutoff:
+            print(
+                f"WARNING: Stale report {entry['path']} (artifact created {created}); refresh Build Reports."
+            )
     # Preserve old /package/ bookmarks, while each channel has a distinct site.
     for package in PACKAGES:
         channels = {r["channel"] for r in reports if r.get("package") == package}

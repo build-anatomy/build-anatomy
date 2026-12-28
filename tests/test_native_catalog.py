@@ -240,10 +240,11 @@ def test_native_artifact_allowlist_excludes_evidence_and_old_demos():
         assert native_artifact(name) is None
 
 
+@pytest.mark.parametrize("event", ["schedule", "workflow_dispatch", "push"])
 @pytest.mark.parametrize("project", ["git", "ninja"])
 @pytest.mark.parametrize("current_kind", ["native", "python", "pr"])
 def test_partial_refresh_preserves_reports_and_falls_back(
-    tmp_path, current_kind, project
+    tmp_path, current_kind, project, event
 ):
     # Native-only refresh, then ordinary Python/PR publication: all retained
     # successful sites survive. Malformed newer reports never shadow older ones.
@@ -315,6 +316,7 @@ def test_partial_refresh_preserves_reports_and_falls_back(
             )
             return workflow_run(workflow) | {
                 "id": run_id,
+                "event": "workflow_dispatch" if workflow == "pr-reports.yml" else event,
                 "status": "in_progress" if run_id == 44 else "completed",
             }
 
@@ -441,9 +443,12 @@ def test_workflow_matrix_and_dependencies():
     assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 24
     assert (
         python["if"]
-        == "github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || !inputs.native_demos)"
+        == "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.native_demos)"
     )
-    assert meson["if"] == "github.event_name != 'pull_request'"
+    assert (
+        meson["if"]
+        == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+    )
     assert len(NATIVE_SHOWCASE) * 2 == 12  # native-only dispatch
     assert set(jobs["deploy"]["needs"]) == {"build-report", "native-report"}
     assert "needs.native-report.result != 'skipped'" in jobs["deploy"]["if"]
