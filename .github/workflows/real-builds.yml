@@ -1,0 +1,65 @@
+name: Real Builds
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Superseded PR revisions are disposable; pushes and manual runs are independent.
+concurrency:
+  group: real-builds-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  smoke:
+    name: ${{ matrix.project }} (${{ matrix.profile }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: freetype, profile: meson, environment: native-build, report-environment: native-build, environments: native-build}
+          - {project: ninja, profile: cmake, environment: native-build, report-environment: native-build, environments: native-build}
+          - {project: pywavelets, profile: meson-python, environment: build-deps, report-environment: default, environments: 'default build-deps'}
+          - {project: pyzmq, profile: scikit-build-core, environment: cmake-wheel, report-environment: default, environments: 'default cmake-wheel'}
+    steps:
+      # Default checkout tests the PR merge commit, including for forks.
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.87.0
+          environments: ${{ matrix.environments }}
+          # Reuse locked tools, never upstream objects or target wheels. Avoid
+          # competing writers, including concurrent showcase refreshes.
+          cache-write: false
+      - name: Install checked-out Build Anatomy
+        env:
+          REPORT_ENV: ${{ matrix.report-environment }}
+        run: pixi run -e "$REPORT_ENV" build
+      - name: Build, capture and validate the pinned release
+        env:
+          PROJECT: ${{ matrix.project }}
+          BUILD_ENV: ${{ matrix.environment }}
+          REPORT_ENV: ${{ matrix.report-environment }}
+        run: |
+          pixi run -e "$BUILD_ENV" "$PWD/.pixi/envs/$REPORT_ENV/bin/python" \
+            tools/real_builds.py --project "$PROJECT" --output "$RUNNER_TEMP/smoke" \
+            --python "$PWD/.pixi/envs/$BUILD_ENV/bin/python" \
+            --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++
+      - name: Upload small failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: smoke-${{ matrix.project }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/smoke/diagnostics/
+          if-no-files-found: ignore
+          retention-days: 7

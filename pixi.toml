@@ -21,6 +21,7 @@ graph = "build-anatomy graph"
 report = "build-anatomy report"
 cmake-smoke = { cmd = "pytest tests/test_cmake_driver.py -q", depends-on = ["build"] }
 scikit-build-smoke = { cmd = "pytest tests/test_wheel_driver.py -q", depends-on = ["build"] }
+real-build = "python tools/real_builds.py"
 native-smoke = { cmd = "pytest tests/test_native_driver.py -q", depends-on = ["build"] }
 
 [dependencies]

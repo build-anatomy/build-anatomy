@@ -15,6 +15,7 @@ Use `pixi run` for all development tasks:
 - `pixi run -e native-build cmake-smoke` - Build/replay the offline CMake fixture
 - `pixi run -e wheel-smoke scikit-build-smoke` - Build/replay the offline Python wheel fixture
 - `pixi run -e native-build native-smoke` - Build the offline native Meson fixture, with and without capture
+- `pixi run -e native-build real-build --project freetype --output /tmp/freetype-smoke` - Networked pinned integration check (fresh output required)
 - `pixi run format` - Format code with ruff
 - `pixi run -e browser-tests install-browser` - Install Chromium for UI tests
 - `pixi run -e browser-tests test-browser` - Test report sorting and navigation
@@ -97,3 +98,15 @@ also keeps the existing online zizmor audit and annotations.
 
 Release preparation and maintainer-only publishing steps are documented in
 [docs/releasing.md](docs/releasing.md). Never hand-edit the Actions lockfile.
+
+## CI ownership
+
+- `ci.yml` retains deterministic unit, lint, type, distribution, browser and offline
+  build/replay checks. Keep its fixtures network-free.
+- `real-builds.yml` runs four pinned real upstream builds on PRs/main and manual
+  dispatch. `tools/real-builds.toml` is core test data; its helper uses generic
+  drivers/pipeline and must remain usable without the showcase catalog.
+- `build-reports.yml` refreshes the showcase weekly or manually. Main pushes do
+  not refresh Pages. `pr-reports.yml` remains a separate manual PR comparison.
+- Real-build artifacts are failure diagnostics only and must never be accepted
+  by the privileged publisher, regardless of their filenames.
