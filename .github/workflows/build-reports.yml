@@ -56,6 +56,11 @@ jobs:
         with:
           pixi-version: v0.87.0
           environments: default ${{ matrix.wheel-environment }}
+          # Share caches across projects/channels, with one writer per
+          # environment set: NumPy for build-deps, PyZMQ for cmake-wheel.
+          cache-write: >-
+            ${{ matrix.channel == 'release' &&
+                (matrix.package == 'numpy' || matrix.package == 'pyzmq') }}
 
       - name: Install build-anatomy
         run: pixi run build
@@ -146,6 +151,8 @@ jobs:
         with:
           pixi-version: v0.87.0
           environments: native-build
+          # All native builds share this environment; only one saves it.
+          cache-write: ${{ matrix.project == 'git' && matrix.channel == 'release' }}
       - name: Install report tools
         run: pixi run -e native-build build
       - name: Build native snapshot and generate report

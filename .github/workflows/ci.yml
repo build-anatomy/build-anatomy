@@ -43,6 +43,8 @@ jobs:
         with:
           pixi-version: v0.87.0
           environments: default
+          # Ruff saves the same environment cache; this job only restores it.
+          cache-write: false
 
       - name: Type check
         run: pixi run typecheck
