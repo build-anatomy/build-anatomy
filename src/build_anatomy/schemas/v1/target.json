@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/target.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outputs",
+    "sources",
+    "dependencies",
+    "install_paths",
+    "id",
+    "name",
+    "kind",
+    "subproject",
+    "defined_in",
+    "installed",
+    "compile_groups",
+    "link_groups"
+  ],
+  "properties": {
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "install_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "subproject": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "defined_in": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "installed": {
+      "type": "boolean"
+    },
+    "compile_groups": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "link_groups": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

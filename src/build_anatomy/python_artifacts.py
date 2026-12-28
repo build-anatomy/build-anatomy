@@ -141,7 +141,9 @@ def read_install_rules(data, config, read):
         )
 
 
-def cmake_extensions(metadata, native, build, build_dir, wheel_contents, log_df=None):
+def cmake_extensions(
+    metadata, native, build, build_dir, wheel_contents, log_df=None, *, outputs=None
+):
     from .analyzer import _extract_module_name
 
     work = {t["id"]: t for t in (native or {}).get("targets", [])}
@@ -163,14 +165,14 @@ def cmake_extensions(metadata, native, build, build_dir, wheel_contents, log_df=
             rules[metadata.paths.output(rule["output"])].add(key)
     # The full build-relative output can itself be a wheel-relative path. This
     # fallback is exact; it cannot confuse pkg_a/mod.so with pkg_b/mod.so.
-    outputs = set(owners)
+    output_paths = set(owners)
     if build is not None:
-        outputs.update(
+        output_paths.update(
             metadata.paths.output(o) for s in build.build_statements for o in s.outputs
         )
     candidates = defaultdict(list)
     unclassified = []
-    for output in sorted(outputs):
+    for output in sorted(output_paths):
         if not output.endswith((".so", ".pyd")):
             continue
         keys = rules.get(output, set())
@@ -210,10 +212,16 @@ def cmake_extensions(metadata, native, build, build_dir, wheel_contents, log_df=
                     relevant.drop_duplicates("command_id")["duration_ms"].sum() / 1000
                 )
             size = None
-            try:
-                size = metadata.paths.local_file(output).stat().st_size / 2**20
-            except OSError:
-                pass
+            if outputs is not None:
+                observed = outputs.get(metadata.paths.output(output), {}).get(
+                    "size_bytes"
+                )
+                size = observed / 2**20 if observed is not None else None
+            else:
+                try:
+                    size = metadata.paths.local_file(output).stat().st_size / 2**20
+                except OSError:
+                    pass
             candidates[key].append(
                 dict(
                     name=_extract_module_name(key),

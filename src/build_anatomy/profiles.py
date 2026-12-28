@@ -48,12 +48,13 @@ def project_extensions(
     *,
     explicit_python=False,
     wheel_contents=None,
+    outputs=None,
 ):
     if profile == "scikit-build-core" and metadata is not None:
         from .python_artifacts import cmake_extensions
 
         return cmake_extensions(
-            metadata, native, build, build_dir, wheel_contents, log_df
+            metadata, native, build, build_dir, wheel_contents, log_df, outputs=outputs
         )
     if profile != "meson-python":
         return []
@@ -62,7 +63,9 @@ def project_extensions(
     if metadata is None or not metadata.targets_available:
         # Explicit Python context permits the historical untagged-name fallback.
         return (
-            analyze_extension_modules(build, log_df, build_dir, metadata)
+            analyze_extension_modules(
+                build, log_df, build_dir, metadata, outputs=outputs
+            )
             if build is not None and log_df is not None
             else []
         )
@@ -90,10 +93,16 @@ def project_extensions(
             if Path(output).suffix not in {".so", ".pyd"}:
                 continue
             size = None
-            try:
-                size = metadata.paths.local_file(output).stat().st_size / 2**20
-            except OSError:
-                pass
+            if outputs is not None:
+                observed = outputs.get(metadata.paths.output(output), {}).get(
+                    "size_bytes"
+                )
+                size = observed / 2**20 if observed is not None else None
+            else:
+                try:
+                    size = metadata.paths.local_file(output).stat().st_size / 2**20
+                except OSError:
+                    pass
             item = work.get(target.id)
             result.append(
                 dict(

@@ -128,6 +128,8 @@ def analyze_extension_modules(
     log_df: pd.DataFrame,
     build_dir: Path | None = None,
     metadata=None,
+    *,
+    outputs=None,
 ) -> list[dict[str, Any]]:
     """Analyze cumulative build time for Python extension modules.
 
@@ -180,7 +182,10 @@ def analyze_extension_modules(
 
         # Get file size if build_dir is provided
         file_size_mb: float | None = None
-        if build_dir:
+        if outputs is not None:
+            observed = outputs.get(ext_path, {}).get("size_bytes")
+            file_size_mb = observed / 2**20 if observed is not None else None
+        elif build_dir:
             full_path = build_dir / ext_path
             if full_path.exists():
                 file_size_mb = full_path.stat().st_size / (1024 * 1024)

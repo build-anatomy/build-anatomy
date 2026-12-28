@@ -14,7 +14,13 @@ import hashlib
 from .build_metadata import BuildMetadata
 
 
-def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) -> dict:
+def analyze_targets(
+    metadata: BuildMetadata,
+    build,
+    measurements: list[dict],
+    *,
+    outputs: dict | None = None,
+) -> dict:
     paths = metadata.paths
     statements = build.build_statements if build is not None else []
     producers = defaultdict(set)
@@ -134,6 +140,13 @@ def analyze_targets(metadata: BuildMetadata, build, measurements: list[dict]) ->
         sizes = {}
         unique_files = {}
         for output in target.outputs:
+            if outputs is not None:
+                observation = outputs.get(paths.output(output), {})
+                size = observation.get("size_bytes")
+                if size is not None:
+                    sizes[output] = size
+                    unique_files[observation["file_id"]] = size
+                continue
             try:
                 file = paths.local_file(output)
                 stat = file.stat()
