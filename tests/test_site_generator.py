@@ -355,3 +355,61 @@ class TestReportCommand:
         assert "--output-dir" in result.output
         assert "--title" in result.output
         assert "--serve" in result.output
+
+
+def test_renderer_uses_own_interpreter(tmp_path, sample_report, monkeypatch):
+    import sys
+    from build_anatomy.site_generator import serve_site
+
+    # Neither the console executable nor a same-named report-local module is trusted.
+    decoy = tmp_path / "zensical"
+    decoy.write_text("#!/bin/sh\nexit 99\n")
+    decoy.chmod(0o755)
+    (tmp_path / "zensical.py").write_text('raise RuntimeError("decoy imported")')
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert (generate_site(sample_report, tmp_path) / "index.html").exists()
+    decoy.unlink()
+    assert (generate_site(sample_report, tmp_path) / "index.html").exists()
+    calls = []
+    monkeypatch.setattr(
+        "build_anatomy.site_generator.subprocess.run",
+        lambda args, **kw: calls.append((args, kw)),
+    )
+    serve_site(tmp_path, port=8765)
+    assert calls[0][0][:4] == [sys.executable, "-I", "-m", "zensical"]
+    assert calls[0][0][-1] == "localhost:8765"
+    assert calls[0][1]["cwd"] == tmp_path
+
+
+@pytest.mark.parametrize("policy", [None, False, True])
+def test_graph_policy_covers_extension_pages(tmp_path, monkeypatch, policy):
+    from build_anatomy.pipeline import BuildInputs, read_inputs, analyze, render
+
+    (tmp_path / "build.ninja").write_text(
+        "rule link\n  command = cc\nbuild pkg/mod.cpython-311.so: link obj.o\nbuild all: phony pkg/mod.cpython-311.so\n"
+    )
+    snapshot = read_inputs(BuildInputs(tmp_path))
+    report = analyze(snapshot)
+    output = tmp_path / "report"
+    (output / "docs/extensions").mkdir(parents=True)
+    (output / "docs/deps.svg").write_text("stale")
+    (output / "docs/extensions/pkg_mod.svg").write_text("stale")
+
+    def missing(name):
+        if policy is False:
+            pytest.fail("Disabled graphs must not probe dot")
+        return None
+
+    monkeypatch.setattr("shutil.which", missing)
+    if policy is True:
+        with pytest.raises(RuntimeError, match="Graphviz"):
+            render(snapshot, report, output, include_graph=policy, build=False)
+    else:
+        render(snapshot, report, output, include_graph=policy, build=False)
+        assert not (output / "docs/deps.svg").exists()
+        assert not list((output / "docs/extensions").glob("*.svg"))
+        assert (
+            report.graph_note is not None
+            if policy is None
+            else report.graph_note is None
+        )

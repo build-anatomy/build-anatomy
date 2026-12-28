@@ -168,7 +168,7 @@ def capture(
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
 )
 @click.option("--site-url")
-@click.option("--include-graph/--no-graph", default=True)
+@click.option("--include-graph/--no-graph", default=None)
 def build_native(
     source,
     profile,
@@ -266,7 +266,7 @@ def analyze(
 
         try:
             snapshot = read_run(run_path)
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
             raise click.ClickException(str(exc)) from exc
         if snapshot.timing is None:
             console.print("Timing unavailable: this run has no measured executions.")
@@ -359,7 +359,7 @@ def graph(
 
         try:
             snapshot = read_run(run_path)
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
             raise click.ClickException(str(exc)) from exc
         ninja_build = snapshot.ninja
         if ninja_build is None:
@@ -423,7 +423,10 @@ def graph(
             output = f"deps_{safe_target}"
 
     # Render
-    output_file = render_graph(dot, output, format=format)
+    try:
+        output_file = render_graph(dot, output, format=format)
+    except (OSError, RuntimeError) as exc:
+        raise click.ClickException(str(exc)) from exc
     console.print(f"[green]Graph saved to:[/green] {output_file}")
 
 
@@ -458,8 +461,8 @@ def graph(
 )
 @click.option(
     "--include-graph/--no-graph",
-    default=True,
-    help="Include dependency graph in report.",
+    default=None,
+    help="Render dependency graphs; default: include when Graphviz is installed.",
 )
 @click.option(
     "--resources",
@@ -498,7 +501,7 @@ def report(
     title: str,
     serve: bool,
     port: int,
-    include_graph: bool,
+    include_graph: bool | None,
     resources: Path | None,
     site_url: str | None,
     wheel: Path | None,
@@ -559,7 +562,7 @@ def report(
             site_url=site_url,
             include_graph=include_graph,
         )
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
 
     console.print(f"\n[green]Report generated:[/green] {site_path}")
@@ -598,7 +601,7 @@ def save_command(build_dir, output, resources, wheel, profile):
         )
         assert snapshot.run is not None
         save(snapshot.run, output)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     console.print(f"Saved run {snapshot.run.id} to {output}")
 
@@ -613,7 +616,7 @@ def validate_command(archive):
 
     try:
         run = load(archive)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     console.print(f"Valid run {run.id} ({run.completeness.status})")
 

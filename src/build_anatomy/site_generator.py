@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import json
 import re
 from pathlib import Path
@@ -82,6 +83,7 @@ def generate_docs_directory(
     ninja_build: "NinjaBuildFile | None" = None,
     build_times: dict[str, float] | None = None,
     ninja_log_path: Path | None = None,
+    include_graph: bool | None = None,
 ) -> Path:
     """Generate the docs/ directory with markdown files.
 
@@ -99,6 +101,21 @@ def generate_docs_directory(
 
     docs_dir = output_dir / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
+
+    from .graph import resolve_graph_policy, generate_dot, render_graph
+
+    draw_graphs, report.graph_note = resolve_graph_policy(
+        include_graph, bool(ninja_build and ninja_build.build_statements)
+    )
+    if ninja_build is not None or include_graph is False:
+        report.graph_svg_path = None
+    if draw_graphs and ninja_build is not None:
+        report.graph_svg_path = render_graph(
+            generate_dot(ninja_build, build_times=build_times), docs_dir / "deps"
+        )
+    elif report.graph_svg_path is None:
+        for directory in (docs_dir, output_dir / "site"):
+            (directory / "deps.svg").unlink(missing_ok=True)
 
     # Generate trace.json from ninja log if available
     if report.trace_events is not None or (ninja_log_path and ninja_log_path.exists()):
@@ -191,7 +208,9 @@ def generate_docs_directory(
     sections = generate_all_sections(report)
     for filename, content in sections.items():
         md_file = docs_dir / f"{filename}.md"
-        md_file.write_text(content)
+        md_file.write_text(
+            content + ("\n" + report.graph_note if report.graph_note else "")
+        )
     if report.wheel_contents is not None:
         (docs_dir / "wheel-size.json").write_text(
             json.dumps(report.wheel_contents, indent=2) + "\n"
@@ -261,7 +280,9 @@ def generate_docs_directory(
 
     # Generate individual extension module pages
     if report.extension_modules:
-        _generate_extension_pages(report, docs_dir, ninja_build, build_times)
+        _generate_extension_pages(
+            report, docs_dir, ninja_build, build_times, draw_graphs
+        )
 
     # Copy graph SVG if available (skip if already in docs_dir)
     if report.graph_svg_path and report.graph_svg_path.exists():
@@ -277,6 +298,7 @@ def _generate_extension_pages(
     docs_dir: Path,
     ninja_build: "NinjaBuildFile | None",
     build_times: dict[str, float] | None,
+    draw_graphs: bool,
 ) -> None:
     """Generate individual extension module pages with dependency graphs.
 
@@ -301,7 +323,7 @@ def _generate_extension_pages(
 
         # Generate dependency graph if ninja_build is available
         graph_filename: str | None = None
-        if ninja_build:
+        if draw_graphs and ninja_build:
             dot = generate_dot(
                 ninja_build,
                 target=path,
@@ -310,6 +332,9 @@ def _generate_extension_pages(
             graph_path = extensions_dir / f"{safe_name}"
             rendered = render_graph(dot, graph_path, format="svg")
             graph_filename = rendered.name
+        else:
+            for directory in (extensions_dir, docs_dir.parent / "site/extensions"):
+                (directory / f"{safe_name}.svg").unlink(missing_ok=True)
 
         # Generate markdown page
         settings = settings_index.for_target(path)
@@ -321,7 +346,9 @@ def _generate_extension_pages(
             ext, graph_filename, settings, settings_filename
         )
         md_file = extensions_dir / f"{safe_name}.md"
-        md_file.write_text(content)
+        md_file.write_text(
+            content + ("\n" + report.graph_note if report.graph_note else "")
+        )
 
 
 def generate_site(
@@ -331,6 +358,7 @@ def generate_site(
     ninja_build: "NinjaBuildFile | None" = None,
     build_times: dict[str, float] | None = None,
     ninja_log_path: Path | None = None,
+    include_graph: bool | None = None,
 ) -> Path:
     """Generate complete Zensical site.
 
@@ -352,14 +380,22 @@ def generate_site(
 
     # Generate docs/
     generate_docs_directory(
-        report, output_dir, ninja_build, build_times, ninja_log_path
+        report, output_dir, ninja_build, build_times, ninja_log_path, include_graph
     )
 
     if build:
         # Select the native config explicitly, including when regenerating a
         # report directory that still contains an old mkdocs.yml.
         result = subprocess.run(
-            ["zensical", "build", "--config-file", "zensical.toml"],
+            [
+                sys.executable,
+                "-I",
+                "-m",
+                "zensical",
+                "build",
+                "--config-file",
+                "zensical.toml",
+            ],
             cwd=output_dir,
             capture_output=True,
             text=True,
@@ -386,6 +422,9 @@ def serve_site(output_dir: Path, port: int = 8000) -> None:
     """
     subprocess.run(
         [
+            sys.executable,
+            "-I",
+            "-m",
             "zensical",
             "serve",
             "--config-file",

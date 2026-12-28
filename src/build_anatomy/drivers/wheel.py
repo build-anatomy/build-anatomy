@@ -337,9 +337,13 @@ def run_local(
     compilers=None,
     settings=None,
     site_url=None,
-    include_graph=True,
+    include_graph=None,
     isolation=True,
 ):
+    if include_graph is True:
+        from ..graph import require_dot
+
+        require_dot()
     if output.exists():
         raise ValueError("Use a new output directory")
     if targets:

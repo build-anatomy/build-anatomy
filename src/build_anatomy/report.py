@@ -75,6 +75,7 @@ class BuildReport:
     build_machine_cpu: str | None = None
 
     # Generated assets
+    graph_note: str | None = None
     graph_svg_path: Path | None = None
     trace_json_path: Path | None = None
     timeline_png_path: Path | None = None
@@ -720,6 +721,8 @@ class DependencySection:
 
             lines.append("")
 
+        if report.graph_note:
+            lines.extend([report.graph_note, ""])
         # Include graph if available
         if report.graph_svg_path:
             lines.extend(

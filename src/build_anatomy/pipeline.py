@@ -160,21 +160,14 @@ def render(
     output: Path,
     *,
     site_url: str | None = None,
-    include_graph: bool = True,
+    include_graph: bool | None = None,
     build: bool = True,
 ) -> Path:
-    from .graph import generate_dot, render_graph, get_build_times_from_log
+    from .graph import get_build_times_from_log
     from .site_generator import generate_site
 
     report.site_url = site_url
     times = get_build_times_from_log(snapshot.timing) if snapshot.timing else None
-    if include_graph and snapshot.ninja:
-        (output / "docs").mkdir(parents=True, exist_ok=True)
-        report.graph_svg_path = render_graph(
-            generate_dot(snapshot.ninja, build_times=times),
-            output / "docs/deps",
-            format="svg",
-        )
     log = None
     if snapshot.run is not None:
         from .tracing import action_events
@@ -186,6 +179,7 @@ def render(
         report,
         output,
         build=build,
+        include_graph=include_graph,
         ninja_build=snapshot.ninja,
         build_times=times,
         ninja_log_path=log if log is not None and log.exists() else None,

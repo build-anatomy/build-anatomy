@@ -34,30 +34,34 @@ individual compilation targets.
 
 ## Quick start
 
-Python 3.11 or newer is required. Install Graphviz (`dot`) separately for
-rendered dependency graphs; the Python `graphviz` package does not provide it.
+Python 3.11 or newer is required. With [uv](https://docs.astral.sh/uv/):
 
 ```bash
-pip install build-anatomy
+uvx build-anatomy analyze build/.ninja_log
+uvx build-anatomy report build/ -o build-report
+uvx build-anatomy save --build-dir build/ --output saved-run
+uvx build-anatomy validate saved-run
+uvx build-anatomy report --run saved-run -o replay-report
 ```
 
-Alternatively, install the CLI in an isolated environment with
-`uv tool install build-anatomy`.
+Open `build-report/site/index.html` in your browser. The isolated renderer and
+optional-diagram behavior described here are available on development main and
+will ship in the next release. To try main, use `uvx --from
+git+https://github.com/build-anatomy/build-anatomy build-anatomy ...`.
 
-Generate a report from an existing build directory containing `.ninja_log`
-and `build.ninja`:
+For persistent installation use `uv tool install build-anatomy`, or
+`pip install build-anatomy` in your Python environment.
 
-```bash
-build-anatomy report /path/to/builddir --output-dir build-report
-```
+Reports work without a system Graphviz installation. When `dot` is available,
+dependency diagrams are included automatically. `--include-graph` requires it;
+`--no-graph` disables diagrams without affecting dependency analysis. The
+`graph --format dot` command exports source without needing the executable.
+Zensical runs through the analyzer's interpreter and needs no separate PATH setup.
 
-Open `build-report/site/index.html` in your browser. To inspect timings in the
-terminal or generate a dependency graph separately:
-
-```bash
-build-anatomy analyze --build-dir /path/to/builddir
-build-anatomy graph --build-dir /path/to/builddir
-```
+Reading logs and replaying saved archives needs no compiler or pip. Live header
+discovery can use Ninja. Managed builds require the project's native tools and
+libraries (such as Meson/CMake, Ninja, compilers and BLAS), plus pip in the
+selected Python for wheel builds. uvx does not supply these project prerequisites.
 
 To include the wheel size and a **Package Size** page, pass the artifact explicitly:
 
