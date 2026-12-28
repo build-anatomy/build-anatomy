@@ -104,8 +104,8 @@ class BuildReport:
             Populated BuildReport
         """
         if metadata is None and build_dir:
-            from .buildsystems.meson import read_metadata
-            metadata = read_metadata(build_dir)
+            from .buildsystems import read_metadata
+            metadata = read_metadata(build_dir, profile)
         report = cls(title=title, build_dir=build_dir, wheel_path=wheel_path, metadata=metadata)
         if wheel_path is not None:
             from .wheel_size import analyze_wheel
@@ -350,6 +350,11 @@ class SummarySection:
                 else:
                     machine_info = report.build_machine_cpu
             info_rows.append(f"| Build machine | {machine_info} |")
+        if report.metadata and report.metadata.build_system:
+            info_rows.append(f"| Build system | {target_label(report.metadata.build_system)} |")
+            generator = report.metadata.configuration.get('generator')
+            if generator:
+                info_rows.append(f"| Generator | {target_label(generator)} |")
         if report.meson_buildtype:
             info_rows.append(f"| Build type | {report.meson_buildtype} |")
         if report.build_dir:
@@ -733,7 +738,7 @@ class ExtensionModulesSection:
         )
 
         if report.meson_buildtype:
-            lines.extend([f"Meson buildtype: **{report.meson_buildtype}**", ""])
+            lines.extend([f"Build type: **{report.meson_buildtype}**", ""])
 
         lines.extend([
             '!!! info "Understanding cumulative time"',

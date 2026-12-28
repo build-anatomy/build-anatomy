@@ -474,7 +474,7 @@ class TestExtensionModulesSection:
         markdown = section.generate_markdown(report)
 
         assert markdown.count("| Module | Cumulative Time | File Size (MiB) |") == 1
-        assert "Meson buildtype: **debugoptimized**" in markdown
+        assert "Build type: **debugoptimized**" in markdown
         assert "| 30.00s | 5.00 |" in markdown
         assert "| 45.50s | 2.50 |" in markdown
         assert markdown.count("extensions/scipy_special_cython_special.html") == 1

@@ -72,6 +72,7 @@ def test_generated_header_changes_critical_path_and_slack(tmp_path, monkeypatch)
     before = analyze_parallelism(timings, build)
     assert before["model"]["critical_path_s"] == 35
     calls = fake_ninja(monkeypatch)
+    capture_dependencies(tmp_path, build)
     load_dependencies(tmp_path, build)
     after = analyze_parallelism(timings, build)
     assert after["model"]["critical_path_s"] == 45
@@ -192,7 +193,7 @@ def test_collection_failure_becomes_coverage_warning(tmp_path, monkeypatch, fail
     coverage = dependency_coverage(build, {1})
     assert coverage["status"] == "incomplete"
     assert coverage["notes"][1].startswith("Dependency collection:")
-    assert (tmp_path / SNAPSHOT).exists()
+    assert not (tmp_path / SNAPSHOT).exists()
 
 
 @pytest.mark.parametrize("changed", [".ninja_log", "rules.ninja", "dynamic.dd"])
@@ -212,6 +213,7 @@ def test_changed_log_include_or_dyndep_refreshes_snapshot(
         + "include rules.ninja\n",
     )
     calls = fake_ninja(monkeypatch)
+    capture_dependencies(tmp_path, build)
     load_dependencies(tmp_path, build)
     load_dependencies(tmp_path, build)
     assert len(calls) == 1
@@ -225,6 +227,7 @@ def test_changed_log_include_or_dyndep_refreshes_snapshot(
 def test_no_compiler_rules_do_not_require_ninja(tmp_path, monkeypatch):
     build = manifest(tmp_path, "build file: gen\n")
     calls = fake_ninja(monkeypatch)
+    capture_dependencies(tmp_path, build)
     load_dependencies(tmp_path, build)
     assert calls == []
     assert dependency_coverage(build, {0})["status"] == "complete"
@@ -233,6 +236,7 @@ def test_no_compiler_rules_do_not_require_ninja(tmp_path, monkeypatch):
 def test_obsolete_snapshot_is_not_used_when_ninja_is_unavailable(tmp_path, monkeypatch):
     build = manifest(tmp_path)
     fake_ninja(monkeypatch)
+    capture_dependencies(tmp_path, build)
     load_dependencies(tmp_path, build)
     (tmp_path / ".ninja_log").write_text("# ninja log v5\n# another build\n")
 
@@ -251,6 +255,7 @@ def test_obsolete_snapshot_is_not_used_when_ninja_is_unavailable(tmp_path, monke
 def test_unreadable_snapshot_is_refreshed(tmp_path, monkeypatch, corruption):
     build = manifest(tmp_path)
     calls = fake_ninja(monkeypatch)
+    capture_dependencies(tmp_path, build)
     load_dependencies(tmp_path, build)
     path = tmp_path / SNAPSHOT
     saved = json.loads(path.read_text())
@@ -294,3 +299,12 @@ def test_ninja_snapshot_and_report_survive_object_cleanup(tmp_path, monkeypatch)
     assert report.parallelism["model"]["compiler_dependencies"]["status"] == "complete"
     assert report.parallelism["model"]["compiler_dependencies"]["valid"] == 1
     assert (tmp_path / ".ninja_log").read_bytes() == original_log
+
+
+def test_read_only_collection_does_not_create_snapshot(tmp_path, monkeypatch):
+    build = manifest(tmp_path)
+    fake_ninja(monkeypatch)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    load_dependencies(tmp_path, build)
+    assert dependency_coverage(build, {1})['status'] == 'complete'
+    assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir()}

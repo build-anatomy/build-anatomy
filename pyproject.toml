@@ -5,7 +5,7 @@ build-backend = "flit_core.buildapi"
 [project]
 name = "ninja-buildalyzer"
 version = "0.1.0"
-description = "Build performance analysis tool for Meson/Ninja projects"
+description = "Build performance analysis tool for Meson or CMake projects using Ninja"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}

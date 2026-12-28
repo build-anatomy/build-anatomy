@@ -48,7 +48,7 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=
     consumer and aren't content-influence edges. Available dyndeps and valid
     compiler-discovered inputs are included.
     """
-    from .buildsystems.meson import read_metadata
+    from .buildsystems import read_metadata
 
     metadata = metadata or read_metadata(build_dir)
     paths = HeaderPaths(build_dir, metadata)
@@ -115,7 +115,7 @@ def build_impact_index(build_dir: Path, build, extensions: list[dict], metadata=
                 for name in target.outputs:
                     definitions[defined].update(owners.get(paths.absolute(name), set()))
     else:
-        notes.append("Meson target definitions unavailable; build-configuration changes cannot be scoped.")
+        notes.append("Build target definitions unavailable; build-configuration changes cannot be scoped.")
     coverage = dependency_coverage(build, set(range(len(statements))))
     notes.extend(coverage["notes"])
     if not paths.source:

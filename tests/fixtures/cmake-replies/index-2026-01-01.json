@@ -1,0 +1,34 @@
+{
+  "cmake": {
+    "generator": {
+      "multiConfig": false,
+      "name": "Ninja"
+    }
+  },
+  "objects": [
+    {
+      "jsonFile": "codemodel-v2-432bc875f74a904b29f9.json",
+      "kind": "codemodel",
+      "version": {
+        "major": 2,
+        "minor": 12
+      }
+    },
+    {
+      "jsonFile": "cache-v2-f38a04fa5e8cf48c0084.json",
+      "kind": "cache",
+      "version": {
+        "major": 2,
+        "minor": 0
+      }
+    },
+    {
+      "jsonFile": "toolchains-v1-8d9340c879536d69e33a.json",
+      "kind": "toolchains",
+      "version": {
+        "major": 1,
+        "minor": 1
+      }
+    }
+  ]
+}

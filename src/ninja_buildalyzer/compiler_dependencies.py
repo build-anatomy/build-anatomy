@@ -73,7 +73,7 @@ def _fingerprint(build_dir: Path, build: NinjaBuildFile) -> dict:
 
 
 def capture_dependencies(
-    build_dir: Path, build: NinjaBuildFile | None = None, *, ninja: str | None = None
+    build_dir: Path, build: NinjaBuildFile | None = None, *, ninja: str | None = None, persist: bool = True
 ) -> dict:
     """Capture a fresh snapshot after a build, before deleting its objects.
 
@@ -118,6 +118,8 @@ def capture_dependencies(
                 if isinstance(exc, subprocess.CalledProcessError)
                 else str(exc)
             )
+    if not persist:
+        return snapshot
     try:
         (build_dir / SNAPSHOT).write_text(json.dumps(snapshot) + "\n")
     except OSError as exc:
@@ -128,7 +130,7 @@ def capture_dependencies(
 
 
 def load_dependencies(build_dir: Path, build: NinjaBuildFile) -> None:
-    """Reuse a matching snapshot, or collect one from the live build tree.
+    """Reuse a matching snapshot, or read the live database without saving it.
 
     Only generated inputs add command-ordering edges. Keeping hundreds of
     thousands of system headers out of the graph avoids a huge Graphviz report;
@@ -156,7 +158,9 @@ def load_dependencies(build_dir: Path, build: NinjaBuildFile) -> None:
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         pass
     if snapshot is None:
-        snapshot = capture_dependencies(build_dir, build)
+        # Only producers persist snapshots. Reporting an existing build must
+        # not change its artifacts, even when no saved dependency data exists.
+        snapshot = capture_dependencies(build_dir, build, persist=False)
     records = snapshot["records"]
     build.compiler_deps = {
         "statuses": {output: record["status"] for output, record in records.items()},

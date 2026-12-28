@@ -12,7 +12,7 @@ from .analyzer import parse_ninja_log, analyze_log_records
 from .ninja_parser import parse_ninja_file
 from .report import BuildReport
 from .build_metadata import BuildMetadata
-from .buildsystems.meson import read_metadata
+from .buildsystems import read_metadata
 
 
 @dataclass
@@ -46,7 +46,7 @@ def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
     timing = (analyze_log_records(executions, root, inputs.resources)
               if executions is not None else None)
     ninja = parse_ninja_file(manifest) if manifest.exists() else None
-    return BuildSnapshot(inputs, ninja, executions, timing, read_metadata(root))
+    return BuildSnapshot(inputs, ninja, executions, timing, read_metadata(root, inputs.profile))
 
 
 def analyze(snapshot: BuildSnapshot, *, title: str = "Build Report") -> BuildReport:

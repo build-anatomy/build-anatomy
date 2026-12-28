@@ -60,7 +60,7 @@ def resolve_build_paths(
 @click.group()
 @click.version_option(version=__version__)
 def main() -> None:
-    """Analyze build performance of Meson/Ninja projects."""
+    """Analyze build performance of Meson or CMake projects using Ninja."""
     pass
 
 
@@ -317,7 +317,7 @@ def graph(
     "--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="General report configuration. Defaults to ninja_buildalyzer.toml in the current directory, if present.",
 )
-@click.option("--profile", type=click.Choice(["auto", "meson", "meson-python"]), default="auto",
+@click.option("--profile", type=click.Choice(["auto", "meson", "meson-python", "cmake"]), default="auto",
               help="Analysis profile; automatic detection keeps ambiguous modules native.")
 def report(
     build_dir: str,

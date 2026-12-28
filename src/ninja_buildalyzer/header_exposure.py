@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .compiler_dependencies import dependency_coverage
 from .build_metadata import BuildPaths, absolute as _absolute, relative as _relative
-from .buildsystems.meson import read_metadata
+from .buildsystems import read_metadata
 
 
 _SOURCE = {".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm", ".f", ".f90", ".cu"}

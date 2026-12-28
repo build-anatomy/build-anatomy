@@ -39,16 +39,20 @@ def generate_dot(
         # Get full graph
         nodes, edges = _get_full_graph(ninja_build)
 
+    # Graphviz interprets colons in edge endpoints as port separators, even
+    # when a node declaration is quoted. CMake aliases (Catch2::Catch2) and
+    # Windows paths therefore need opaque IDs, with original names as labels.
+    identities = {node: f"n{i}" for i, node in enumerate(sorted(nodes))}
     # Add nodes with optional timing annotations
-    for node in nodes:
+    for node in sorted(nodes):
         label = _get_node_label(node, build_times)
         attrs = _get_node_attrs(node, build_times)
         # Keep diagrams compact, but expose the complete path in standalone SVGs.
-        dot.node(node, label=label, tooltip=graphviz.escape(node), **attrs)
+        dot.node(identities[node], label=label, tooltip=graphviz.escape(node), **attrs)
 
     # Add edges
-    for source, dest in edges:
-        dot.edge(source, dest)
+    for source, dest in sorted(edges):
+        dot.edge(identities[source], identities[dest])
 
     return dot
 

@@ -179,7 +179,7 @@ def analyze_extension_modules(
 def _extension_paths(ninja_build: NinjaBuildFile, build_dir: Path | None, metadata=None) -> list[str]:
     """Prefer configured target types over interpreter-specific suffix guesses."""
     if metadata is None and build_dir:
-        from .buildsystems.meson import read_metadata
+        from .buildsystems import read_metadata
         metadata = read_metadata(build_dir)
     if metadata is not None and metadata.targets_available:
         return sorted({output for t in metadata.targets

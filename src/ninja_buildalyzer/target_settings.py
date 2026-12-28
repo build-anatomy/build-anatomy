@@ -1,10 +1,7 @@
-"""Read target-specific compiler parameters from Meson's saved introspection.
+"""Present saved target settings without reconstructing shell commands.
 
-The Ninja backend groups source files by (language, parameter list), so keeping
-each source block preserves per-source variants. This is richer than global
-build options and avoids reimplementing Ninja command/response-file expansion.
-Paths may have been made absolute by Meson; these are configured parameters,
-not a reconstructed shell command or a record of implicit compiler defaults.
+Meson exposes ordered argument arrays. CMake exposes ordered fragments, with
+include/define metadata separate from actual compilation database invocations.
 """
 
 from __future__ import annotations
@@ -15,6 +12,7 @@ import os
 import json
 from pathlib import Path
 import shlex
+from itertools import groupby
 
 from .report import target_label
 
@@ -24,10 +22,10 @@ def _key(path: str, root: Path) -> str:
 
 
 class TargetSettings:
-    """Index metadata once for all extension pages; don't invoke Meson again."""
+    """Index metadata once for all extension pages; don't invoke a build system again."""
 
     def __init__(self, build_dir: Path | None, build=None, metadata=None):
-        from .buildsystems.meson import read_metadata
+        from .buildsystems import read_metadata
 
         self.root = Path(build_dir or ".").resolve()
         self.metadata = metadata or read_metadata(self.root)
@@ -43,10 +41,14 @@ class TargetSettings:
             for output in target.outputs:
                 candidates[self.paths.output(output)].append(target)
         self.ambiguous = {key for key, values in candidates.items() if len(values) > 1}
-        self.targets = {key: values[0] for key, values in candidates.items() if len(values) == 1}
+        self.targets = {
+            key: values[0] for key, values in candidates.items() if len(values) == 1
+        }
         if build is not None:
             for stmt in build.build_statements:
-                inputs = [self.paths.output(path) for path in stmt.inputs + stmt.implicit_deps]
+                inputs = [
+                    self.paths.output(path) for path in stmt.inputs + stmt.implicit_deps
+                ]
                 for output in stmt.outputs:
                     self.parents[self.paths.output(output)] = inputs
 
@@ -63,14 +65,16 @@ class TargetSettings:
             "notes": [],
         }
         if key in self.ambiguous:
-            data["notes"].append(f"Multiple targets match {path}; settings are ambiguous.")
+            data["notes"].append(
+                f"Multiple targets match {path}; settings are ambiguous."
+            )
             return data
         if self.error:
             data["notes"].append(self.error)
             return data
         target = self.targets.get(key)
         if target is None:
-            data["notes"].append(f"No Meson target metadata matched {path}.")
+            data["notes"].append(f"No build target metadata matched {path}.")
             return data
         data["target"] = self._describe(target)
         visited, selected = set(), set()
@@ -85,7 +89,12 @@ class TargetSettings:
                 dependency is not None
                 and dependency is not target
                 and dependency.kind
-                in {"static library", "shared library", "shared module"}
+                in {
+                    "static library",
+                    "shared library",
+                    "shared module",
+                    "object library",
+                }
             ):
                 identity = tuple(dependency.outputs)
                 if identity not in selected:
@@ -94,8 +103,7 @@ class TargetSettings:
             # Stop at object compilation and code-generation tools. Otherwise a
             # header generator's own libraries could look like part of the .so.
             if current.lower().endswith((".o", ".obj")) or (
-                dependency is not None
-                and dependency.kind in {"executable", "custom"}
+                dependency is not None and dependency.kind in {"executable", "custom"}
             ):
                 continue
             pending.extend(self.parents.get(current, []))
@@ -204,6 +212,57 @@ def _compiler_label(command: list[str]) -> str:
     )
 
 
+def _cmake_settings(group: dict) -> list[str]:
+    lines = [
+        "Configured CMake fragments, in recorded order. Include paths and definitions are separate metadata; "
+        "these are not a reconstructed invocation or implicit compiler defaults.",
+        "",
+    ]
+    # Contiguous role groups retain the File API's ordering; chips keep a long
+    # warning list compact without splitting or reassembling shell fragments.
+    for role, fragments in groupby(
+        group.get("fragments", []), key=lambda f: f.get("role", "flags")
+    ):
+        chips = (
+            '<div class="compiler-flags">'
+            + "".join(target_label(f["fragment"]) for f in fragments)
+            + "</div>"
+        )
+        lines += [f"**{escape(role.capitalize())}**", "", chips, ""]
+    for key in ("includes", "defines"):
+        values = group.get(key, [])
+        if values:
+            lines += [f'??? info "{key.capitalize()} ({len(values)})"', ""]
+            for item in values:
+                value = item.get("path", item.get("define", ""))
+                lines += [
+                    f"    - {target_label(value)}"
+                    + (" (system)" if item.get("isSystem") else "")
+                ]
+            lines.append("")
+    invocations = group.get("invocations", [])
+    if invocations:
+        lines += [
+            '??? info "Recorded invocations · compile_commands.json"',
+            "",
+            "    These commands are separate evidence from the configured fragments above.",
+            "",
+        ]
+        for command in invocations:
+            value = (
+                json.dumps(command["arguments"])
+                if "arguments" in command
+                else command.get("command", "")
+            )
+            lines += [
+                f"    Working directory: {target_label(command['directory'])}",
+                "",
+                f"    {target_label(value)}",
+                "",
+            ]
+    return lines
+
+
 def _render_target(target: dict, heading: int = 3) -> list[str]:
     lines = []
     if target.get("defined_in"):
@@ -257,14 +316,31 @@ def _render_target(target: dict, heading: int = 3) -> list[str]:
             applies += ". These files share the same compiler arguments."
         else:
             applies = "No source files were recorded for these settings."
+        identity = group.get("compiler_identity")
+        compiler_label = (
+            f"Compiler: {target_label(identity)}. Recorded command: "
+            if identity
+            else "Compiler command: "
+        )
         lines += [
             f"{'#' * heading} {title}",
             "",
-            f"Compiler command: {target_label(_compiler_label(group.get('compiler', [])))}.",
+            compiler_label
+            + f"{target_label(_compiler_label(group.get('compiler', [])))}.",
             "",
             applies,
             "",
         ]
+        if group.get("settings_kind") == "cmake-fragments":
+            lines += _cmake_settings(group)
+            if paths:
+                lines += [
+                    '??? info "Sources"',
+                    "",
+                    *[f"    - {target_label(p)}" for p in paths],
+                    "",
+                ]
+            continue
         groups = parameter_groups(group.get("parameters", []))
         for category in (
             "Code generation & ABI",
@@ -314,6 +390,12 @@ def _render_target(target: dict, heading: int = 3) -> list[str]:
             "",
         ]
     for group in target["link_groups"]:
+        if group.get("settings_kind") == "cmake-fragments":
+            lines += [
+                f"{'#' * heading} {group['operation'].capitalize()} settings",
+                "",
+            ] + _cmake_settings(group)
+            continue
         lines += [
             f"{'#' * heading} Linker settings",
             "",
@@ -333,7 +415,7 @@ def render_target_settings(data: dict | None, download: str | None = None) -> st
     lines = ["## Compiler and linker settings", ""]
     if not data or data["target"] is None:
         lines += [
-            "No target compiler settings are available. Keep `meson-info/intro-targets.json` with the build artifacts to include them in this page.",
+            "No target compiler settings are available. Keep Meson introspection or CMake File API replies with the build artifacts to include them in this page.",
             "",
         ]
         if data:

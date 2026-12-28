@@ -1,0 +1,159 @@
+{
+  "configurations": [
+    {
+      "abstractTargets": [
+        {
+          "directoryIndex": 0,
+          "id": "Python3::Interpreter::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-Python3__Interpreter-Release-384320e0dca9e8b34f5f.json",
+          "name": "Python3::Interpreter",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 0,
+          "id": "Python3::InterpreterMultiConfig::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-Python3__InterpreterMultiConfig-Release-a2d4f59e27658b361c7f.json",
+          "name": "Python3::InterpreterMultiConfig",
+          "projectIndex": 0
+        }
+      ],
+      "directories": [
+        {
+          "abstractTargetIndexes": [
+            0,
+            1
+          ],
+          "build": ".",
+          "childIndexes": [
+            1,
+            2
+          ],
+          "hasInstallRule": true,
+          "jsonFile": "directory-.-Release-1e1854935d90c66b8178.json",
+          "minimumCMakeVersion": {
+            "string": "3.24"
+          },
+          "projectIndex": 0,
+          "source": ".",
+          "targetIndexes": [
+            0,
+            1,
+            3,
+            4,
+            6
+          ]
+        },
+        {
+          "build": "left",
+          "jsonFile": "directory-left-Release-02c2fba5c8bbe6fb383f.json",
+          "minimumCMakeVersion": {
+            "string": "3.24"
+          },
+          "parentIndex": 0,
+          "projectIndex": 0,
+          "source": "left",
+          "targetIndexes": [
+            2
+          ]
+        },
+        {
+          "build": "right",
+          "jsonFile": "directory-right-Release-af31960662b37caedda3.json",
+          "minimumCMakeVersion": {
+            "string": "3.24"
+          },
+          "parentIndex": 0,
+          "projectIndex": 0,
+          "source": "right",
+          "targetIndexes": [
+            5
+          ]
+        }
+      ],
+      "name": "Release",
+      "projects": [
+        {
+          "abstractTargetIndexes": [
+            0,
+            1
+          ],
+          "directoryIndexes": [
+            0,
+            1,
+            2
+          ],
+          "name": "native_probe",
+          "targetIndexes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "directoryIndex": 0,
+          "id": "common::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-common-Release-3d98f301babcd96c6868.json",
+          "name": "common",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 0,
+          "id": "generate_header::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-generate_header-Release-ff6702fb6cc8bb9cf9ed.json",
+          "name": "generate_header",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 1,
+          "id": "left::@5d0275a83938a41d0616",
+          "jsonFile": "target-left-Release-432fc8ad01fa83dd8b65.json",
+          "name": "left",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 0,
+          "id": "plugin::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-plugin-Release-93f11e4287668eac29d9.json",
+          "name": "plugin",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 0,
+          "id": "probe::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-probe-Release-f17564ae053439b3d9cb.json",
+          "name": "probe",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 2,
+          "id": "right::@6a8b26bf76d8dd2ee1fa",
+          "jsonFile": "target-right-Release-e171d613781f010e6a05.json",
+          "name": "right",
+          "projectIndex": 0
+        },
+        {
+          "directoryIndex": 0,
+          "id": "shared_objects::@6890427a1f51a3e7e1df",
+          "jsonFile": "target-shared_objects-Release-c9b10c2860ab5fea9235.json",
+          "name": "shared_objects",
+          "projectIndex": 0
+        }
+      ]
+    }
+  ],
+  "kind": "codemodel",
+  "paths": {
+    "build": "/recorded/build space",
+    "source": "/recorded/source"
+  },
+  "version": {
+    "major": 2,
+    "minor": 12
+  }
+}

@@ -1,3 +1,3 @@
-"""ninja-buildalyzer: Build performance analysis for Meson/Ninja projects."""
+"""ninja-buildalyzer: Build performance analysis for Meson or CMake projects using Ninja."""
 
 __version__ = "0.1.0"

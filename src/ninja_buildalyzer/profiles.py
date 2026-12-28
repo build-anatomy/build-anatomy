@@ -6,10 +6,15 @@ _ABI = re.compile(r'\.(?:cpython-[^.]+|cp\d+[a-z]*-[^.]+|abi3|pypy[^.]+|graalpy[
 
 
 def resolve_profile(hint, metadata, build=None, wheel=None):
-    if hint not in {'auto', 'meson', 'meson-python'}:
+    if hint not in {'auto', 'meson', 'meson-python', 'cmake'}:
         raise ValueError(f'Unsupported analysis profile: {hint}')
+    system = metadata.build_system if metadata else None
+    if (system == 'cmake' and hint in {'meson', 'meson-python'}) or (system == 'meson' and hint == 'cmake'):
+        raise ValueError(f'Profile {hint!r} contradicts {system} metadata')
     if hint != 'auto':
         return hint
+    if system == 'cmake':
+        return 'cmake'
     outputs = [o for t in (metadata.targets if metadata else []) for o in t.outputs]
     if build is not None:
         outputs.extend(o for s in build.build_statements for o in s.outputs)

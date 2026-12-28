@@ -1,0 +1,42 @@
+{
+  "entries": [
+    {
+      "name": "CMAKE_GENERATOR",
+      "properties": [
+        {
+          "name": "HELPSTRING",
+          "value": "Name of generator."
+        }
+      ],
+      "type": "INTERNAL",
+      "value": "Ninja"
+    },
+    {
+      "name": "CMAKE_PROJECT_NAME",
+      "properties": [
+        {
+          "name": "HELPSTRING",
+          "value": "Value Computed by CMake"
+        }
+      ],
+      "type": "STATIC",
+      "value": "native_probe"
+    },
+    {
+      "name": "CMAKE_PROJECT_VERSION",
+      "properties": [
+        {
+          "name": "HELPSTRING",
+          "value": "Value Computed by CMake"
+        }
+      ],
+      "type": "STATIC",
+      "value": "1.2.3"
+    }
+  ],
+  "kind": "cache",
+  "version": {
+    "major": 2,
+    "minor": 0
+  }
+}
