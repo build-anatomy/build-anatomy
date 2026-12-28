@@ -27,12 +27,6 @@ dependencies = [
     "zensical>=0.1.7",
 ]
 
-[project.optional-dependencies]
-test = [
-    "pytest>=8.0",
-    "flit_core>=3.11,<5",
-]
-
 [project.scripts]
 build-anatomy = "build_anatomy.cli:main"
 
@@ -40,6 +34,12 @@ build-anatomy = "build_anatomy.cli:main"
 Homepage = "https://github.com/build-anatomy/build-anatomy"
 Repository = "https://github.com/build-anatomy/build-anatomy"
 Issues = "https://github.com/build-anatomy/build-anatomy/issues"
+
+[dependency-groups]
+test = [
+    "pytest>=8.0",
+    "flit_core>=3.11,<5",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
