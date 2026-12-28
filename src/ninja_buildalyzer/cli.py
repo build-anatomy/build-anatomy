@@ -93,11 +93,11 @@ def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
 
 @main.command("build")
 @click.argument("source", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--profile", type=click.Choice(["meson"]), default="meson", show_default=True)
-@click.option("--build-dir", required=True, type=click.Path(path_type=Path), help="New Meson build directory.")
+@click.option("--profile", type=click.Choice(["meson", "cmake"]), default="meson", show_default=True)
+@click.option("--build-dir", required=True, type=click.Path(path_type=Path), help="New build directory.")
 @click.option("--output-dir", "-o", required=True, type=click.Path(path_type=Path), help="New directory for logs, evidence and report/site.")
-@click.option("--setup-arg", multiple=True, help="Repeat for Meson setup arguments, e.g. --setup-arg=-Dtests=false.")
-@click.option("--target", multiple=True, help="Build only these Meson targets (repeatable).")
+@click.option("--setup-arg", multiple=True, help="Repeat for setup arguments, e.g. --setup-arg=-Dtests=false.")
+@click.option("--target", multiple=True, help="Build only these build targets (repeatable).")
 @click.option("--jobs", "-j", type=click.IntRange(min=0), help="Ninja job limit; omit for its default, 0 for unlimited.")
 @click.option("--capture/--no-capture", default=False, help="Capture compiler CPU/RSS on Linux; opt-in.")
 @click.option("--cc", help="C compiler command; defaults to CC.")
@@ -109,7 +109,8 @@ def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
 def build_native(source, profile, build_dir, output_dir, setup_arg, target, jobs,
                  capture, cc, cxx, fc, config_path, site_url, include_graph):
     """Build a native project and produce a report. Use report for existing trees."""
-    from .drivers.meson import run_native
+    from .drivers import cmake, meson
+    run_native = cmake.run_native if profile == "cmake" else meson.run_native
     from .config import load_config
     from ._measure import exit_with_status
     try:

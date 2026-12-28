@@ -9,6 +9,8 @@ def collect_data(output: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     for name in (
         "metadata.json",
+        "build-command.json",
+        "stage-timings.json",
         "dependencies.txt",
         "cpuinfo.txt",
         "meminfo.txt",
@@ -52,7 +54,8 @@ def archive_build(build: Path, destination: Path) -> None:
         return
     destination.mkdir(parents=True, exist_ok=True)
     names = {'.ninja_log', 'compiler-deps.json', 'build.ninja', 'compile_commands.json',
-             'meson-info', 'meson-logs'}
+             'meson-info', 'meson-logs', 'CMakeCache.txt', '.cmake/api/v1/reply',
+             'CMakeFiles/CMakeConfigureLog.yaml', 'CMakeFiles/CMakeOutput.log', 'CMakeFiles/CMakeError.log'}
     if (build / 'build.ninja').exists():
         from ..ninja_parser import parse_ninja_file
         try:

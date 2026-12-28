@@ -17,6 +17,7 @@ ipython = "ipython"
 analyze = "ninja-buildalyzer analyze"
 graph = "ninja-buildalyzer graph"
 report = "ninja-buildalyzer report"
+cmake-smoke = { cmd = "pytest tests/test_cmake_driver.py -q", depends-on = ["build"] }
 native-smoke = { cmd = "pytest tests/test_native_driver.py -q", depends-on = ["build"] }
 
 [dependencies]
@@ -62,6 +63,8 @@ perl = "*"
 pixman = "*"
 libpng = "*"
 zlib = "*"
+cmake = ">=3.24,<5"
+re2c = ">=4.4,<5"
 
 [feature.browser-tests.tasks]
 install-browser = "python -m playwright install chromium"

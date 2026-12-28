@@ -56,7 +56,7 @@ def test_failure_preserves_evidence_and_never_writes_success_metrics(tmp_path, m
         calls.append(args)
         log.write_text('deliberate setup failure\n')
         return 7
-    monkeypatch.setattr('ninja_buildalyzer.drivers.meson.run_logged', fail)
+    monkeypatch.setattr('ninja_buildalyzer.drivers.common.run_logged', fail)
     output = tmp_path / 'run'
     assert run_native(FIXTURE, tmp_path / 'build', output) == 7
     assert len(calls) == 1
@@ -78,7 +78,7 @@ def test_explicit_jobs_and_setup_arguments_are_argument_arrays(tmp_path, monkeyp
     def failed_build(config):
         calls.append(config)
         return 1
-    monkeypatch.setattr('ninja_buildalyzer.drivers.meson.execute', failed_build)
+    monkeypatch.setattr('ninja_buildalyzer.drivers.common.execute', failed_build)
     run_native(FIXTURE, tmp_path / 'a b', tmp_path / 'output', jobs=0,
                targets=['probe'], setup_args=['-Dlabel=a b'])
     config = calls[0]

@@ -20,6 +20,7 @@ def capture_build(
     command: list[str],
     compilers: dict[str, str | None],
     native_file: Path | None = None,
+    executable_wrappers: bool = False,
 ) -> int:
     """Configure explicit compiler launchers, then run a build without a shell.
 
@@ -76,6 +77,15 @@ def capture_build(
             native_lines.append(f"{language} = [{', '.join(literals)}]")
     output.mkdir(parents=True, exist_ok=False)
     records.mkdir()
+    if executable_wrappers:
+        # CMake treats the first CC token as the compiler and splits the rest
+        # into compiler arguments. A tiny executable wrapper preserves paths
+        # with spaces and captures both discovery and link invocations.
+        for variable, compiler in resolved.items():
+            wrapper = output / f"compiler-{variable}"
+            wrapper.write_text('#!/bin/sh\nexec ' + shlex.join(launcher + compiler) + ' "$@"\n')
+            wrapper.chmod(0o755)
+            env[variable] = shlex.quote(str(wrapper))
     if native_file is not None:
         # Do not overwrite an existing user-supplied toolchain file.
         with native_file.open("x") as file:

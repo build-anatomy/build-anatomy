@@ -43,3 +43,6 @@ jobs:
 
       - name: Test native Meson build and archived analysis
         run: pixi run -e native-build native-smoke
+
+      - name: Test native CMake build and archived analysis
+        run: pixi run -e native-build cmake-smoke
