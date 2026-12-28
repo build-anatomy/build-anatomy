@@ -1082,6 +1082,6 @@ def test_svg_timeline_resizes_and_exposes_hover_titles(browser, report_url, widt
         assert chart.bounding_box()["width"] <= width
         expect(
             page.get_by_role("link", name="Download timeline SVG")
-        ).to_have_attribute("href", "timeline.svg")
+        ).to_have_js_property("href", f"{report_url}/timeline.svg")
     finally:
         page.close()
