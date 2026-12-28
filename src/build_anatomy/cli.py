@@ -3,15 +3,8 @@
 from pathlib import Path
 
 import click
-from rich.console import Console
 
 from . import __version__
-from .analyzer import analyze_build_log
-from .graph import generate_dot, get_build_times_from_log, render_graph
-from .site_generator import serve_site
-from .ninja_parser import parse_ninja_file
-
-console = Console()
 
 
 def resolve_build_paths(
@@ -223,9 +216,7 @@ def build_native(
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     if status == 0:
-        console.print(
-            f"[green]Report generated:[/green] {output_dir / 'report/site/index.html'}"
-        )
+        click.echo(f"Report generated: {output_dir / 'report/site/index.html'}")
     exit_with_status(status)
 
 
@@ -259,6 +250,8 @@ def analyze(
     Provide either a direct path to a .ninja_log file, or use --build-dir
     to specify a build directory containing ninja files.
     """
+    from .analyzer import analyze_build_log
+
     if run_path is not None:
         if log_file or build_dir:
             raise click.UsageError("--run cannot be combined with live inputs")
@@ -269,7 +262,7 @@ def analyze(
         except (OSError, ValueError, KeyError, RuntimeError) as exc:
             raise click.ClickException(str(exc)) from exc
         if snapshot.timing is None:
-            console.print("Timing unavailable: this run has no measured executions.")
+            click.echo("Timing unavailable: this run has no measured executions.")
             return
         results = snapshot.timing
         ninja_log_path, build_ninja_path = run_path, None
@@ -279,21 +272,23 @@ def analyze(
             raise click.UsageError("No .ninja_log file found.")
         results = analyze_build_log(ninja_log_path)
 
-    console.print(f"\n[bold]Build Analysis for:[/bold] {ninja_log_path}")
+    click.echo(
+        "\n" + click.style("Build Analysis for:", bold=True) + f" {ninja_log_path}"
+    )
     duration = (
         f"{results['total_time']:.2f}s"
         if results["total_time"] is not None
         else "unavailable"
     )
-    console.print(f"[bold]Total build time:[/bold] {duration}")
-    console.print(f"[bold]Total targets:[/bold] {results['total_targets']}")
+    click.echo(f"Total build time: {duration}")
+    click.echo(f"Total targets: {results['total_targets']}")
 
     if build_ninja_path:
-        console.print(f"[dim]Build file:[/dim] {build_ninja_path}")
+        click.echo(f"Build file: {build_ninja_path}")
 
-    console.print(f"\n[bold]Top {top} slowest targets:[/bold]")
+    click.echo(f"\nTop {top} slowest targets:")
     for i, target in enumerate(results["slowest_targets"][:top], 1):
-        console.print(f"  {i}. {target['name']} ({target['duration']:.2f}s)")
+        click.echo(f"  {i}. {target['name']} ({target['duration']:.2f}s)")
 
 
 @main.command()
@@ -352,6 +347,10 @@ def graph(
     Provide either a direct path to a build.ninja file, or use --build-dir
     to specify a build directory.
     """
+    from .analyzer import analyze_build_log
+    from .graph import generate_dot, get_build_times_from_log, render_graph
+    from .ninja_parser import parse_ninja_file
+
     if run_path is not None:
         if ninja_file or build_dir:
             raise click.UsageError("--run cannot be combined with live inputs")
@@ -398,9 +397,10 @@ def graph(
         build_times: dict[str, float] | None = None
         if with_times:
             if ninja_log_path is None:
-                console.print(
-                    "[yellow]Warning:[/yellow] --with-times requires .ninja_log, "
-                    "use --build-dir to auto-detect or times will be omitted."
+                click.echo(
+                    "Warning: --with-times requires .ninja_log, "
+                    "use --build-dir to auto-detect or times will be omitted.",
+                    err=True,
                 )
             else:
                 log_results = analyze_build_log(ninja_log_path)
@@ -427,7 +427,7 @@ def graph(
         output_file = render_graph(dot, output, format=format)
     except (OSError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
-    console.print(f"[green]Graph saved to:[/green] {output_file}")
+    click.echo(f"Graph saved to: {output_file}")
 
 
 @main.command()
@@ -565,12 +565,14 @@ def report(
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    console.print(f"\n[green]Report generated:[/green] {site_path}")
-    console.print(f"[dim]Open {site_path}/index.html in a browser to view.[/dim]")
+    click.echo("\n" + click.style("Report generated:", fg="green") + f" {site_path}")
+    click.echo(f"Open {site_path}/index.html in a browser to view.")
 
     if serve:
-        console.print(f"\n[bold]Starting server at http://localhost:{port}[/bold]")
-        console.print("[dim]Press Ctrl+C to stop.[/dim]")
+        click.echo(f"\nStarting server at http://localhost:{port}")
+        click.echo("Press Ctrl+C to stop.")
+        from .site_generator import serve_site
+
         serve_site(output_path, port=port)
 
 
@@ -603,7 +605,7 @@ def save_command(build_dir, output, resources, wheel, profile):
         save(snapshot.run, output)
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
-    console.print(f"Saved run {snapshot.run.id} to {output}")
+    click.echo(f"Saved run {snapshot.run.id} to {output}")
 
 
 @main.command("validate")
@@ -618,7 +620,7 @@ def validate_command(archive):
         run = load(archive)
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
-    console.print(f"Valid run {run.id} ({run.completeness.status})")
+    click.echo(f"Valid run {run.id} ({run.completeness.status})")
 
 
 if __name__ == "__main__":

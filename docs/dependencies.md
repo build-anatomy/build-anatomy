@@ -33,3 +33,14 @@ Matplotlib is removed from runtime and default Pixi dependencies.
 Validation: 662 unit tests passed (16 skipped), lint/type checks and clean
 Python 3.11 distribution/uv checks passed. Browser checks are included for SVG
 hover titles and responsive widths; browser runtime verification follows below.
+
+## Step 3: lightweight CLI startup
+
+Click now handles output and styling, preserving literal brackets in user paths.
+Command-specific imports are deferred until dispatch; help and version avoid the
+analysis, rendering, schema and optional Parquet stacks. Rich is removed from
+runtime and default Pixi dependencies.
+
+Validation: 664 unit tests passed (16 skipped), lint/type checks and Python 3.11
+wheel/sdist/isolated uv checks passed. Fresh-process import-blocking tests cover
+help/version without imposing timing thresholds.
