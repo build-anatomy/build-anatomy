@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/resource.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "action_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "method": {
+      "type": "string"
+    },
+    "compiler_cpu_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "peak_process_rss_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "scope": {
+      "type": "string"
+    },
+    "association": {
+      "enum": [
+        "accepted",
+        "unmatched"
+      ]
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "action_id",
+    "method",
+    "compiler_cpu_ns",
+    "peak_process_rss_bytes",
+    "scope",
+    "association",
+    "reason"
+  ]
+}

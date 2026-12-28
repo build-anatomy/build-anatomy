@@ -143,9 +143,11 @@ def measure(directory: Path, command: list[str]) -> int:
 
     start = time.monotonic_ns()
     returncode, usage, error = run_command(command)
+    elapsed_ns = time.monotonic_ns() - start
     record.update(
         ended_ns=time.time_ns(),
-        elapsed_s=(time.monotonic_ns() - start) / 1e9,
+        elapsed_ns=elapsed_ns,
+        elapsed_s=elapsed_ns / 1e9,
         exit_code=returncode,
     )
     if usage is not None:

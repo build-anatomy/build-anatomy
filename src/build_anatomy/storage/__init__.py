@@ -50,7 +50,7 @@ def validator(name: str):
 
 
 def validate_document(name: str, document: dict) -> None:
-    if document.get("format_version") != 1:
+    if name in {"run", "summary"} and document.get("format_version") != 1:
         raise ValueError(
             f"Unsupported {name} format version: {document.get('format_version')!r}"
         )

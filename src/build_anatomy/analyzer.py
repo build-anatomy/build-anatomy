@@ -111,11 +111,14 @@ def analyze_log_records(
         from .capture import attach_resources
         from .parallelism import recorded_jobs
 
+        observations = []
         results["resource_summary"] = attach_resources(
             slowest_targets,
             build_dir,
             resources,
+            observations,
         )
+        results["resource_observations"] = observations
         results["ninja_jobs"] = recorded_jobs(resources)
     return results
 

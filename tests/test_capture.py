@@ -340,3 +340,24 @@ def test_relative_compiler_keeps_its_symlink_name(tmp_path: Path, monkeypatch) -
     assert result == 0
     manifest = json.loads((tmp_path / "records" / "capture.json").read_text())
     assert manifest["compilers"]["CC"] == [str(compiler)]
+
+
+def test_normalized_matches_survive_deleted_outputs(captured_build):
+    from build_anatomy.model.actions import collect_actions, action_totals
+    from build_anatomy.analyzer import parse_ninja_log, analyze_build_log
+
+    build_dir, directory = captured_build
+    timing = analyze_build_log(build_dir / ".ninja_log", resources=directory)
+    actions, resources, _ = collect_actions(
+        parse_ninja_log(build_dir / ".ninja_log"), timing
+    )
+    accepted = [r for r in resources if r.association == "accepted"]
+    assert len(accepted) == 1
+    before = action_totals(actions, resources)
+    for action in actions:
+        for output in action.outputs:
+            (build_dir / output).unlink(missing_ok=True)
+    assert action_totals(actions, resources) == before
+    raw = analyze_build_log(build_dir / ".ninja_log", resources=directory)
+    assert raw["resource_summary"]["matched"] == 0
+    assert raw["resource_observations"][0]["reason"] == "missing-or-stale-output"
