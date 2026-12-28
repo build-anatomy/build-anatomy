@@ -43,10 +43,11 @@ def generate_trace_json(
     return trace_path
 
 
-def action_events(actions) -> list[dict]:
+def action_events(actions, resources=()) -> list[dict]:
     """Build the executor timeline from saved intervals, without a Ninja log."""
     import heapq
 
+    measured = {r.action_id: r for r in resources if r.association == "accepted"}
     lanes = {}
     result = []
     for action in sorted(actions, key=lambda a: a.start_ns or 0):
@@ -59,6 +60,17 @@ def action_events(actions) -> list[dict]:
         else:
             lane = len(pool)
         heapq.heappush(pool, (action.end_ns, lane))
+        # Only accepted captures belong on a bar. These optional values also
+        # supply hover details in the SVG, without reopening original outputs.
+        details = {}
+        resource = measured.get(action.id)
+        if resource:
+            if resource.compiler_cpu_ns is not None:
+                details["Compiler CPU (s)"] = resource.compiler_cpu_ns / 1e9
+            if resource.peak_process_rss_bytes is not None:
+                details["Peak process RSS (MiB)"] = (
+                    resource.peak_process_rss_bytes / 2**20
+                )
         result.append(
             dict(
                 name=", ".join(action.outputs),
@@ -68,7 +80,7 @@ def action_events(actions) -> list[dict]:
                 dur=(action.end_ns - action.start_ns) / 1000,
                 pid=list(lanes).index(clock),
                 tid=lane,
-                args={},
+                args=details,
             )
         )
     return result

@@ -142,9 +142,12 @@ def read_install_rules(data, config, read):
 
 
 def cmake_extensions(
-    metadata, native, build, build_dir, wheel_contents, log_df=None, *, outputs=None
+    metadata, native, build, build_dir, wheel_contents, actions=None, *, outputs=None
 ):
     from .analyzer import _extract_module_name
+    from .model.actions import action_indexes, cumulative_work_ns
+
+    by_id, by_output = action_indexes(actions or [])
 
     work = {t["id"]: t for t in (native or {}).get("targets", [])}
     files = {wheel_key(f["path"]): f for f in (wheel_contents or {}).get("files", [])}
@@ -203,13 +206,12 @@ def cmake_extensions(
             target_id = next(iter(ids), None)
             item = work.get(target_id)
             cumulative_time = item["inclusive"]["duration_s"] if item else 0.0
-            if item is None and build is not None and log_df is not None:
+            if item is None and build is not None and actions is not None:
                 # Missing semantic metadata does not remove measured Ninja work.
                 # The dependency closure still counts multi-output commands once.
                 dependencies = build.get_all_dependencies(output) | {output}
-                relevant = log_df[log_df["target"].isin(dependencies)]
                 cumulative_time = (
-                    relevant.drop_duplicates("command_id")["duration_ms"].sum() / 1000
+                    cumulative_work_ns(by_id, by_output, dependencies) / 1e9
                 )
             size = None
             if outputs is not None:

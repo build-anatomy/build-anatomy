@@ -6,3 +6,5 @@ The initial import matches that file exactly. This revision ships LICENSE
 Local modifications: document Ninja log v7, handle empty logs, and count command
 executions consistently across appended invocations and multi-output edges.
 The Python package wrapper exposes `log_to_dicts` for the report generator.
+
+The reader can also retain input order for stable action identities.

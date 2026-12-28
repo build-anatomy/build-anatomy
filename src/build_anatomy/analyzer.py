@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import pandas as pd
+from .model import Action
+from .model.actions import action_indexes, cumulative_work_ns
 
 from ._vendor.ninjatracing.ninjatracing import read_targets
 
@@ -14,8 +15,8 @@ if TYPE_CHECKING:
     from .ninja_parser import NinjaBuildFile
 
 
-def parse_ninja_log(log_path: str | Path, showall: bool = False) -> pd.DataFrame:
-    """Parse a .ninja_log file into a DataFrame.
+def parse_ninja_log(log_path: str | Path, showall: bool = False) -> list[Action]:
+    """Parse a .ninja_log into one Action per execution, in log order.
 
     The ninja log format is tab-separated with columns:
     start_time, end_time, mtime, target, hash
@@ -23,36 +24,29 @@ def parse_ninja_log(log_path: str | Path, showall: bool = False) -> pd.DataFrame
     Times are in milliseconds. By default, select the latest invocation using
     the same timestamp heuristic as the trace exporter. With showall=True,
     concatenate inferred invocations. Compacted logs cannot reliably identify
-    invocation boundaries. command_id groups outputs of a single execution.
+    invocation boundaries. Multi-output commands remain a single action.
+    Ninja milliseconds are stored as nanoseconds with their original resolution.
     """
     log_path = Path(log_path)
 
-    records = []
+    actions = []
     with open(log_path) as f:
-        for command_id, command in enumerate(read_targets(f, showall)):
-            for target in command.targets:
-                records.append(
-                    {
-                        "start_ms": command.start,
-                        "end_ms": command.end,
-                        "duration_ms": command.end - command.start,
-                        "target": target,
-                        "command_id": command_id,
-                        "build_id": command.build_id,
-                    }
+        # The trace converter sorts by end time to assign lanes. Identities must
+        # instead follow input order, independently of display sorting.
+        for number, command in enumerate(read_targets(f, showall, sort_by_end=False)):
+            actions.append(
+                Action(
+                    id=f"execution-{number}",
+                    outputs=list(command.targets),
+                    state="success",
+                    start_ns=command.start * 1_000_000,
+                    end_ns=command.end * 1_000_000,
+                    duration_ns=(command.end - command.start) * 1_000_000,
+                    clock=f"ninja-invocation-{command.build_id}",
+                    resolution_ns=1_000_000,
                 )
-
-    return pd.DataFrame(
-        records,
-        columns=[
-            "start_ms",
-            "end_ms",
-            "duration_ms",
-            "target",
-            "command_id",
-            "build_id",
-        ],
-    )
+            )
+    return actions
 
 
 def analyze_build_log(
@@ -72,38 +66,31 @@ def analyze_build_log(
         - total_targets: Number of targets built
         - slowest_targets: List of slowest targets with their durations
     """
-    df = parse_ninja_log(log_path, showall=showall)
+    actions = parse_ninja_log(log_path, showall=showall)
 
-    return analyze_log_records(df, Path(log_path).parent, resources)
+    return analyze_log_records(actions, Path(log_path).parent, resources)
 
 
 def analyze_log_records(
-    df: pd.DataFrame,
+    actions: list[Action],
     build_dir: Path,
     resources: Path | None = None,
 ) -> dict[str, Any]:
     """Analyze already selected executions, shared by every report consumer."""
-    # Calculate total wall-clock time (from first start to last end)
-    total_time_ms = 0 if df.empty else df["end_ms"].max() - df["start_ms"].min()
-
-    # Ninja writes one row per output, but a multi-output command runs once.
-    commands = df.groupby("command_id", sort=False).agg(
-        duration_ms=("duration_ms", "first"),
-        outputs=("target", list),
-    )
-    df_sorted = commands.sort_values("duration_ms", ascending=False)
-
+    commands = [a for a in actions if a.duration_ns is not None and a.parent_id is None]
+    starts = [a.start_ns for a in commands if a.start_ns is not None]
+    ends = [a.end_ns for a in commands if a.end_ns is not None]
+    total_time_ns = max(ends) - min(starts) if starts and ends else 0
     slowest_targets = [
         {
-            "name": ", ".join(row["outputs"]),
-            "outputs": row["outputs"],
-            "duration": row["duration_ms"] / 1000.0,
+            "name": ", ".join(a.outputs),
+            "outputs": a.outputs,
+            "duration": (a.duration_ns or 0) / 1e9,
         }
-        for _, row in df_sorted.iterrows()
+        for a in sorted(commands, key=lambda a: -(a.duration_ns or 0))
     ]
-
-    results = {
-        "total_time": total_time_ms / 1000.0,
+    results: dict[str, Any] = {
+        "total_time": total_time_ns / 1e9,
         "total_targets": len(commands),
         "slowest_targets": slowest_targets,
     }
@@ -125,7 +112,7 @@ def analyze_log_records(
 
 def analyze_extension_modules(
     ninja_build: "NinjaBuildFile",
-    log_df: pd.DataFrame,
+    actions: list[Action],
     build_dir: Path | None = None,
     metadata=None,
     *,
@@ -140,7 +127,7 @@ def analyze_extension_modules(
 
     Args:
         ninja_build: Parsed NinjaBuildFile object
-        log_df: DataFrame from parse_ninja_log()
+        actions: Executions from parse_ninja_log()
         build_dir: Path to build directory (for file size calculation)
 
     Returns:
@@ -152,21 +139,7 @@ def analyze_extension_modules(
     if not extension_paths:
         return []
 
-    if "command_id" not in log_df:
-        # Also support callers supplying a table without execution metadata.
-        # In that case the build graph identifies outputs of the same command.
-        producers = {
-            output: tuple(stmt.outputs)
-            for stmt in ninja_build.build_statements
-            for output in stmt.outputs
-        }
-        log_df = log_df.assign(
-            command_id=pd.Series(
-                [producers.get(target, (target,)) for target in log_df["target"]],
-                index=log_df.index,
-                dtype=object,
-            )
-        )
+    by_id, by_output = action_indexes(actions)
 
     results: list[dict[str, Any]] = []
     for ext_path in extension_paths:
@@ -174,8 +147,7 @@ def analyze_extension_modules(
         all_deps = ninja_build.get_all_dependencies(ext_path)
 
         # Count each execution once even if multiple outputs are dependencies.
-        relevant = log_df[log_df["target"].isin(all_deps | {ext_path})]
-        cumulative_ms = relevant.drop_duplicates("command_id")["duration_ms"].sum()
+        cumulative_ns = cumulative_work_ns(by_id, by_output, all_deps | {ext_path})
 
         # Extract module name from path
         module_name = _extract_module_name(ext_path)
@@ -194,7 +166,7 @@ def analyze_extension_modules(
             {
                 "name": module_name,
                 "path": ext_path,
-                "cumulative_time": cumulative_ms / 1000.0,
+                "cumulative_time": cumulative_ns / 1e9,
                 "file_size_mb": file_size_mb,
             }
         )

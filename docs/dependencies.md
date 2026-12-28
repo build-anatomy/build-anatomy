@@ -44,3 +44,29 @@ runtime and default Pixi dependencies.
 Validation: 664 unit tests passed (16 skipped), lint/type checks and Python 3.11
 wheel/sdist/isolated uv checks passed. Fresh-process import-blocking tests cover
 help/version without imposing timing thresholds.
+
+## Step 4: Action records throughout analysis
+
+Ninja parsing now returns `list[Action]`, with execution IDs assigned in log order,
+all outputs retained together and nanosecond values carrying millisecond source
+resolution. Cumulative work unions execution IDs, preserving repeated output names
+and excluding child scopes. Replay uses saved actions directly; matching the
+configured graph uses indexes instead of repeatedly scanning all executions.
+Accepted CPU/RSS observations also supply optional SVG/Perfetto hover details.
+
+The experimental Python helpers previously taking DataFrames now take actions
+(`log_df` becomes `actions`); `action_frame` is removed. CLI and archive schemas
+are unchanged. pandas is removed; the base analyzer no longer needs NumPy.
+
+Validation: 665 unit tests passed (16 skipped), lint/type checks and Python 3.11
+distribution/uv checks passed. Offline Meson (5), CMake (13) and both wheel backend
+checks (12) passed. Parquet export/readback passed for five existing archives.
+SciPy, FreeType, Ninja, PyWavelets and PyZMQ archives retained identical comparison
+metrics and trace events. Full analysis results, including critical paths and
+resource totals, matched allowing set ordering and floating-point summation
+roundoff across the Python 3.11 baseline and Python 3.15 development interpreters.
+
+On the same Python 3.15 environment, a 20,000-command synthetic log took 0.64 →
+0.09 s, with process peak RSS 91 → 34 MiB. Saved SciPy analysis took 1.71 → 1.35 s
+and 188 → 134 MiB. These are single informational runs, including startup; no
+upstream projects were rebuilt. Installed-user measurements follow below.

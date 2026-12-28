@@ -234,7 +234,7 @@ def _dependency_model(commands: list[dict], build) -> dict:
     return result
 
 
-def analyze_parallelism(frame, build=None, *, jobs: int | None = None) -> dict:
+def analyze_parallelism(actions, build=None, *, jobs: int | None = None) -> dict:
     """Analyze one inferred Ninja invocation, with times relative to first start.
 
     Durations are observed wall time, not CPU work or contention-free costs.
@@ -244,16 +244,19 @@ def analyze_parallelism(frame, build=None, *, jobs: int | None = None) -> dict:
     if jobs is not None and jobs < 0:
         raise ValueError("Ninja job limit must be nonnegative (zero means unlimited)")
     commands = []
-    for command_id, rows in frame.groupby("command_id", sort=False):
-        row = rows.iloc[0]
-        start, end = int(row["start_ms"]), int(row["end_ms"])
+    clocks = set()
+    for command_id, action in enumerate(actions):
         if (
-            start < 0
-            or end < start
-            or len(rows[["start_ms", "end_ms"]].drop_duplicates()) != 1
+            action.start_ns is None
+            or action.end_ns is None
+            or action.parent_id is not None
         ):
-            raise ValueError("Invalid or inconsistent command timestamps")
-        outputs = list(dict.fromkeys(posixpath.normpath(p) for p in rows["target"]))
+            continue
+        start, end = action.start_ns / 1_000_000, action.end_ns / 1_000_000
+        if start < 0 or end < start:
+            raise ValueError("Invalid command timestamps")
+        clocks.add(action.clock)
+        outputs = list(dict.fromkeys(posixpath.normpath(p) for p in action.outputs))
         commands.append(
             {
                 "id": int(command_id),
@@ -285,7 +288,7 @@ def analyze_parallelism(frame, build=None, *, jobs: int | None = None) -> dict:
             "selected_path": [],
             "notes": ["No completed commands in the selected log."],
         }
-    elif "build_id" in frame and frame["build_id"].nunique() > 1:
+    elif len(clocks) > 1:
         model = {
             "status": "inconsistent",
             "critical_path_s": None,

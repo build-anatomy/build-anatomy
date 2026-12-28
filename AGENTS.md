@@ -62,7 +62,6 @@ src/build_anatomy/_vendor/ninjatracing/  # Vendored log converter
 
 Managed via pixi.toml. Key dependencies:
 - click (CLI)
-- pandas (data analysis)
 - graphviz (visualization)
 - zensical (report generation)
 

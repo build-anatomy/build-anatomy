@@ -39,8 +39,8 @@ class Target:
         self.targets = []
 
 
-def read_targets(log, show_all):
-    """Read command executions, sorted by decreasing end time.
+def read_targets(log, show_all, *, sort_by_end=True):
+    """Read command executions, optionally sorted by decreasing end time.
 
     Decreasing end times indicate a new invocation in an append-only log.
     This is a heuristic: compacted logs do not preserve invocation boundaries.
@@ -86,7 +86,9 @@ def read_targets(log, show_all):
             target.cmdhash = cmdhash
             targets[key] = target
         targets[key].targets.append(name)
-    return sorted(targets.values(), key=lambda job: job.end, reverse=True)
+    if sort_by_end:
+        return sorted(targets.values(), key=lambda job: job.end, reverse=True)
+    return list(targets.values())
 
 
 class Threads:

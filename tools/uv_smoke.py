@@ -78,6 +78,21 @@ def smoke(wheel: Path, work: Path, version: str) -> None:
     assert version in run([shim, "--version"])
     urls = list((work / "tools").rglob("build_anatomy-*.dist-info/direct_url.json"))
     assert len(urls) == 1 and json.loads(urls[0].read_text())["url"] == wheel.as_uri()
+    tool_python = (
+        work
+        / "tools/build-anatomy"
+        / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    )
+    run(
+        [
+            str(tool_python),
+            "-I",
+            "-c",
+            "import importlib.util; "
+            "assert all(importlib.util.find_spec(m) is None for m in "
+            "('pandas', 'numpy', 'matplotlib', 'rich'))",
+        ]
+    )
     for mode, command in (("uvx", isolated), ("tool", [shim])):
         fixture = work / mode
         fixture.mkdir()

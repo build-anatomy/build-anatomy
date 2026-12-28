@@ -10,6 +10,7 @@ from build_anatomy.analyzer import (
     parse_ninja_log,
     _extract_module_name,
 )
+from build_anatomy.model import Action
 from build_anatomy.ninja_parser import NinjaBuildFile, BuildStatement
 
 
@@ -28,12 +29,11 @@ def sample_ninja_log(tmp_path: Path) -> Path:
 
 def test_parse_ninja_log(sample_ninja_log: Path) -> None:
     """Test that ninja log parsing works correctly."""
-    df = parse_ninja_log(sample_ninja_log)
-
-    assert len(df) == 3
-    assert "target1.o" in df["target"].values
-    assert "target2.o" in df["target"].values
-    assert "target3.o" in df["target"].values
+    actions = parse_ninja_log(sample_ninja_log)
+    assert [a.outputs for a in actions] == [["target2.o"], ["target1.o"], ["target3.o"]]
+    assert len({a.id for a in actions}) == 3
+    assert actions[0].duration_ns == 500_000_000
+    assert actions[0].resolution_ns == 1_000_000
 
 
 def test_analyze_build_log(sample_ninja_log: Path) -> None:
@@ -104,21 +104,21 @@ def test_analyze_extension_modules() -> None:
         ]
     )
 
-    # Create mock log DataFrame
-    import pandas as pd
+    actions = [
+        Action(
+            "link",
+            outputs=["pkg/ext.cpython-311-x86_64-linux-gnu.so"],
+            duration_ns=100_000_000,
+        ),
+        Action(
+            "compile",
+            outputs=["pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o"],
+            duration_ns=500_000_000,
+        ),
+        Action("generate", outputs=["pkg/ext.c"], duration_ns=50_000_000),
+    ]
 
-    log_df = pd.DataFrame(
-        [
-            {"target": "pkg/ext.cpython-311-x86_64-linux-gnu.so", "duration_ms": 100},
-            {
-                "target": "pkg/ext.cpython-311-x86_64-linux-gnu.so.p/ext.c.o",
-                "duration_ms": 500,
-            },
-            {"target": "pkg/ext.c", "duration_ms": 50},
-        ]
-    )
-
-    results = analyze_extension_modules(ninja_build, log_df)
+    results = analyze_extension_modules(ninja_build, actions)
 
     assert len(results) == 1
     assert results[0]["name"] == "pkg.ext"
@@ -150,19 +150,20 @@ def test_analyze_extension_modules_windows() -> None:
         ]
     )
 
-    import pandas as pd
+    actions = [
+        Action(
+            "link",
+            outputs=["pkg/ext.cpython-311-win_amd64.pyd"],
+            duration_ns=100_000_000,
+        ),
+        Action(
+            "compile",
+            outputs=["pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj"],
+            duration_ns=500_000_000,
+        ),
+    ]
 
-    log_df = pd.DataFrame(
-        [
-            {"target": "pkg/ext.cpython-311-win_amd64.pyd", "duration_ms": 100},
-            {
-                "target": "pkg/ext.cpython-311-win_amd64.pyd.p/ext.c.obj",
-                "duration_ms": 500,
-            },
-        ]
-    )
-
-    results = analyze_extension_modules(ninja_build, log_df)
+    results = analyze_extension_modules(ninja_build, actions)
 
     assert len(results) == 1
     assert results[0]["name"] == "pkg.ext"
@@ -182,18 +183,13 @@ def test_analyze_extension_modules_empty() -> None:
         ]
     )
 
-    import pandas as pd
+    actions = []
 
-    log_df = pd.DataFrame(columns=["target", "duration_ms"])
-
-    results = analyze_extension_modules(ninja_build, log_df)
+    results = analyze_extension_modules(ninja_build, actions)
     assert results == []
 
 
-@pytest.mark.parametrize("execution_metadata", [True, False])
-def test_multioutput_command_counted_once(
-    tmp_path: Path, execution_metadata: bool
-) -> None:
+def test_multioutput_command_counted_once(tmp_path: Path) -> None:
     from build_anatomy.graph import get_build_times_from_log
     from build_anatomy.tracing import generate_trace_json
     import json
@@ -214,8 +210,6 @@ def test_multioutput_command_counted_once(
         ]
     )
     df = parse_ninja_log(log)
-    if not execution_metadata:
-        df = df.drop(columns="command_id")
     result = analyze_extension_modules(build, df)
     assert result[0]["cumulative_time"] == 0.15
     summary = analyze_build_log(log)
@@ -237,7 +231,6 @@ def test_multioutput_command_counted_once(
     ],
 )
 def test_extension_filename_fallback(filename: str) -> None:
-    import pandas as pd
 
     path = f"pkg/{filename}"
     build = NinjaBuildFile(
@@ -247,7 +240,7 @@ def test_extension_filename_fallback(filename: str) -> None:
             BuildStatement(["all"], "phony", ["modules"]),
         ]
     )
-    df = pd.DataFrame([{"target": path, "duration_ms": 10}])
+    df = [Action("link", outputs=[path], duration_ns=10_000_000)]
     result = analyze_extension_modules(build, df)
     assert len(result) == 1
     assert result[0]["name"] == "pkg.ext"
@@ -256,7 +249,6 @@ def test_extension_filename_fallback(filename: str) -> None:
 
 def test_extension_metadata_excludes_native_libraries(tmp_path: Path) -> None:
     import json
-    import pandas as pd
 
     info = tmp_path / "meson-info"
     info.mkdir()
@@ -280,7 +272,24 @@ def test_extension_metadata_excludes_native_libraries(tmp_path: Path) -> None:
     (info / "intro-targets.json").write_text(json.dumps(targets))
     result = analyze_extension_modules(
         NinjaBuildFile(),
-        pd.DataFrame(columns=["target", "duration_ms"]),
+        [],
         tmp_path,
     )
     assert [ext["name"] for ext in result] == ["pkg.ext"]
+
+
+def test_cumulative_work_keeps_repeated_outputs_and_excludes_child_scopes():
+    from build_anatomy.model.actions import action_indexes, cumulative_work_ns
+
+    actions = [
+        Action("first", outputs=["a.o", "a.meta"], duration_ns=10),
+        Action("second", outputs=["a.o"], duration_ns=20),
+        Action("configured", outputs=["b.o"]),
+        Action("reused", outputs=["c.o"], state="reused"),
+        Action("zero", outputs=["empty.o"], duration_ns=0),
+        Action("frontend", outputs=["a.o"], duration_ns=5, parent_id="first"),
+    ]
+    by_id, by_output = action_indexes(actions)
+    assert cumulative_work_ns(by_id, by_output, ["a.o", "a.meta"]) == 30
+    assert by_output["a.o"] == {"first", "second"}
+    assert "zero" in by_id and "configured" not in by_id and "reused" not in by_id

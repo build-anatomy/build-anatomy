@@ -27,7 +27,6 @@ native-smoke = { cmd = "pytest tests/test_native_driver.py -q", depends-on = ["b
 [dependencies]
 python = ">=3.11"
 click = ">=8.1"
-pandas = ">=2.0"
 packaging = ">=23"
 pytest = ">=8.0"
 ruff = ">=0.4"
