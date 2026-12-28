@@ -50,6 +50,24 @@ def public_root(value: str) -> str:
     return value.rstrip("/") + "/"
 
 
+def cli_help() -> str:
+    # Read Click's current inventory, without executing any build commands.
+    # Use this checkout even before an editable install has been made.
+    sys.path.insert(0, str(ROOT / "src"))
+    import click
+    from build_anatomy.cli import main
+
+    sections = []
+    with click.Context(main, info_name="build-anatomy") as parent:
+        for name in sorted(main.commands):
+            command = main.commands[name]
+            with click.Context(command, info_name=name, parent=parent) as context:
+                sections.append(
+                    f"## {name}\n\n```text\n{command.get_help(context)}\n```\n"
+                )
+    return "\n".join(sections)
+
+
 def prepare(work: Path, output: Path, base: str) -> Path:
     config = (ROOT / "zensical-docs.toml").read_text()
     nav = tomllib.loads(config)["project"]["nav"]
@@ -65,6 +83,8 @@ def prepare(work: Path, output: Path, base: str) -> Path:
         if source.is_symlink():
             raise ValueError(f"Symlink in documentation sources: {source}")
         text = source.read_text()
+        if "<!-- CLI_HELP -->" in text:
+            text = text.replace("<!-- CLI_HELP -->", cli_help())
         # Markdown links are source-relative. Zensical adjusts them for
         # directory URLs when it renders each page.
         route = path.parent

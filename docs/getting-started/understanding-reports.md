@@ -48,3 +48,7 @@ measurements remain unknown. Compare equivalent compilers, options and machines;
 a single pair of runs cannot establish a small performance improvement.
 
 [Return to the live catalog]({{home}}).
+
+Next: [timing and parallelism](../analysis/timing-and-parallelism.md),
+[targets and settings](../analysis/targets-and-settings.md), or
+[header exposure](../analysis/headers-and-impact.md).

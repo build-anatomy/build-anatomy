@@ -94,12 +94,12 @@ Managed via pixi.toml. Key dependencies:
 
 Development checks: `pixi run lint`, `pixi run format-check`, `pixi run typecheck`,
 and `pixi run test`. Type coverage and deferred modules are documented in
-[docs/typechecking.md](docs/typechecking.md). Run
+[docs/development/typechecking.md](docs/development/typechecking.md). Run
 `pixi run -e workflow-lint lint-workflows` for actionlint and offline zizmor; CI
 also keeps the existing online zizmor audit and annotations.
 
 Release preparation and maintainer-only publishing steps are documented in
-[docs/releasing.md](docs/releasing.md). Never hand-edit the Actions lockfile.
+[docs/development/releasing.md](docs/development/releasing.md). Never hand-edit the Actions lockfile.
 
 ## CI ownership
 
@@ -114,5 +114,12 @@ Release preparation and maintainer-only publishing steps are documented in
   by the privileged publisher, regardless of their filenames.
 
 CI refresh modes, retained-evidence limitations, ownership boundaries and cost
-measurement are documented in [docs/ci-operations.md](docs/ci-operations.md).
+measurement are documented in [docs/operations/showcase.md](docs/operations/showcase.md).
 Assembly-only copies validated HTML; never add implicit upstream compilation.
+
+## Documentation
+
+`pixi run docs-build` builds the curated manual; `pixi run docs-serve` previews
+it locally. Sources are selected by `zensical-docs.toml`; unlisted notes are not
+published. Keep report rendering independent of `tools/docs.py`. Put durable
+user guidance in task-oriented pages, not implementation/verification work logs.

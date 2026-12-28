@@ -61,6 +61,34 @@ def test_quickstart_survives_build_cleanup(tmp_path):
     assert len(snapshot.run.actions) == 3
 
 
+def test_ci_report_step_uses_existing_build(tmp_path):
+    import yaml
+
+    directory = tmp_path / "build"
+    shutil.copytree(ROOT / "docs/assets/example", directory)
+    subprocess.run(["ninja"], cwd=directory, check=True)
+    before = (directory / ".ninja_log").read_bytes()
+    workflow = yaml.safe_load((ROOT / "docs/assets/report-workflow.yml").read_text())
+    step = next(
+        s
+        for s in workflow["jobs"]["build"]["steps"]
+        if s.get("name") == "Report existing build"
+    )
+    subprocess.run(step["run"], shell=True, cwd=tmp_path, check=True)
+    assert (tmp_path / "build-report/site/index.html").is_file()
+    assert (directory / ".ninja_log").read_bytes() == before
+
+
+def test_cli_reference_includes_current_commands():
+    from tools.docs import cli_help
+    from build_anatomy.cli import main
+
+    help_text = cli_help()
+    for name in main.commands:
+        assert f"## {name}\n" in help_text
+        assert f"build-anatomy {name}" in help_text
+
+
 def test_link_checker_rejects_broken_assets_and_fragments(tmp_path):
     page = tmp_path / "index.html"
     page.write_text('<a href="next/#missing">Next</a><img src="missing.svg">')
