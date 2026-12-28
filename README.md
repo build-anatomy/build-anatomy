@@ -327,6 +327,13 @@ leave **native_demos** unchecked, or run:
 gh workflow run build-reports.yml --ref main
 ```
 
+For landing-page and comparison changes, select **assemble_only** (or pass
+`-f assemble_only=true`) to reuse validated retained HTML without compiling.
+It cannot update individual report templates or charts. Both channels of every
+active project must already be retained; otherwise run a full refresh first.
+Do not combine it with **native_demos**. See [CI operations](docs/ci-operations.md)
+for the replay inventory, ownership boundary and rollout measurement commands.
+
 Overlapping refreshes queue rather than interrupt a publication. Report and data
 artifacts retain their 90-day lifetime; missing slots and reports older than two
 weeks produce publication warnings. The offline fixtures remain in regular CI. Publication waits for both matrices and

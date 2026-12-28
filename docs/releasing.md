@@ -43,9 +43,9 @@ No credentials are required. No local test can verify the PyPI OIDC exchange.
 - Check organization Actions policies, required checks and the `github-pages`
   environment. Pages must use Actions. Verify the actual deployment URL and a
   nested report link; old Pages URLs do not redirect. Do not recreate the old
-  repository path. The current main push workflow launches 24 showcase builds
-  and a Pages deployment; coordinate the first push rather than replacing the
-  catalog blindly. Check access to retained artifacts after transfer. If old
+  repository path. The showcase refreshes weekly or by manual dispatch; main
+  pushes run core checks and four pinned integrations without deploying Pages.
+  Use a full manual Build Reports refresh to seed the transferred catalog. Check access to retained artifacts after transfer. If old
   provenance no longer qualifies, rebuild trusted reports; do not weaken artifact
   identity checks to recover them.
 - Regenerate the Actions lockfile using an authenticated GitHub CLI:

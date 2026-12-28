@@ -436,21 +436,21 @@ def test_workflow_matrix_and_dependencies():
     assert meson["strategy"]["matrix"]["project"] == list(NATIVE_SHOWCASE)
     # Pair channels inside each job: the same runner label can allocate different
     # CPU models to separate jobs, making release/dev timings incomparable.
-    assert set(jobs) == {"build-report", "native-report", "deploy"}
+    assert set(jobs) == {"validate", "build-report", "native-report", "deploy"}
     assert set(python["strategy"]["matrix"]) == {"package", "include"}
     assert set(meson["strategy"]["matrix"]) == {"project"}
     assert len(PYTHON_SHOWCASE) + len(NATIVE_SHOWCASE) == 12
     assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 24
     assert (
         python["if"]
-        == "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.native_demos)"
+        == "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.native_demos && !inputs.assemble_only)"
     )
     assert (
         meson["if"]
-        == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+        == "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.assemble_only)"
     )
     assert len(NATIVE_SHOWCASE) * 2 == 12  # native-only dispatch
-    assert set(jobs["deploy"]["needs"]) == {"build-report", "native-report"}
+    assert set(jobs["deploy"]["needs"]) == {"validate", "build-report", "native-report"}
     assert "needs.native-report.result != 'skipped'" in jobs["deploy"]["if"]
     assert "!cancelled()" in jobs["deploy"]["if"]
     assert "default_branch" in jobs["deploy"]["if"]

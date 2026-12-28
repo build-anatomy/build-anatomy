@@ -110,3 +110,7 @@ Release preparation and maintainer-only publishing steps are documented in
   not refresh Pages. `pr-reports.yml` remains a separate manual PR comparison.
 - Real-build artifacts are failure diagnostics only and must never be accepted
   by the privileged publisher, regardless of their filenames.
+
+CI refresh modes, retained-evidence limitations, ownership boundaries and cost
+measurement are documented in [docs/ci-operations.md](docs/ci-operations.md).
+Assembly-only copies validated HTML; never add implicit upstream compilation.

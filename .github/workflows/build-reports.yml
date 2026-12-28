@@ -9,6 +9,10 @@ on:
         description: Build only the native projects (skip Python release/dev reports)
         type: boolean
         default: false
+      assemble_only:
+        description: Reassemble retained HTML reports without compiling upstream projects
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,8 +23,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Validate refresh mode
+        env:
+          NATIVE_ONLY: ${{ inputs.native_demos || false }}
+          ASSEMBLE_ONLY: ${{ inputs.assemble_only || false }}
+        run: |
+          if [ "$NATIVE_ONLY" = true ] && [ "$ASSEMBLE_ONLY" = true ]; then
+            echo "::error::native_demos and assemble_only are mutually exclusive"
+            exit 1
+          fi
+
   build-report:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.native_demos)
+    needs: validate
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.native_demos && !inputs.assemble_only)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     continue-on-error: true
@@ -93,6 +114,7 @@ jobs:
               status=1
             fi
           done
+          pixi run python tools/catalog_summary.py "$RUNNER_TEMP/package-release" "$RUNNER_TEMP/package-dev"
           exit "$status"
 
       - name: Upload release resource measurements and build metadata
@@ -108,6 +130,8 @@ jobs:
             ${{ runner.temp }}/package-release/build-command.json
             ${{ runner.temp }}/package-release/stage-timings.json
           if-no-files-found: ignore
+          # Compact replay evidence includes .ninja_log and CMake File API replies.
+          include-hidden-files: true
           retention-days: 90
 
       - name: Upload release report
@@ -131,6 +155,8 @@ jobs:
             ${{ runner.temp }}/package-dev/build-command.json
             ${{ runner.temp }}/package-dev/stage-timings.json
           if-no-files-found: ignore
+          # Compact replay evidence includes .ninja_log and CMake File API replies.
+          include-hidden-files: true
           retention-days: 90
 
       - name: Upload development report
@@ -142,12 +168,14 @@ jobs:
           retention-days: 90
 
   deploy:
-    # Wait for all builds/uploads, including partial failures. PR validation
-    # runs and cancelled/skipped builds must never publish to Pages.
-    needs: [build-report, native-report]
+    # Wait for all builds/uploads, including partial failures. Deliberately
+    # skipped matrices may publish only in validated assembly-only mode.
+    needs: [validate, build-report, native-report]
     if: >-
       !cancelled() &&
-      (needs.build-report.result != 'skipped' || needs.native-report.result != 'skipped') &&
+      needs.validate.result == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.assemble_only) ||
+       needs.build-report.result != 'skipped' || needs.native-report.result != 'skipped') &&
       github.ref_name == github.event.repository.default_branch &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     permissions:
@@ -157,9 +185,12 @@ jobs:
       id-token: write
     # Same-commit reference; pinned actionlint does not yet support $/ syntax.
     uses: ./.github/workflows/publish-reports.yml  # zizmor: ignore[self-repository]
+    with:
+      assemble_only: ${{ inputs.assemble_only || false }}
 
   native-report:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: validate
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.assemble_only)
     permissions:
       contents: read
     runs-on: ubuntu-24.04-arm
@@ -201,6 +232,7 @@ jobs:
               status=1
             fi
           done
+          pixi run -e native-build python tools/catalog_summary.py "$RUNNER_TEMP/native-release" "$RUNNER_TEMP/native-dev"
           exit "$status"
       - name: Upload native release report
         if: ${{ !cancelled() && steps.snapshots.outputs.release == 'success' }}

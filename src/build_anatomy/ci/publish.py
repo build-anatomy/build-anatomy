@@ -12,6 +12,8 @@ import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import math
+import os
+import time
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
@@ -19,7 +21,13 @@ import tempfile
 import zipfile
 
 from .github import GitHub, repository_name, sha
-from .landing import PROJECTS, NATIVE_PROJECTS, write_landing
+from .landing import (
+    PROJECTS,
+    NATIVE_PROJECTS,
+    PYTHON_SHOWCASE,
+    NATIVE_SHOWCASE,
+    write_landing,
+)
 from .native import recipes
 from .version_compare import publish_comparisons
 
@@ -230,7 +238,9 @@ def publish(
     minimum_duration: float = 5,
     change_threshold: float = 20,
     current_run_id: int | None = None,
+    require_complete_catalog: bool = False,
 ) -> None:
+    started = time.monotonic()
     if current_run_id is not None and current_run_id < 1:
         raise ValueError("Current workflow run ID must be positive")
     if keep < 1:
@@ -356,8 +366,8 @@ def publish(
         raise ValueError(
             "No eligible reports; refusing to replace the published site with an empty catalog"
         )
-    expected = {f"{p}/{c}" for p in PACKAGES for c in ("release", "dev")} | {
-        f"native/{p}/{c}" for p in NATIVE_PROJECTS for c in ("release", "dev")
+    expected = {f"{p}/{c}" for p in PYTHON_SHOWCASE for c in ("release", "dev")} | {
+        f"native/{p}/{c}" for p in NATIVE_SHOWCASE for c in ("release", "dev")
     }
     missing = expected - {r["path"] for r in reports}
     if missing:
@@ -365,10 +375,18 @@ def publish(
             "WARNING: Missing catalog slots (no retained valid report): "
             + ", ".join(sorted(missing))
         )
+    if require_complete_catalog and missing:
+        raise ValueError(
+            "Assembly-only refresh needs retained reports for every active release/dev slot. "
+            "Run a full Build Reports refresh first. Missing: "
+            + ", ".join(sorted(missing))
+        )
+    stale = []
     cutoff = datetime.now(timezone.utc) - timedelta(days=14)
     for entry in reports:
         created = entry.get("created_at")
         if created and datetime.fromisoformat(created.replace("Z", "+00:00")) < cutoff:
+            stale.append(entry["path"])
             print(
                 f"WARNING: Stale report {entry['path']} (artifact created {created}); refresh Build Reports."
             )
@@ -385,6 +403,45 @@ def publish(
         destination, reports, minimum=minimum_duration, threshold=change_threshold
     )
     write_landing(destination, reports, client.repository, comparisons=comparisons)
+    summary = {
+        "assembly_s": time.monotonic() - started,
+        "missing": sorted(missing),
+        "stale": sorted(stale),
+        "reports": [
+            {
+                "path": r["path"],
+                "run_id": r.get("run_id"),
+                "selection": "current run"
+                if current_run_id is not None and r.get("run_id") == current_run_id
+                else "retained report",
+            }
+            for r in reports
+        ],
+    }
+    (destination / "publication-summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n"
+    )
+    lines = [
+        "### Catalog assembly",
+        "",
+        f"Assembly: {summary['assembly_s']:.1f} s.",
+        "",
+        "Report | Selected from",
+        "--- | ---",
+    ]
+    lines.extend(
+        f"{r['path']} | {r['selection']} (run {r['run_id']})"
+        for r in summary["reports"]
+    )
+    if missing:
+        lines += ["", "Missing slots: " + ", ".join(sorted(missing))]
+    if stale:
+        lines += ["", "Older than 14 days: " + ", ".join(sorted(stale))]
+    text = "\n".join(lines) + "\n"
+    print(text)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(path).open("a") as stream:
+            stream.write(text)
 
 
 def main():
@@ -409,6 +466,11 @@ def main():
         type=int,
         help="Current workflow run, whose build jobs have completed before this deployment job",
     )
+    parser.add_argument(
+        "--require-complete-catalog",
+        action="store_true",
+        help="Fail assembly-only refreshes if an active release/dev report is missing",
+    )
     args = parser.parse_args()
     publish(
         GitHub(args.repository),
@@ -417,6 +479,7 @@ def main():
         minimum_duration=args.minimum_duration,
         change_threshold=args.change_threshold,
         current_run_id=args.current_run,
+        require_complete_catalog=args.require_complete_catalog,
     )
 
 

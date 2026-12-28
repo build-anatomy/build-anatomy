@@ -32,6 +32,7 @@ def test_paired_builds_preserve_successful_channel(tmp_path, job, failure):
         "import json, os, sys\n"
         "from pathlib import Path\n"
         "args = sys.argv[1:]\n"
+        "if 'tools/catalog_summary.py' in args: sys.exit(0)\n"
         "native = 'build_anatomy.ci.native' in args\n"
         "phase = 'build' if native else args[args.index('build_anatomy.ci.packages') + 1]\n"
         "output = Path(args[args.index('--output') + 1] if native or phase == 'resolve' else args[args.index(phase) + 1])\n"
@@ -103,3 +104,4 @@ def test_paired_builds_preserve_successful_channel(tmp_path, job, failure):
     ]
     assert len(evidence) == 2
     assert all(step["if"] == "always()" for step in evidence)
+    assert all(step["with"]["include-hidden-files"] for step in evidence)

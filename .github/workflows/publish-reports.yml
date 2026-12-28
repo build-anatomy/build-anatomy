@@ -4,6 +4,10 @@ name: Publish Reports
 # keeps the build/upload -> deploy dependency visible in each caller's graph.
 on:
   workflow_call:
+    inputs:
+      assemble_only:
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -43,10 +47,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPORT_REPOSITORY: ${{ github.repository }}
           REPORT_RUN_ID: ${{ github.run_id }}
+          ASSEMBLE_ONLY: ${{ inputs.assemble_only || false }}
         run: |
+          options=()
+          if [ "$ASSEMBLE_ONLY" = true ]; then
+            options+=(--require-complete-catalog)
+          fi
           pixi run python -m build_anatomy.ci.publish \
             --repository "$REPORT_REPOSITORY" --output combined-site --keep 10 \
-            --current-run "$REPORT_RUN_ID"
+            --current-run "$REPORT_RUN_ID" "${options[@]}"
       - uses: actions/upload-pages-artifact@v5.0.1
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}

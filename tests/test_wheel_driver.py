@@ -105,7 +105,31 @@ def test_wheel_and_moved_archive(tmp_path, capture, monkeypatch):
     monkeypatch.setattr(
         "build_anatomy.python_artifacts.python_exports", no_live_symbols
     )
-    replay = analyze(read_inputs(BuildInputs(output / "data/build", wheel=wheel)))
+    # Python resources uploads retain data/, including wheels and capture.
+    # Recreate that artifact layout without the original run or binaries.
+    downloaded = tmp_path / "downloaded/data"
+    shutil.copytree(output / "data", downloaded)
+    shutil.rmtree(output)
+    (archived_wheel,) = (downloaded / "wheels").glob("*.whl")
+    snapshot = read_inputs(
+        BuildInputs(
+            downloaded / "build",
+            downloaded / "resources" if capture else None,
+            wheel=archived_wheel,
+        )
+    )
+    replay = analyze(snapshot)
+    if capture:
+        # Raw capture still requires live output signatures. Record this replay
+        # limitation rather than weakening stale-measurement rejection here.
+        assert replay.resource_summary["recorded"] >= 7
+        assert replay.resource_summary["matched"] == 0
+        assert all("cpu_s" not in t for t in replay.slowest_targets)
+    assert replay.wheel_size_bytes == report.wheel_size_bytes
+    from build_anatomy.pipeline import render
+
+    site = render(snapshot, replay, tmp_path / "replayed", include_graph=False)
+    assert (site / "index.html").exists()
     assert [e["name"] for e in replay.extension_modules] == [
         e["name"] for e in report.extension_modules
     ]
@@ -113,7 +137,7 @@ def test_wheel_and_moved_archive(tmp_path, capture, monkeypatch):
         e["cumulative_time"] for e in report.extension_modules
     ]
     assert all(e["file_size_mb"] is None for e in replay.extension_modules)
-    assert not list((output / "data/build").rglob("*.o"))
+    assert not list((downloaded / "build").rglob("*.o"))
 
 
 @pytest.mark.parametrize(

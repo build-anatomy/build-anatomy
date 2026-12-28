@@ -64,7 +64,29 @@ def test_fresh_native_build_and_archived_reanalysis(tmp_path, capture):
     # Remove original objects; the snapshot, recorded roots and copied manifests
     # must suffice without configuring the archived project or invoking a rule.
     shutil.rmtree(build)
-    report = analyze(read_inputs(BuildInputs(output / "data/build", profile="meson")))
+    # Match the uploaded run/data directory, including hidden Ninja metadata.
+    # The original run is gone, so capture must also match after relocation.
+    downloaded = tmp_path / "downloaded"
+    shutil.copytree(output / "data", downloaded)
+    shutil.rmtree(output)
+    snapshot = read_inputs(
+        BuildInputs(
+            downloaded / "build",
+            downloaded / "resources" if capture else None,
+            profile="meson",
+        )
+    )
+    report = analyze(snapshot)
+    if capture:
+        # Raw capture still requires live output signatures. Record this replay
+        # limitation rather than weakening stale-measurement rejection here.
+        assert report.resource_summary["recorded"] >= 3
+        assert report.resource_summary["matched"] == 0
+        assert all("cpu_s" not in t for t in report.slowest_targets)
+    from build_anatomy.pipeline import render
+
+    site = render(snapshot, report, tmp_path / "replayed", include_graph=False)
+    assert (site / "index.html").exists()
     assert len(report.native_analysis["targets"]) == 4
     assert any(h["generated"] for h in report.header_exposure["headers"])
     assert report.header_exposure["coverage"]["valid"] == 3
