@@ -32,6 +32,16 @@ jobs:
           - numpy
           - scipy
           - scikit-learn
+          - pyzmq
+          - onnx
+          - rapidfuzz
+        include:
+          - {package: numpy, wheel-environment: build-deps}
+          - {package: scipy, wheel-environment: build-deps}
+          - {package: scikit-learn, wheel-environment: build-deps}
+          - {package: pyzmq, wheel-environment: cmake-wheel}
+          - {package: onnx, wheel-environment: cmake-wheel}
+          - {package: rapidfuzz, wheel-environment: cmake-wheel}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -45,7 +55,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.87.0
-          environments: default build-deps
+          environments: default ${{ matrix.wheel-environment }}
 
       - name: Install ninja-buildalyzer
         run: pixi run build
@@ -62,10 +72,12 @@ jobs:
       - name: Build from source and measure compiler resources
         # Both channels get a fresh build directory, the same locked compiler
         # environment and release flags, with Ninja's default parallelism.
+        env:
+          WHEEL_ENVIRONMENT: ${{ matrix.wheel-environment }}
         run: |
-          pixi run -e build-deps "$PWD/.pixi/envs/default/bin/python" \
+          pixi run -e "$WHEEL_ENVIRONMENT" "$PWD/.pixi/envs/default/bin/python" \
             -m ninja_buildalyzer.ci.packages build "$RUNNER_TEMP/package-build" \
-            --python "$PWD/.pixi/envs/build-deps/bin/python"
+            --python "$PWD/.pixi/envs/$WHEEL_ENVIRONMENT/bin/python"
 
       - name: Generate report
         env:
@@ -83,6 +95,9 @@ jobs:
             ${{ runner.temp }}/package-build/data/
             ${{ runner.temp }}/package-build/resources/
             ${{ runner.temp }}/package-build/metadata.json
+            ${{ runner.temp }}/package-build/*.log
+            ${{ runner.temp }}/package-build/build-command.json
+            ${{ runner.temp }}/package-build/stage-timings.json
           if-no-files-found: ignore
           retention-days: 90
 

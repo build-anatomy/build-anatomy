@@ -21,6 +21,7 @@ def capture_build(
     compilers: dict[str, str | None],
     native_file: Path | None = None,
     executable_wrappers: bool = False,
+    environment: dict[str, str] | None = None,
 ) -> int:
     """Configure explicit compiler launchers, then run a build without a shell.
 
@@ -29,14 +30,14 @@ def capture_build(
     """
     if not sys.platform.startswith("linux"):
         raise ValueError("Resource capture currently supports Linux only")
-    env = os.environ.copy()
+    env = dict(os.environ if environment is None else environment)
     resolved: dict[str, list[str]] = {}
     for variable, value in compilers.items():
         value = value if value is not None else env.get(variable)
         if not value:
             continue
         arguments = shlex.split(value)
-        executable = shutil.which(arguments[0]) if arguments else None
+        executable = shutil.which(arguments[0], path=env.get("PATH")) if arguments else None
         if executable is None:
             raise ValueError(f"Compiler command for {variable} not found: {value}")
         # A relative PATH entry (or ./compiler) must survive Meson changing

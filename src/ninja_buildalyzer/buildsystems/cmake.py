@@ -16,6 +16,7 @@ QUERY_HELP = (
     "CMake target metadata is incomplete or unavailable. Before the next configure, "
     "create empty codemodel-v2, cache-v2 and toolchains-v1 query files under "
     ".cmake/api/v1/query/client-ninja-buildalyzer/, or use build --profile cmake "
+    "(native) or --profile scikit-build-core (wheel) "
     "with a fresh build directory. Analysis never reconfigures an existing tree."
 )
 LANGUAGES = {
@@ -41,6 +42,9 @@ CACHE_KEYS = {
     "CMAKE_CACHEFILE_DIR",
     "CMAKE_PROJECT_NAME",
     "CMAKE_PROJECT_VERSION",
+    "CMAKE_INSTALL_PREFIX",
+    "SKBUILD_PLATLIB_DIR",
+    "SKBUILD_PURELIB_DIR",
 }
 
 
@@ -66,6 +70,18 @@ def read_metadata(build_dir: Path) -> BuildMetadata:
         build_system="cmake",
         settings_source="CMake File API (configured fragments)",
     )
+    try:
+        saved = json.loads((build_dir / "buildalyzer-packaging.json").read_text())
+        if isinstance(saved, dict):
+            data.packaging = {
+                key: saved[key]
+                for key in ("profile", "python_exports", "external_choice")
+                if key in saved
+            }
+            if isinstance(saved.get("external_choice"), str):
+                data.notes.append(saved["external_choice"])
+    except (OSError, ValueError):
+        pass
     cache = {}
     try:
         for line in (build_dir / "CMakeCache.txt").read_text().splitlines():
@@ -163,6 +179,11 @@ def read_metadata(build_dir: Path) -> BuildMetadata:
         if entry.get("name") in CACHE_KEYS and isinstance(entry.get("value"), str):
             cache[entry["name"]] = entry.get("value")
     data.project_version = cache.get("CMAKE_PROJECT_VERSION") or None
+    data.configuration.update(
+        install_prefix=cache.get("CMAKE_INSTALL_PREFIX"),
+        platlib=cache.get("SKBUILD_PLATLIB_DIR"),
+        purelib=cache.get("SKBUILD_PURELIB_DIR"),
+    )
     for item in entries(object_for("toolchains", 1), "toolchains"):
         compiler = item.get("compiler", {})
         if not isinstance(item.get("language"), str) or not isinstance(compiler, dict):
@@ -431,6 +452,9 @@ def read_metadata(build_dir: Path) -> BuildMetadata:
             data.notes.append(
                 f"Cannot read CMake target {ref.get('name', 'unknown')}: {exc}"
             )
+    from ..python_artifacts import read_install_rules
+
+    read_install_rules(data, config, read)
     if incomplete:
         data.notes.append(QUERY_HELP)
     return data

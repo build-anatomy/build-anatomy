@@ -12,18 +12,21 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from urllib.parse import quote, urlparse
 from urllib.request import urlopen
 import zipfile
 
 from packaging.version import Version, InvalidVersion
 
-from ninja_buildalyzer.capture import capture_build
-from ninja_buildalyzer.compiler_dependencies import capture_dependencies
 from .github import GitHub, sha
-from .wheel import verify_release
+from ..drivers.wheel import build_wheel, BACKENDS, MESON_ARGS
+from .python_recipes import profile_for, settings, external_versions, verify
 
 REPOSITORIES = {
+    "pyzmq": "zeromq/pyzmq",
+    "onnx": "onnx/onnx",
+    "rapidfuzz": "rapidfuzz/RapidFuzz",
     "numpy": "numpy/numpy",
     "scipy": "scipy/scipy",
     "pywavelets": "PyWavelets/pywt",
@@ -32,7 +35,7 @@ REPOSITORIES = {
     "scikit-image": "scikit-image/scikit-image",
 }
 CHANNELS = ("release", "dev")
-SETUP_ARGS = ["-Dbuildtype=release", "-Doptimization=3", "-Ddebug=false"]
+SETUP_ARGS = MESON_ARGS
 COMPILERS = {
     "CC": "aarch64-conda-linux-gnu-cc",
     "CXX": "aarch64-conda-linux-gnu-c++",
@@ -112,6 +115,8 @@ def resolve(package: str, channel: str, output: Path) -> dict:
         "package": package,
         "channel": channel,
         "repository": repository,
+        "profile": profile_for(package),
+        "backend": BACKENDS[profile_for(package)],
         "source": origin,
         "requirement": requirement,
         "run_id": os.environ.get("GITHUB_RUN_ID", "0"),
@@ -135,8 +140,8 @@ def build(output: Path, python: str) -> int:
     if (output / "build").exists() or (output / "resources").exists():
         raise ValueError("Each matrix job requires a fresh build and capture directory")
     # The analyzer runs in the default Pixi environment; the wheel interpreter
-    # and compiler executables come from build-deps. Keep that distinction explicit.
-    python = str(Path(python).resolve())
+    # and compilers come from the selected wheel environment. Keep that distinction explicit.
+    python = str(Path(python).absolute())
     metadata["environment"] = {
         "architecture": platform.machine(),
         "system": platform.system(),
@@ -176,24 +181,10 @@ def build(output: Path, python: str) -> int:
                 )
             }
         )
-    temporary = output / "pip-temp"
-    temporary.mkdir()
-    args = [
-        python,
-        "-m",
-        "pip",
-        "wheel",
-        metadata["requirement"],
-        "--no-deps",
-        "--no-cache-dir",
-        "--no-clean",
-        "--wheel-dir",
-        str(output / "wheels"),
-        "-Cbuild-dir=" + str(output / "build"),
-        "-v",
-    ]
-    args += ["-Csetup-args=" + option for option in SETUP_ARGS]
-    env = os.environ.copy()
+    profile = profile_for(metadata["package"])
+    prefix = Path(python).parent.parent
+    options, extra_env = settings(metadata["package"], prefix)
+    environment = os.environ.copy()
     for key in (
         "CFLAGS",
         "CXXFLAGS",
@@ -206,28 +197,49 @@ def build(output: Path, python: str) -> int:
         "GH_TOKEN",
         "GITHUB_TOKEN",
     ):
-        os.environ.pop(key, None)
-    os.environ.update(CCACHE_DISABLE="1", SCCACHE_DISABLE="1", TMPDIR=str(temporary))
+        environment.pop(key, None)
+    environment.update(extra_env)
+    metadata.update(profile=profile, backend=BACKENDS[profile])
+    metadata["environment"].update(
+        setup_args=[o.replace(str(prefix), "${prefix}") for o in options]
+        if options
+        else SETUP_ARGS,
+        profile="conda-forge-scikit-build-core-wheel-v1"
+        if profile == "scikit-build-core"
+        else "conda-forge-pip-wheel-v1",
+    )
+    if profile == "scikit-build-core":
+        metadata["environment"].update(generator="Ninja", build_system="cmake")
+        metadata["external_dependencies"] = external_versions(
+            prefix, metadata["package"]
+        )
     try:
-        status = capture_build(output / "resources", args, COMPILERS)
-        if (output / "build/build.ninja").exists():
-            capture_dependencies(output / "build")
-        if status:
-            raise RuntimeError(f"Wheel build exited with status {status}")
-        metadata["flags"] = verify_release(output / "build")
-        (wheel,) = (output / "wheels").glob("*.whl")
-        metadata["version"] = wheel_version(wheel)
-        if metadata["channel"] == "release" and Version(metadata["version"]) != Version(
-            metadata["source"]["version"]
-        ):
-            raise ValueError("Built wheel does not match the resolved release")
-        # --no-clean keeps pip's isolated environments around until reporting.
-        # Freeze their actual installed versions, not the analyzer's environment.
-        dependencies = set()
-        for path in temporary.glob("pip-build-env-*/**/*.dist-info/METADATA"):
-            info = BytesParser().parsebytes(path.read_bytes())
-            dependencies.add(f"{info['Name']}=={info['Version']}")
-        metadata["dependencies"] = sorted(dependencies)
+        evidence = build_wheel(
+            metadata["requirement"],
+            python,
+            output / "build",
+            output,
+            profile=profile,
+            compilers=COMPILERS,
+            setup_args=options,
+            capture=True,
+            expected_name=metadata["package"],
+            expected_version=metadata["source"].get("version"),
+            environment=environment,
+        )
+        if profile == "scikit-build-core":
+            metadata["environment"]["tools"] = evidence["tools"]
+        verify(metadata["package"], evidence, output / "build", prefix)
+        (output / "build/buildalyzer-packaging.json").write_text(
+            json.dumps(evidence, indent=2) + "\n"
+        )
+        metadata.update(
+            {
+                k: v
+                for k, v in evidence.items()
+                if k not in {"source_root", "wheel", "python_exports", "name"}
+            }
+        )
         metadata["status"] = "success"
         return 0
     except Exception as exc:
@@ -235,9 +247,11 @@ def build(output: Path, python: str) -> int:
         print(str(exc), file=sys.stderr)
         return 1
     finally:
-        os.environ.clear()
-        os.environ.update(env)
         (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        # Failure evidence is downloadable too, without retaining whole objects.
+        from .artifacts import archive_build
+
+        archive_build(output / "build", output / "data/build")
 
 
 def report(output: Path, site_url: str | None = None) -> None:
@@ -256,11 +270,25 @@ def report(output: Path, site_url: str | None = None) -> None:
     )
     title = f"{metadata['package']} · {metadata['channel']} · {label}"
     wheels = list((output / "wheels").glob("*.whl"))
-    metrics = analyze_run(output, output / "report", title, site_url=site_url,
-                          wheel=wheels[0] if wheels else None)
+    started = time.monotonic()
+    metrics = analyze_run(
+        output,
+        output / "report",
+        title,
+        site_url=site_url,
+        wheel=wheels[0] if wheels else None,
+        profile=metadata.get("profile", "meson-python"),
+    )
+    timings_path = output / "stage-timings.json"
+    timings = json.loads(timings_path.read_text()) if timings_path.exists() else {}
+    timings["report"] = time.monotonic() - started
+    timings_path.write_text(json.dumps(timings, indent=2) + "\n")
     metadata["generated_at"] = datetime.now(timezone.utc).isoformat()
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     site = output / "report/site"
+    # Full per-source flag evidence belongs in downloadable data. Public
+    # comparison context only needs the stable environment/profile identity.
+    metadata = {k: v for k, v in metadata.items() if k != "flags"}
     (site / "report-manifest.json").write_text(json.dumps(metadata, indent=2) + "\n")
     (site / "metrics.json").write_text(
         json.dumps(

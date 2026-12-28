@@ -6,28 +6,29 @@ _ABI = re.compile(r'\.(?:cpython-[^.]+|cp\d+[a-z]*-[^.]+|abi3|pypy[^.]+|graalpy[
 
 
 def resolve_profile(hint, metadata, build=None, wheel=None):
-    if hint not in {'auto', 'meson', 'meson-python', 'cmake'}:
+    if hint not in {'auto', 'meson', 'meson-python', 'cmake', 'scikit-build-core'}:
         raise ValueError(f'Unsupported analysis profile: {hint}')
     system = metadata.build_system if metadata else None
-    if (system == 'cmake' and hint in {'meson', 'meson-python'}) or (system == 'meson' and hint == 'cmake'):
+    if (system == 'cmake' and hint in {'meson', 'meson-python'}) or (system == 'meson' and hint in {'cmake', 'scikit-build-core'}):
         raise ValueError(f'Profile {hint!r} contradicts {system} metadata')
     if hint != 'auto':
         return hint
-    if system == 'cmake':
-        return 'cmake'
     outputs = [o for t in (metadata.targets if metadata else []) for o in t.outputs]
     if build is not None:
         outputs.extend(o for s in build.build_statements for o in s.outputs)
     installs = [p for t in (metadata.targets if metadata else []) for p in t.install_paths]
-    if wheel is not None or any(_ABI.search(o) for o in outputs) or any(
+    if (metadata and metadata.packaging.get('profile') == 'scikit-build-core') or wheel is not None or any(_ABI.search(o) for o in outputs) or any(
         '/site-packages/' in p.replace('\\', '/') or '/dist-packages/' in p.replace('\\', '/')
         for p in installs
     ):
-        return 'meson-python'
-    return 'meson' if metadata and metadata.build_system == 'meson' else 'ninja'
+        return 'scikit-build-core' if system == 'cmake' else 'meson-python'
+    return system or 'ninja'
 
 
 def project_extensions(metadata, native, build, log_df, build_dir, profile, *, explicit_python=False, wheel_contents=None):
+    if profile == 'scikit-build-core' and metadata is not None:
+        from .python_artifacts import cmake_extensions
+        return cmake_extensions(metadata, native, build, build_dir, wheel_contents, log_df)
     if profile != 'meson-python':
         return []
     from .analyzer import analyze_extension_modules, _extract_module_name

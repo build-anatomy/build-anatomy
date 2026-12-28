@@ -207,3 +207,103 @@ def test_latest_release_without_source_does_not_fall_back():
                 }
             }
         )
+
+
+@pytest.mark.parametrize("package", ["pyzmq", "onnx", "rapidfuzz"])
+def test_scikit_backend_manifest_required(package):
+    m = manifest("dev") | {
+        "package": package,
+        "profile": "scikit-build-core",
+        "backend": "scikit_build_core.build",
+    }
+    run = {"id": 42, "run_attempt": 1}
+    assert package_artifact(f"{package}-dev-report") == (package, "dev")
+    assert package_entry(m, package, "dev", run)["path"] == f"{package}/dev"
+    for key in ("profile", "backend"):
+        bad = m.copy()
+        bad.pop(key)
+        with pytest.raises(ValueError, match="backend"):
+            package_entry(bad, package, "dev", run)
+    with pytest.raises(ValueError, match="backend"):
+        package_entry(m | {"profile": "meson-python"}, package, "dev", run)
+
+
+def test_scikit_catalog_settings_are_explicit_and_separate():
+    from pathlib import Path
+    from ninja_buildalyzer.ci.python_recipes import settings, profile_for
+    from ninja_buildalyzer.drivers.wheel import cmake_settings
+
+    prefix = Path("/wheel prefix")
+    for package in ("pyzmq", "onnx", "rapidfuzz"):
+        args, env = settings(package, prefix)
+        assert profile_for(package) == "scikit-build-core"
+        assert all(arg.startswith("-Ccmake.define.") for arg in cmake_settings(args))
+        if package == "pyzmq":
+            assert (
+                "-DZMQ_PREFIX=/wheel prefix" in args and "-DPYZMQ_NO_BUNDLE=ON" in args
+            )
+        elif package == "onnx":
+            assert "-DONNX_BUILD_CUSTOM_PROTOBUF=OFF" in args
+            assert "-DONNX_USE_UNITY_BUILD=OFF" in args
+        else:
+            assert env["RAPIDFUZZ_BUILD_EXTENSION"] == "true"
+    assert settings("scipy", prefix) == ([], {})
+    assert profile_for("scipy") == "meson-python"
+
+
+def test_catalog_failure_never_publishes_success(tmp_path, monkeypatch):
+    output = tmp_path / "run"
+    output.mkdir()
+    metadata = manifest("release") | {
+        "package": "pyzmq",
+        "status": "pending",
+        "requirement": "source",
+    }
+    (output / "metadata.json").write_text(json.dumps(metadata))
+    monkeypatch.setattr(
+        packages.subprocess, "check_output", lambda *a, **k: "tool 1.0\n"
+    )
+
+    def fail(*a, **k):
+        raise RuntimeError("deliberate build failure")
+
+    monkeypatch.setattr(packages, "build_wheel", fail)
+    assert packages.build(output, "/wheel/bin/python") == 1
+    saved = json.loads((output / "metadata.json").read_text())
+    assert saved["status"] == "failed" and "deliberate" in saved["error"]
+    with pytest.raises(ValueError, match="unsuccessful"):
+        packages.report(output)
+
+
+def test_old_catalog_hides_empty_scikit_group(tmp_path):
+    from ninja_buildalyzer.ci.landing import write_landing
+
+    write_landing(
+        tmp_path, [manifest("release") | {"path": "scipy/release"}], "me/reports"
+    )
+    html = (tmp_path / "index.html").read_text()
+    assert 'id="scikit-build-projects"' not in html
+    write_landing(
+        tmp_path,
+        [manifest("dev") | {"package": "onnx", "path": "onnx/dev"}],
+        "me/reports",
+    )
+    html = (tmp_path / "index.html").read_text()
+    assert 'id="scikit-build-projects"' in html
+    assert 'href="onnx/dev/index.html"' in html
+    assert 'href="onnx/release/index.html"' not in html
+    assert "1 reports available" in html
+
+
+def test_matrix_selects_environment_without_additional_jobs():
+    import yaml
+    from pathlib import Path
+
+    matrix = yaml.safe_load(Path(".github/workflows/build-reports.yml").read_text())[
+        "jobs"
+    ]["build-report"]["strategy"]["matrix"]
+    include = {i["package"]: i["wheel-environment"] for i in matrix["include"]}
+    assert set(include) == set(matrix["package"])
+    assert len(include) * len(matrix["channel"]) == 12
+    assert {include[p] for p in ("numpy", "scipy", "scikit-learn")} == {"build-deps"}
+    assert {include[p] for p in ("pyzmq", "onnx", "rapidfuzz")} == {"cmake-wheel"}

@@ -99,6 +99,14 @@ def package_artifact(name: str) -> tuple[str, str] | None:
 
 
 def package_entry(manifest: dict, package: str, channel: str, run: dict) -> dict:
+    from .python_recipes import profile_for
+    from ..drivers.wheel import BACKENDS
+    profile = profile_for(package)
+    # Old Meson manifests predate explicit backend fields; new backends must
+    # always provide them. Never trust an artifact to choose its own recipe.
+    default = profile if profile == "meson-python" else None
+    if package not in PACKAGES or manifest.get("profile", default) != profile or manifest.get("backend", BACKENDS.get(default)) != BACKENDS[profile]:
+        raise ValueError("Package backend does not match the trusted recipe")
     if (
         manifest.get("schema_version") != 1
         or manifest.get("kind") != "package"

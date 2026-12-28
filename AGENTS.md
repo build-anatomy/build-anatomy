@@ -12,6 +12,7 @@ Use `pixi run` for all development tasks:
 - `pixi run test` - Run pytest test suite
 - `pixi run lint` - Run ruff linter
 - `pixi run -e native-build cmake-smoke` - Build/replay the offline CMake fixture
+- `pixi run -e wheel-smoke scikit-build-smoke` - Build/replay the offline Python wheel fixture
 - `pixi run -e native-build native-smoke` - Build the offline native Meson fixture, with and without capture
 - `pixi run format` - Format code with ruff
 - `pixi run -e browser-tests install-browser` - Install Chromium for UI tests
@@ -79,3 +80,10 @@ Managed via pixi.toml. Key dependencies:
   trusted artifact publisher as Python reports; raw evidence is never published.
 - Keep native and Python catalog selection separate from retained recipe registries.
   Partial refreshes must preserve older successful reports and existing URLs.
+
+- Wheel producers in `drivers/wheel.py` share one pip/backend invocation between CLI
+  and catalog. Keep scikit-build-core packaging separate from native CMake metadata.
+  Exact File API install rules and saved symbol evidence map Python modules; do not
+  infer modules from all MODULE targets or join wheel members by basename.
+- Python catalogs select meson-python or scikit-build-core explicitly. The manylinux
+  PR comparison workflow remains meson-python-only. Preserve old Meson manifests.

@@ -76,6 +76,9 @@ class BuildMetadata:
     toolchains: dict = field(default_factory=dict)
     targets: list[NativeTarget] = field(default_factory=list)
     installed: dict = field(default_factory=dict)
+    install_rules: list[dict] = field(default_factory=list)
+    installed_files: list[str] | None = None
+    packaging: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     targets_available: bool = False
     settings_source: str | None = None

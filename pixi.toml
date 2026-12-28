@@ -18,6 +18,7 @@ analyze = "ninja-buildalyzer analyze"
 graph = "ninja-buildalyzer graph"
 report = "ninja-buildalyzer report"
 cmake-smoke = { cmd = "pytest tests/test_cmake_driver.py -q", depends-on = ["build"] }
+scikit-build-smoke = { cmd = "pytest tests/test_wheel_driver.py -q", depends-on = ["build"] }
 native-smoke = { cmd = "pytest tests/test_native_driver.py -q", depends-on = ["build"] }
 
 [dependencies]
@@ -50,6 +51,8 @@ meson = ">=1.13.1,<2"
 [environments]
 build-deps = { features = ["build-deps"], no-default-feature = true }
 native-build = { features = ["build-deps", "native-deps"] }
+cmake-wheel = { features = ["cmake-wheel-deps"], no-default-feature = true }
+wheel-smoke = { features = ["cmake-wheel-deps", "wheel-smoke-deps"] }
 workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
 browser-tests = { features = ["browser-tests"] }
 
@@ -79,3 +82,22 @@ shellcheck = ">=0.10"
 lint-workflows = { depends-on = ["audit-workflows", "check-workflows"] }
 audit-workflows = "zizmor --offline .github/"
 check-workflows = "actionlint"
+
+# CMake wheel prerequisites are independent of Meson wheels/native showcases.
+[feature.cmake-wheel-deps.dependencies]
+python = "3.13.*"
+pip = ">=25"
+compilers = "*"
+ninja = ">=1.13.2,<2"
+cmake = ">=3.26,<5"
+pkg-config = "*"
+git = "*"
+zeromq = ">=4.3,<5"
+libsodium = "*"
+libprotobuf = "6.31.1.*"
+protobuf = "6.31.1.*"
+
+[feature.wheel-smoke-deps.dependencies]
+scikit-build-core = ">=0.11"
+meson-python = ">=0.18"
+meson = ">=1.13.1,<2"

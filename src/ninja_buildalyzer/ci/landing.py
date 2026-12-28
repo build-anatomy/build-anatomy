@@ -14,6 +14,9 @@ from .github import repository_name
 # Stable ordering and short descriptions make the catalog useful even when an
 # artifact has expired. Only available reports get links; no dead placeholder URLs.
 PROJECTS = {
+    "pyzmq": ("PyZMQ", "zmq", "Messaging", "Follow the Cython bindings from source to a ZeroMQ extension.", "blue"),
+    "onnx": ("ONNX", "ox", "Machine learning", "Trace generated Protobuf code through C++ libraries into Python.", "orange"),
+    "rapidfuzz": ("RapidFuzz", "rf", "String matching", "Compare compile and link costs across several Python extensions.", "purple"),
     "numpy": (
         "NumPy",
         "np",
@@ -61,7 +64,9 @@ PROJECTS = {
 
 # Active display order is independent of the retained recipe registries:
 # inactive projects keep their old URLs while artifacts remain available.
-PYTHON_SHOWCASE = ("numpy", "scipy", "scikit-learn")
+MESON_PYTHON_SHOWCASE = ("numpy", "scipy", "scikit-learn")
+SCIKIT_BUILD_SHOWCASE = ("pyzmq", "onnx", "rapidfuzz")
+PYTHON_SHOWCASE = MESON_PYTHON_SHOWCASE + SCIKIT_BUILD_SHOWCASE
 MESON_SHOWCASE = ("git", "cairo", "harfbuzz")
 CMAKE_SHOWCASE = ("ninja", "libjpeg-turbo", "catch2")
 NATIVE_SHOWCASE = MESON_SHOWCASE + CMAKE_SHOWCASE
@@ -233,12 +238,13 @@ def write_landing(
         ("Native · Meson", "native-projects", MESON_SHOWCASE, natives, "native/"),
         ("Native · CMake", "cmake-projects", CMAKE_SHOWCASE, natives, "native/"),
         (
-            "Scientific Python · meson-python",
+            "Python · meson-python",
             "python-projects",
-            PYTHON_SHOWCASE,
+            MESON_PYTHON_SHOWCASE,
             packages,
             "",
         ),
+        ("Python · scikit-build-core", "scikit-build-projects", SCIKIT_BUILD_SHOWCASE, packages, ""),
     ):
         if any(entries[p] for p in projects):
             cards = "\n".join(

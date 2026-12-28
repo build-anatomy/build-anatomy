@@ -322,7 +322,7 @@ class SummarySection:
         if report.wheel_contents is None:
             cards[3] = ("time", "Total command work", f"{sum(durations):.1f}s",
                         "Sum of command durations", "timing.html")
-        if report.profile != "meson-python":
+        if report.profile not in {"meson-python", "scikit-build-core"}:
             cards[-1] = (*cards[-1][:3], "Single build-tree file" if report.largest_output else "Not available", cards[-1][-1])
         lines.extend(["## Key Metrics", "", '<div class="report-metrics">'])
         for metric, label, value, context, link in cards:

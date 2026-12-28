@@ -204,3 +204,20 @@ def test_invalid_publisher_threshold_fails_before_network(tmp_path):
     with pytest.raises(ValueError, match="change threshold positive"):
         publish(None, tmp_path / "site", change_threshold=0)
     assert not (tmp_path / "site").exists()
+
+
+def test_backend_profiles_and_external_dependencies():
+    from ninja_buildalyzer.ci.version_compare import context
+    from tests.test_native_catalog import documents
+    release,dev = [d['metadata'] for d in documents()]
+    release['profile']='meson-python'
+    dev['profile']='scikit-build-core'
+    comparable, notes=context(release,dev)
+    assert not comparable and any('Packaging profiles differ' in n for n in notes)
+    release['external_dependencies']=['libprotobuf==6.31.1']
+    dev['external_dependencies']=['libprotobuf==6.33.0']
+    release['pregenerated_cython']=['module.cxx']
+    dev['pregenerated_cython']=[]
+    _,notes=context(release,dev)
+    assert any('External native dependencies differ' in n for n in notes)
+    assert any('Pre-generated Cython' in n for n in notes)

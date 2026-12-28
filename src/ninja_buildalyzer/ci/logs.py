@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-def run_logged(args: list[str], log: Path, *, cwd=None, env=None) -> int:
+def run_logged(args: list[str], log: Path, *, cwd=None, env=None, on_line=None) -> int:
     # Merge stderr before reading so diagnostics stay in order and neither pipe
     # can fill up. Flush each line rather than waiting for the build to finish.
     with log.open("w", encoding="utf-8") as stream:
@@ -22,6 +22,8 @@ def run_logged(args: list[str], log: Path, *, cwd=None, env=None) -> int:
             errors="replace",
         ) as proc:
             for line in proc.stdout:
+                if on_line is not None:
+                    on_line(line)
                 stream.write(line)
                 stream.flush()
                 sys.stdout.write(line)

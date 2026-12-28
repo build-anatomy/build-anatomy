@@ -93,10 +93,12 @@ def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
 
 @main.command("build")
 @click.argument("source", type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--profile", type=click.Choice(["meson", "cmake"]), default="meson", show_default=True)
+@click.option("--profile", type=click.Choice(["meson", "cmake", "meson-python", "scikit-build-core"]), default="meson", show_default=True)
 @click.option("--build-dir", required=True, type=click.Path(path_type=Path), help="New build directory.")
 @click.option("--output-dir", "-o", required=True, type=click.Path(path_type=Path), help="New directory for logs, evidence and report/site.")
 @click.option("--setup-arg", multiple=True, help="Repeat for setup arguments, e.g. --setup-arg=-Dtests=false.")
+@click.option("--python", "wheel_python", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Wheel-building Python (defaults to this interpreter).")
+@click.option("--isolation/--no-isolation", default=True, help="Use pip build isolation for wheel profiles.")
 @click.option("--target", multiple=True, help="Build only these build targets (repeatable).")
 @click.option("--jobs", "-j", type=click.IntRange(min=0), help="Ninja job limit; omit for its default, 0 for unlimited.")
 @click.option("--capture/--no-capture", default=False, help="Capture compiler CPU/RSS on Linux; opt-in.")
@@ -107,10 +109,18 @@ def capture(output: Path, cc: str | None, cxx: str | None, fc: str | None,
 @click.option("--site-url")
 @click.option("--include-graph/--no-graph", default=True)
 def build_native(source, profile, build_dir, output_dir, setup_arg, target, jobs,
-                 capture, cc, cxx, fc, config_path, site_url, include_graph):
-    """Build a native project and produce a report. Use report for existing trees."""
+                 capture, cc, cxx, fc, config_path, site_url, include_graph, wheel_python, isolation):
+    """Build a native project or Python wheel and report. Use report for existing trees."""
     from .drivers import cmake, meson
     run_native = cmake.run_native if profile == "cmake" else meson.run_native
+    extra = {}
+    if profile in {"meson-python", "scikit-build-core"}:
+        import sys
+        from .drivers.wheel import run_local
+        run_native = run_local
+        extra = dict(python=wheel_python or sys.executable, profile=profile, isolation=isolation)
+    elif wheel_python is not None or not isolation:
+        raise click.UsageError("--python and --no-isolation require a wheel profile")
     from .config import load_config
     from ._measure import exit_with_status
     try:
@@ -118,8 +128,8 @@ def build_native(source, profile, build_dir, output_dir, setup_arg, target, jobs
                             targets=target, jobs=jobs, capture=capture,
                             compilers={"CC": cc, "CXX": cxx, "FC": fc},
                             settings=load_config(config_path), site_url=site_url,
-                            include_graph=include_graph)
-    except (OSError, ValueError) as exc:
+                            include_graph=include_graph, **extra)
+    except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     if status == 0:
         console.print(f"[green]Report generated:[/green] {output_dir / 'report/site/index.html'}")
@@ -318,7 +328,7 @@ def graph(
     "--config", "config_path", type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="General report configuration. Defaults to ninja_buildalyzer.toml in the current directory, if present.",
 )
-@click.option("--profile", type=click.Choice(["auto", "meson", "meson-python", "cmake"]), default="auto",
+@click.option("--profile", type=click.Choice(["auto", "meson", "meson-python", "cmake", "scikit-build-core"]), default="auto",
               help="Analysis profile; automatic detection keeps ambiguous modules native.")
 def report(
     build_dir: str,

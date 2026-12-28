@@ -55,8 +55,8 @@
     </section>
 
     <section id="reports" class="section" aria-labelledby="reports-title">
-      <div class="section-heading"><div><p class="eyebrow">Meson, CMake and meson-python, under the hood</p><h2 id="reports-title">Explore the build reports</h2></div><span class="section-count">$package_count reports available</span></div>
-      <p class="section-intro">Explore release and development snapshots built from source. Native projects use pinned revisions; source dates and commits identify each snapshot. Reports include sortable target tables, dependency graphs, and a build timeline.</p>
+      <div class="section-heading"><div><p class="eyebrow">Meson & CMake · Native & Python builds</p><h2 id="reports-title">Explore the build reports</h2></div><span class="section-count">$package_count reports available</span></div>
+      <p class="section-intro">Explore release and development snapshots built from source. Python wheels use meson-python or scikit-build-core. Native projects use pinned revisions; source dates and commits identify each snapshot. Reports include sortable target tables, dependency graphs, and a build timeline.</p>
       $project_sections
       <p class="quiet-note">These are individual build snapshots, not a ranking of projects. Compare results with their compiler, build options, and runner in mind.</p>
     </section>
@@ -83,6 +83,7 @@ pixi run report /path/to/builddir -o build-report</code></pre>
   --profile cmake --build-dir /tmp/cmake-build \
   --output-dir /tmp/cmake-report --capture --cc cc --cxx c++</code></pre>
           <p>Existing CMake trees without File API replies still provide Ninja timing and dependency analysis. Ninja is the supported generator; Ninja Multi-Config is not supported.</p>
+          <p>Build a Python wheel with <code>--profile scikit-build-core</code> (CMake) or <code>--profile meson-python</code>. Use <code>--python /path/to/python</code> to select its build interpreter. The wheel is saved under <code>output-dir/wheels/</code>; replay with <code>report build-dir --wheel path/to/package.whl</code>.</p>
           <p class="setup-tip"><strong>Want memory and CPU measurements?</strong> Wrap the build with <code>ninja-buildalyzer capture</code> on Linux. <a href="https://github.com/rgommers/ninja-buildalyzer#measuring-compiler-memory-and-cpu-time">See compiler setup and examples ↗</a></p>
         </div>
         <div class="setup-panel" id="ci-setup"><span class="setup-label">In GitHub Actions</span><h3>Compare a pull request</h3>

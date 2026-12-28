@@ -197,17 +197,84 @@ invocations. Neither represents implicit compiler defaults. Object libraries
 retain their individual objects and shared work; they are not fictional archives.
 Native module libraries are not assumed to be Python extension modules.
 
+### Python wheels: meson-python and scikit-build-core
+
+Build a local checkout through its declared PEP 517 backend, then render the
+retained Ninja tree and wheel. The `--python` interpreter builds the wheel;
+the interpreter running ninja-buildalyzer analyzes it. Install compilers and
+native dependencies in the wheel environment first.
+
+```bash
+pixi run build
+pixi install -e cmake-wheel
+pixi run ninja-buildalyzer build /path/to/source \
+  --profile scikit-build-core --python "$PWD/.pixi/envs/cmake-wheel/bin/python" \
+  --build-dir /tmp/wheel-build --output-dir /tmp/wheel-run \
+  --capture --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++ \
+  --setup-arg=-DMY_FEATURE=ON
+```
+
+The example compiler names are for Linux ARM64 conda-forge. Supply your compiler
+names on other platforms. The wheel interpreter’s bin directory is prepended to
+the build subprocess PATH; the report interpreter keeps its own environment.
+For a single environment, install both build dependencies and report tools there
+and omit `--python`.
+
+The wheel is saved in `/tmp/wheel-run/wheels/`, and the site in
+`/tmp/wheel-run/report/site/`. `--setup-arg=-DNAME=VALUE` becomes a CMake definition
+for scikit-build-core, or a Meson setup argument for meson-python. CMake wheel
+builds use single-configuration Ninja and Release; Meson wheels use release/O3
+without debug information. Actual per-source flags remain visible. Ninja uses
+its default parallelism unless `--jobs` is supplied. Caches are disabled.
+Build isolation is the default; `--no-isolation` is useful for offline builds
+with the backend and its requirements already installed.
+
+```bash
+pixi run report /tmp/wheel-build --profile scikit-build-core \
+  --wheel /tmp/wheel-run/wheels/package-version-tags.whl \
+  --resources /tmp/wheel-run/resources -o /tmp/wheel-replay
+pixi run -e wheel-smoke scikit-build-smoke
+```
+
+Automatic analysis recognizes saved packaging evidence and ABI-tagged modules;
+use explicit `--profile cmake` for a native view of the same tree. A supplied
+wheel enables Package Size. Extensions join by full build/install paths, never
+basename; untagged modules require exported Python initializer evidence.
+The archive includes install manifests and saved symbol evidence, so moved
+archives retain attribution without the original binaries or tools. CPU/RSS
+records describe the original invocation; saved metrics retain those results
+after cleanup, while reanalysis of an archive without outputs leaves them unknown.
+
+The Python catalog resolves latest stable non-yanked PyPI source releases with
+SHA-256 and development branches to exact Git commits (including recursive
+submodules). All six Python projects produce **unrepaired** wheels; these are
+build measurements, not portable manylinux distributions. The separate
+`cmake-wheel` Pixi environment is locked to CPython 3.13 for both channels:
+
+- PyZMQ uses external conda-forge ZeroMQ/libsodium and its Cython backend;
+  bundling is prohibited.
+- ONNX uses external Protobuf/protoc and Abseil, with Python/native Protobuf
+  compatibility checked. ONNX ML stays enabled; tests, unity builds and custom
+  Protobuf builds are disabled.
+- RapidFuzz must build compiled extensions. Dev submodules are checked; generated
+  Cython sources in a release sdist are recorded separately from checkout inputs.
+
+To add a Python project, add its repository in `ci/packages.py`, profile and
+explicit dependency settings/checks in `ci/python_recipes.py`, and display entry
+in `ci/landing.py`. Select its locked environment in the existing workflow
+matrix. Test both channels before adding it to an active showcase group.
+
 ### Published showcase snapshots
 
-The catalog has three rows: **Native · Meson** (Git, Cairo, HarfBuzz),
-**Native · CMake** (Ninja, libjpeg-turbo, Catch2), and **Scientific Python ·
-meson-python** (NumPy, SciPy, scikit-learn). Each project
+The catalog has four rows: **Native · Meson** (Git, Cairo, HarfBuzz),
+**Native · CMake** (Ninja, libjpeg-turbo, Catch2), **Python · meson-python**
+(NumPy, SciPy, scikit-learn), and **Python · scikit-build-core** (PyZMQ, ONNX, RapidFuzz). Each project
 has separate release and development reports, plus a comparison when both
 reports contain compatible measurements. Native comparisons
 show command duration, compiler CPU and peak RSS; wheel and extension-module
 metrics apply only to Python projects.
 
-**Build Reports** runs 18 fresh Linux ARM64 builds on default-branch pushes and
+**Build Reports** runs 24 fresh Linux ARM64 builds on default-branch pushes and
 full manual dispatches. Select **native_demos** for a twelve-job native-only
 refresh. External builds are skipped on pull requests; the offline native fixture
 is tested in the regular CI workflow. Publication waits for both matrices and
@@ -286,8 +353,10 @@ The Meson and CMake readers own saved semantic metadata; Ninja owns commands, sc
 invalidation. Header exposure and PR impact exclude order-only invalidation edges,
 while inclusive work and critical-path analysis retain scheduling prerequisites.
 Python extension attribution and wheel analysis are optional layers.
-`buildsystems.cmake.prepare_query` and `read_metadata` are reusable entry points
-for a future scikit-build-core driver; that packaging backend is not implemented.
+`drivers.wheel.build_wheel` is shared by the local CLI and Python catalog.
+Packaging is independent of build-system detection: `cmake` stays native, while
+`scikit-build-core` adds Python attribution using exact install rules and wheel
+membership. Native MODULE libraries alone are not extension evidence.
 
 ## Compiler settings on target pages
 
@@ -593,7 +662,7 @@ so table sorting does not need a CDN connection and works after instant navigati
 
 ## Release and development reports
 
-**Build Reports** refreshes the [nine-project showcase](#published-showcase-snapshots)
+**Build Reports** refreshes the [twelve-project showcase](#published-showcase-snapshots)
 in two channels: twelve independent jobs with fresh build directories and
 compiler capture. Native projects use checked-in release/dev pins.
 

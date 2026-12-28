@@ -129,8 +129,10 @@ def context(base: dict, dev: dict) -> tuple[bool, list[str]]:
         "cpu_model",
         "profile",
     )
-    if base.get("profile") == "cmake" or dev.get("profile") == "cmake":
+    if base.get("profile") in {"cmake", "scikit-build-core"} or dev.get("profile") in {"cmake", "scikit-build-core"}:
         fields += ("generator", "build_system")
+    if base.get("profile") == "scikit-build-core" or dev.get("profile") == "scikit-build-core":
+        fields += ("tools",)
     if base.get("kind") != "native":
         fields += ("python",)
     a, b = base.get("environment", {}), dev.get("environment", {})
@@ -143,6 +145,9 @@ def context(base: dict, dev: dict) -> tuple[bool, list[str]]:
             + ", ".join(differences)
             + "."
         )
+    if base.get("profile", "meson-python") != dev.get("profile", "meson-python"):
+        differences.append("packaging profile")
+        notes.append("Packaging profiles differ; these builds are not comparable.")
     comparable = bool(same_run and not differences)
     if not comparable:
         notes.append(
@@ -152,6 +157,10 @@ def context(base: dict, dev: dict) -> tuple[bool, list[str]]:
         notes.append(
             "Isolated build dependencies differ; measurements may include dependency effects."
         )
+    if base.get("external_dependencies") != dev.get("external_dependencies"):
+        notes.append("External native dependencies differ; measurements may include dependency effects.")
+    if base.get("pregenerated_cython") != dev.get("pregenerated_cython"):
+        notes.append("Pre-generated Cython sources differ; checkout builds may include generation omitted by a source release.")
     return comparable, notes
 
 

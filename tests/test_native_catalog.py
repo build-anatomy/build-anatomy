@@ -342,15 +342,16 @@ def test_catalog_groups_counts_dates_and_inactive_retention(tmp_path):
     reports.append(native_entry(native_manifest("freetype"), "freetype", "release", workflow_run("build-reports.yml")))
     write_landing(tmp_path, reports, "me/reports")
     html = (tmp_path / "index.html").read_text()
-    assert "18 reports available" in html
+    assert "24 reports available" in html
     titles = [
         "Git", "Cairo", "HarfBuzz",
         "Ninja", "libjpeg-turbo", "Catch2",
         "NumPy", "SciPy", "scikit-learn",
+        "PyZMQ", "ONNX", "RapidFuzz",
     ]
     positions = [html.index(f"<h3>{name}</h3>") for name in titles]
     assert positions == sorted(positions)
-    assert html.count('class="project-card') == 9
+    assert html.count('class="project-card') == 12
     assert (
         "Graphene" not in html
         and "PyWavelets" not in html
@@ -358,16 +359,16 @@ def test_catalog_groups_counts_dates_and_inactive_retention(tmp_path):
         and "FreeType" not in html
         and "Matplotlib" not in html
     )
-    for report in reports[:18]:
+    for report in reports[:24]:
         assert f'href="{report["path"]}/index.html"' in html
     assert "v2.56.1" in html and "26 Oct 2026" in html
-    assert "Scientific Python · meson-python" in html and "Native · CMake" in html
+    assert "Python · meson-python" in html and "Native · CMake" in html
     write_landing(tmp_path, [reports[0]], "me/reports")
     assert "1 reports available" in (tmp_path / "index.html").read_text()
     write_landing(tmp_path, [r for r in reports if r["kind"] == "package"], "me/reports")
     html = (tmp_path / "index.html").read_text()
     assert 'id="native-projects"' not in html
-    assert "6 reports available" in html
+    assert "12 reports available" in html
 
 
 def test_workflow_matrix_and_dependencies():
@@ -383,9 +384,9 @@ def test_workflow_matrix_and_dependencies():
     )
     # Six per group, no architecture/compiler axis or extra demo build.
     assert set(jobs) == {"build-report", "native-report", "deploy"}
-    assert set(python["strategy"]["matrix"]) == {"package", "channel"}
+    assert set(python["strategy"]["matrix"]) == {"package", "channel", "include"}
     assert set(meson["strategy"]["matrix"]) == {"project", "channel"}
-    assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 18
+    assert len(PYTHON_SHOWCASE) * 2 + len(NATIVE_SHOWCASE) * 2 == 24
     assert (
         python["if"]
         == "github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || !inputs.native_demos)"
