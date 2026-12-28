@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+from build_anatomy import __version__
 from build_anatomy.cli import main, resolve_build_paths
 
 
@@ -166,7 +167,7 @@ class TestMainGroup:
         result = runner.invoke(main, ["--version"])
 
         assert result.exit_code == 0
-        assert "0.1.0" in result.output
+        assert f"version {__version__}\n" in result.output
 
     def test_help_option(self) -> None:
         """Test --help option."""

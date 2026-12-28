@@ -25,6 +25,16 @@ guard = load_tool("release_guard")
 dist = load_tool("validate_dist")
 
 
+def test_project_versions_agree():
+    # Catch incomplete version bumps before building and installing distributions.
+    from build_anatomy import __version__
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    workspace = tomllib.loads((ROOT / "pixi.toml").read_text())["workspace"]
+    assert __version__ == project["version"], "Update build_anatomy.__version__"
+    assert workspace["version"] == project["version"], "Update pixi.toml"
+
+
 @pytest.mark.parametrize("version", ["0.1.0", "0.2.0rc1", "1.0.post1"])
 def test_release_tag(version):
     guard.validate_tag(guard.REPOSITORY, f"refs/tags/v{version}", version)

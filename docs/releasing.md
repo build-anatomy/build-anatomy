@@ -4,6 +4,11 @@ The distribution, command and PyPI project are `build-anatomy`; the Python modul
 is `build_anatomy`. The first intended release is `0.1.0`, tagged `v0.1.0`.
 Check that the version is unused immediately before release.
 
+For release and development version bumps, update `project.version` in
+`pyproject.toml`, `__version__` in `src/build_anatomy/__init__.py`, and
+`workspace.version` in `pixi.toml` together. Flit uses the static project version;
+creating a tag does not change it. The unit suite checks that these values agree.
+
 ## Local and PR validation
 
 Run `pixi run dist`. This uses locked build/Twine tooling on Python 3.11 and:
