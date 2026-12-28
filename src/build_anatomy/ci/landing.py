@@ -39,14 +39,14 @@ PROJECTS = {
         "NumPy",
         "np",
         "Arrays & numerical computing",
-        "The foundation of the scientific Python stack.",
+        "Explore generated numerical kernels and compilation for multiple SIMD targets.",
         "blue",
     ),
     "scipy": (
         "SciPy",
         "sp",
         "Scientific algorithms",
-        "Optimization, integration, signal processing, and more.",
+        "Compare C, C++, Fortran and Cython compilation across numerical libraries.",
         "teal",
     ),
     "matplotlib": (
@@ -60,7 +60,7 @@ PROJECTS = {
         "scikit-learn",
         "skl",
         "Machine learning",
-        "Algorithms for prediction, clustering, and model selection.",
+        "Follow Cython code generation and compilation across machine-learning extensions.",
         "orange",
     ),
     "scikit-image": (
