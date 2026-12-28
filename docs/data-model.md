@@ -40,3 +40,14 @@ and repeated executions; accepted resource associations survive deleted outputs,
 while raw reimports still reject stale signatures. Nested timing scopes do not
 inflate totals, and missing measurements remain null. Focused capture/model tests,
 full suite (627 passed, 15 skipped), lint, formatting and type checks passed.
+
+Stage 3 introduces schema-validated configured targets and artifacts. Build-output
+sizes, ZIP compressed member bytes, unpacked member bytes and actual wheel bytes
+are separate observations. Build outputs sharing an inode carry an alias ID;
+per-target totals deduplicate aliases. Transformations require exact install
+metadata. Unknown mappings stay unknown; matching basenames are insufficient.
+Artifact extensions can carry stage-specific analyses such as Bloaty sections
+(file and VM bytes); the test payload is synthetic and invokes no external tool.
+Native and Python projections accept saved sizes. Tests cover original sizes after
+cleanup, aliases, duplicate basenames, missing outputs, exact installs and stripped
+wheel members. Focused tests (30), lint, formatting and type checks passed.

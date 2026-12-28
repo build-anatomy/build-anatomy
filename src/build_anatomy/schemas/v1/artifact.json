@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/artifact.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "binary_format",
+    "architecture",
+    "build_id",
+    "sha256",
+    "container_id",
+    "alias_of",
+    "id",
+    "path",
+    "root",
+    "kind",
+    "stage",
+    "producers",
+    "targets",
+    "derived_from",
+    "file_bytes",
+    "compressed_bytes",
+    "extensions"
+  ],
+  "properties": {
+    "binary_format": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "architecture": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "build_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "container_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "alias_of": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "root": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "string"
+    },
+    "producers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "derived_from": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "file_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "compressed_bytes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_.-]+/[1-9][0-9]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "producer": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "producer",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}
