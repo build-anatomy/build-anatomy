@@ -344,7 +344,8 @@
           "enum": [
             "import",
             "managed-build",
-            "capture"
+            "capture",
+            "synthetic"
           ]
         },
         "tool_version": {

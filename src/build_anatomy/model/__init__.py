@@ -151,6 +151,7 @@ class ResourceObservation:
     scope: str = "compiler-and-reaped-descendants"
     association: str = "unmatched"
     reason: str | None = None
+    evidence: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

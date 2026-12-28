@@ -77,7 +77,72 @@
       "minimum": 0
     },
     "context": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pregenerated_cython": {},
+        "measurement_id": {},
+        "kind": {},
+        "channel": {},
+        "status": {},
+        "package": {},
+        "project": {},
+        "repository": {},
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {},
+            "revision": {},
+            "dirty": {},
+            "sha": {},
+            "branch": {},
+            "tag": {},
+            "version": {},
+            "url": {},
+            "sha256": {},
+            "released_at": {},
+            "committed_at": {}
+          }
+        },
+        "version": {},
+        "build_version": {},
+        "run_id": {},
+        "run_attempt": {},
+        "resolved_at": {},
+        "generated_at": {},
+        "created_at": {},
+        "profile": {},
+        "backend": {},
+        "dependencies": {},
+        "external_dependencies": {},
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "architecture": {},
+            "system": {},
+            "python": {},
+            "cpu_count": {},
+            "cpu_model": {},
+            "compilers": {},
+            "setup_args": {},
+            "profile": {},
+            "generator": {},
+            "build_system": {},
+            "tools": {},
+            "memory_bytes": {}
+          }
+        },
+        "flags": {},
+        "timings_s": {},
+        "started_ns": {},
+        "ended_ns": {},
+        "jobs": {},
+        "tools": {},
+        "analysis_profile": {},
+        "analysis_build_system": {}
+      }
     },
     "details_sha256": {
       "type": [

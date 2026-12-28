@@ -184,7 +184,8 @@ class TestSummarySection:
 
         # Should still produce valid markdown
         assert "# Build Report" in markdown
-        assert "0.00s" in markdown
+        assert "0.00s" not in markdown
+        assert "—" in markdown
 
     def test_memory_card_uses_largest_measured_target(self) -> None:
         report = BuildReport(

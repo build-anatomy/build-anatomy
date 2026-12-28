@@ -25,7 +25,7 @@ machine executes the build, its host runs the output; GNU target additionally
 matters for toolchain-producing cross builds. Unknown output context is not
 filled from the analyzer platform.
 
-Durations will use integer nanoseconds with their original clock/resolution;
+Durations use integer nanoseconds with their original clock/resolution;
 bytes are integers, unknown quantities null, and UTC timestamps are absolute.
 Public context is an allowlist, not a copy of raw compiler commands or environment.
 
@@ -116,3 +116,35 @@ pairs are rejected. The workflow trust gates, seven-day baseline limit, verified
 release flags, architecture/profile checks and same-workflow comparison rules
 remain in force. Assembly-only and partial refreshes remain compilation-free.
 No hosted refresh or live publication was performed during implementation.
+
+
+Stage 6 adds versioned comparison policies, conservative matching and the optional
+Parquet projection. The experiment and its reproducible command/results are in
+[history-experiment.md](history-experiment.md). Unknown compilation variants are
+unmatched, not assumed equal. Capture signatures and accepted-match evidence stay
+in resource observations; parsed backend payloads are validated offline too.
+A captured build-command interval, when available, supplies end-to-end duration
+with its own clock/scope, separately from executor elapsed time. Source-resolution
+dates are never substituted for a measurement timestamp.
+
+Final verification across the series: unit suite, lint, formatting and Pyrefly;
+optional Arrow round trips; native Meson/CMake and scikit-build-core build/replay
+smokes; 34 browser tests; actionlint and offline zizmor; clean Python 3.11 wheel
+and sdist installs. Distribution checks validate installed schemas without Arrow,
+then save, delete the original fixture, validate, analyze and render its archive.
+The four existing real upstream builds passed semantic replay with original access
+denied. Existing local SciPy data was included in the projection experiment;
+no SciPy build, hosted CI run or publication was triggered.
+
+Raw archives retain their signature-checking limitations. Normalized replay keeps
+observed sizes/associations, but cannot recover a size or timing absent at capture.
+Nested compiler time traces and unobserved stripping/repair transformations remain
+optional evidence rather than inferred measurements. The maintainer's one-time
+24-slot showcase refresh and hosted trusted-publisher exercise remain rollout work.
+
+Final archive footprints with capture evidence: FreeType 31,544 bytes; Ninja
+51,727; PyWavelets 27,716; PyZMQ 16,765; existing local SciPy 953,463. These are
+normalized observations, not wheels or raw evidence. A local replay example is
+`tmp/data-model-example/site/index.html`; its input is
+`tmp/history-input-final/freetype`. Experiment artifacts are in
+`tmp/history-experiment-complete/`.

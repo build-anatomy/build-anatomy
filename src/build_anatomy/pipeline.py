@@ -82,9 +82,10 @@ def derive(snapshot: BuildSnapshot):
         run=snapshot.run,
     )
     if snapshot.run is not None:
-        from .storage.archive import observation_digest
+        from .storage.archive import observation_digest, summarize
 
         report.run_id = snapshot.run.id
+        report.end_to_end_ns = summarize(snapshot.run).end_to_end_ns
         report.observation_digest = observation_digest(snapshot.run)
     if "headers" in inputs.settings:
         from .header_components import group_components
@@ -111,6 +112,7 @@ def comparison_values(report: BuildReport) -> dict:
 
     return {
         "duration": report.total_build_time if report.total_targets else None,
+        "end_to_end_ns": report.analysis.end_to_end_ns if report.analysis else None,
         "cpu_s": sum(t["cpu_s"] for t in measured) if measured else None,
         "measured_targets": len(measured),
         "peak_process_rss_bytes": max(
@@ -230,7 +232,9 @@ def from_run(run: BuildRun) -> BuildSnapshot:
         measurements.append(row)
     totals = action_totals(run.actions, run.resources)
     timing = dict(
-        total_time=(totals["executor_elapsed_ns"] or 0) / 1e9,
+        total_time=totals["executor_elapsed_ns"] / 1e9
+        if totals["executor_elapsed_ns"] is not None
+        else None,
         total_targets=len(measurements),
         slowest_targets=measurements,
         ninja_jobs=run.configuration.jobs,

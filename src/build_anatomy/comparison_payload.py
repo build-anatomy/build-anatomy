@@ -28,6 +28,7 @@ DETAIL_KEYS = (
     "native_targets",
 )
 META_KEYS = (
+    "pregenerated_cython",
     "measurement_id",
     "kind",
     "channel",
@@ -71,6 +72,8 @@ ENV_KEYS = (
 )
 SOURCE_KEYS = (
     "kind",
+    "revision",
+    "dirty",
     "sha",
     "branch",
     "tag",
@@ -133,7 +136,10 @@ def split_document(document: dict) -> tuple[dict, dict]:
         format_version=1,
         detail_version=1,
         run_id=identity,
-        revision=(context.get("source") or {}).get("sha"),
+        revision=(
+            (context.get("source") or {}).get("sha")
+            or (context.get("source") or {}).get("revision")
+        ),
         data={
             k: _safe(
                 values.get(
@@ -152,6 +158,7 @@ def split_document(document: dict) -> tuple[dict, dict]:
     summary = Summary(
         identity,
         executor_elapsed_ns=ns("duration"),
+        end_to_end_ns=values.get("end_to_end_ns"),
         compiler_cpu_ns=ns("cpu_s"),
         peak_process_rss_bytes=values.get("peak_process_rss_bytes"),
         wheel_bytes=values.get("wheel_size_bytes"),
@@ -184,7 +191,11 @@ def join_documents(summary: dict, details: dict) -> dict:
     if (
         summary["run_id"] != details["run_id"]
         or metadata.get("measurement_id") != summary["run_id"]
-        or (metadata.get("source") or {}).get("sha") != details["revision"]
+        or (
+            (metadata.get("source") or {}).get("sha")
+            or (metadata.get("source") or {}).get("revision")
+        )
+        != details["revision"]
         or hashlib.sha256(canonical(details)).hexdigest() != summary["details_sha256"]
     ):
         raise ValueError("Public summary/detail identity, revision or digest mismatch")
@@ -196,6 +207,7 @@ def join_documents(summary: dict, details: dict) -> dict:
     values: dict = dict(
         details["data"],
         duration=seconds("executor_elapsed_ns"),
+        end_to_end_ns=summary["end_to_end_ns"],
         cpu_s=seconds("compiler_cpu_ns"),
         measured_targets=summary["measured_actions"],
         peak_process_rss_bytes=summary["peak_process_rss_bytes"],

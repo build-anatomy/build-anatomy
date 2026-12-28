@@ -152,3 +152,26 @@ def test_partial_archive_and_atomic_failure(tmp_path):
         save(run, tmp_path / "failed")
     assert not (tmp_path / "failed").exists()
     assert not list(tmp_path.glob(".run-*"))
+
+
+def test_distinct_clocks_do_not_invent_elapsed_time(tmp_path):
+    snapshot = fixture(tmp_path / "build")
+    snapshot.run.actions[0].clock = "different-invocation"
+    archive = save(snapshot.run, tmp_path / "run")
+    report = analyze(read_run(archive))
+    assert report.total_build_time is None
+    assert comparison_values(report)["duration"] is None
+    result = CliRunner().invoke(main, ["analyze", "--run", str(archive)])
+    assert result.exit_code == 0, result.output
+    assert "unavailable" in result.output
+
+
+def test_unknown_configured_target_reference(tmp_path):
+    from build_anatomy.model.artifacts import Target
+
+    run = BuildRun(
+        targets=[Target("one", "lib", "static library", [], dependencies=["missing"])]
+    )
+    with pytest.raises(ValueError, match="unknown configured target reference"):
+        save(run, tmp_path / "invalid")
+    assert not (tmp_path / "invalid").exists()

@@ -10,6 +10,7 @@ from pathlib import Path
 from build_anatomy.report import target_label
 from .compare import copy_assets, page, number, table, metric_table, target_table
 from .landing import report_date
+from ..comparisons import showcase_context as context, match_records
 
 FIELDS = [
     ("duration", "Duration (s)", 1),
@@ -66,7 +67,7 @@ def target_changes(
             "Minimum duration must be nonnegative and change threshold positive"
         )
     left, right = ({r["name"]: r for r in records} for records in (base, dev))
-    if len(left) != len(base) or len(right) != len(dev):
+    if match_records(base, dev, lambda row: row["name"]).ambiguous:
         raise ValueError("Duplicate target names cannot be compared unambiguously")
     matched, unmatched = [], []
     for name in left.keys() | right.keys():
@@ -108,70 +109,6 @@ def target_changes(
         )
     )
     return matched, unmatched
-
-
-def context(base: dict, dev: dict) -> tuple[bool, list[str]]:
-    notes = []
-    same_run = (
-        base.get("run_id")
-        and base.get("run_attempt")
-        and str(base["run_id"]) == str(dev.get("run_id"))
-        and str(base.get("run_attempt")) == str(dev.get("run_attempt"))
-    )
-    if not same_run:
-        notes.append("These reports come from different workflow runs or attempts.")
-    fields = (
-        "architecture",
-        "system",
-        "compilers",
-        "setup_args",
-        "cpu_count",
-        "cpu_model",
-        "profile",
-    )
-    if base.get("profile") in {"cmake", "scikit-build-core"} or dev.get("profile") in {
-        "cmake",
-        "scikit-build-core",
-    }:
-        fields += ("generator", "build_system")
-    if (
-        base.get("profile") == "scikit-build-core"
-        or dev.get("profile") == "scikit-build-core"
-    ):
-        fields += ("tools",)
-    if base.get("kind") != "native":
-        fields += ("python",)
-    a, b = base.get("environment", {}), dev.get("environment", {})
-    differences = [
-        key for key in fields if not a.get(key) or not b.get(key) or a[key] != b[key]
-    ]
-    if differences:
-        notes.append(
-            "Recorded build environments differ or are incomplete: "
-            + ", ".join(differences)
-            + "."
-        )
-    if base.get("profile", "meson-python") != dev.get("profile", "meson-python"):
-        differences.append("packaging profile")
-        notes.append("Packaging profiles differ; these builds are not comparable.")
-    comparable = bool(same_run and not differences)
-    if not comparable:
-        notes.append(
-            "Automatic attention flags are disabled; inspect the context before attributing differences to source changes."
-        )
-    if base.get("dependencies") != dev.get("dependencies"):
-        notes.append(
-            "Isolated build dependencies differ; measurements may include dependency effects."
-        )
-    if base.get("external_dependencies") != dev.get("external_dependencies"):
-        notes.append(
-            "External native dependencies differ; measurements may include dependency effects."
-        )
-    if base.get("pregenerated_cython") != dev.get("pregenerated_cython"):
-        notes.append(
-            "Pre-generated Cython sources differ; checkout builds may include generation omitted by a source release."
-        )
-    return comparable, notes
 
 
 def review_table(rows: list[dict], *, unmatched: bool = False) -> str:
@@ -234,6 +171,7 @@ def write_version_comparison(
     )
     flagged = sum(bool(r["flags"]) for r in matched)
     summary = {
+        "policy": "showcase/1",
         "minimum_duration_s": minimum,
         "change_threshold_percent": threshold,
         "flags_enabled": comparable,

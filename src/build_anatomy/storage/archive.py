@@ -50,7 +50,12 @@ def observation_digest(run: BuildRun) -> str:
     for name in COLLECTIONS:
         digest.update(name.encode())
         for record in getattr(run, name):
-            digest.update(canonical(asdict(record)))
+            document = asdict(record)
+            if name == "artifacts":
+                # Versioned per-artifact analyses can be recomputed without
+                # manufacturing a new measurement of the build itself.
+                document["extensions"] = {}
+            digest.update(canonical(document))
     return digest.hexdigest()
 
 
@@ -61,6 +66,9 @@ def summarize(run: BuildRun) -> Summary:
     return Summary(
         run.id,
         observation_digest=observation_digest(run),
+        end_to_end_ns=run.extensions.get("build-anatomy.capture/1", {})
+        .get("data", {})
+        .get("end_to_end_ns"),
         **totals,
         wheel_bytes=sum(a.file_bytes for a in wheels if a.file_bytes is not None)
         if wheels
@@ -260,7 +268,18 @@ def _validate_relationships(run: BuildRun) -> None:
                 raise ValueError("resources: association is not reciprocal")
         elif resource.action_id is not None:
             raise ValueError("resources: unmatched observation has an action")
+    resource_map = {r.id: r for r in run.resources}
     for action in run.actions:
+        if len(set(action.resource_ids)) != len(action.resource_ids):
+            raise ValueError("actions: duplicate resource reference")
+        for identity in action.resource_ids:
+            resource = resource_map.get(identity)
+            if (
+                resource is None
+                or resource.action_id != action.id
+                or resource.association != "accepted"
+            ):
+                raise ValueError("actions: resource association is not reciprocal")
         if set(action.resource_ids) - ids["resources"]:
             raise ValueError("actions: unknown resource reference")
         if action.parent_id is not None and action.parent_id not in actions:
@@ -286,6 +305,9 @@ def _validate_relationships(run: BuildRun) -> None:
             not edge.producer.startswith("file:") and edge.producer not in nodes
         ):
             raise ValueError("dependencies: unknown graph node")
+    for target in run.targets:
+        if set(target.dependencies) - ids["targets"]:
+            raise ValueError("targets: unknown configured target reference")
     for artifact in run.artifacts:
         if (
             set(artifact.producers) - ids["actions"]
@@ -297,3 +319,25 @@ def _validate_relationships(run: BuildRun) -> None:
         }
         if refs - ids["artifacts"] or artifact.id in refs:
             raise ValueError("artifacts: invalid artifact reference")
+
+    artifact_map = {a.id: a for a in run.artifacts}
+    for artifact in run.artifacts:
+        pending = list(artifact.derived_from) + [
+            r for r in (artifact.container_id, artifact.alias_of) if r
+        ]
+        visited = set()
+        while pending:
+            identity = pending.pop()
+            if identity == artifact.id:
+                raise ValueError("artifacts: cyclic relationship")
+            if identity in visited:
+                continue
+            visited.add(identity)
+            parent = artifact_map[identity]
+            pending.extend(parent.derived_from)
+            pending.extend(r for r in (parent.container_id, parent.alias_of) if r)
+        if (
+            artifact.alias_of
+            and artifact.file_bytes != artifact_map[artifact.alias_of].file_bytes
+        ):
+            raise ValueError("artifacts: aliases have inconsistent sizes")

@@ -17,3 +17,8 @@ The initial full baseline had 70 errors and one advisory warning. Parser scope t
 | `src/build_anatomy/wheel_size.py` | 1 |
 
 The remaining advisory in `ci/github.py` is an unnecessary integer conversion; it is retained because that boundary also receives JSON data. Deferred diagnostics can be reproduced with `pixi run pyrefly check src/build_anatomy --project-excludes "**/_vendor/**"`. Remove a module from the excludes list when its full diagnostics pass. Import sorting is deferred to avoid additional unrelated churn beyond the formatting baseline.
+
+Portable models, archive validation, comparison policies and history projection
+are included in the normal checks. Arrow is imported dynamically only inside the
+optional projection operations; it is not required in the default environment.
+The schema validator has advisory missing-stub warnings but no suppressed errors.

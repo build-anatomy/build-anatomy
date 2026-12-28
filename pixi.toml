@@ -61,6 +61,7 @@ wheel-smoke = { features = ["cmake-wheel-deps", "wheel-smoke-deps"] }
 workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
 browser-tests = { features = ["browser-tests"] }
 dist = { features = ["dist"], no-default-feature = true }
+parquet = { features = ["parquet"] }
 
 # Exercise the supported Python floor against built distributions, not the
 # editable development install. This also keeps release tooling out of runtime.
@@ -121,3 +122,11 @@ protobuf = "6.31.1.*"
 scikit-build-core = ">=0.11"
 meson-python = ">=0.18"
 meson = ">=1.13.1,<2"
+
+# Optional historical projection; ordinary reports never import Arrow.
+[feature.parquet.dependencies]
+python = "3.13.*"
+pyarrow = ">=20"
+
+[feature.parquet.tasks]
+history-experiment = "python tools/history_experiment.py"

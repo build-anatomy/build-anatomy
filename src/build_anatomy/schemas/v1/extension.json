@@ -19,5 +19,327 @@
     "data": {
       "type": "object"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "name": {
+            "const": "ninja/1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "build_statements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "outputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "inputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "implicit_deps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "order_only_deps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "implicit_outputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "validations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "discovered_deps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "rule": {
+                      "type": "string"
+                    },
+                    "pool": {
+                      "type": "string"
+                    },
+                    "deps": {
+                      "type": "string"
+                    },
+                    "depfile": {
+                      "type": "string"
+                    },
+                    "uses_lto": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "outputs",
+                    "inputs",
+                    "implicit_deps",
+                    "order_only_deps",
+                    "implicit_outputs",
+                    "validations",
+                    "discovered_deps",
+                    "rule",
+                    "pool",
+                    "deps",
+                    "depfile",
+                    "uses_lto"
+                  ]
+                }
+              },
+              "rules": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "variables": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "pools": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "loaded_dyndeps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "missing_dyndeps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "manifest_files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "compiler_deps": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "build_statements",
+              "rules",
+              "variables",
+              "pools",
+              "loaded_dyndeps",
+              "missing_dyndeps",
+              "manifest_files",
+              "compiler_deps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "name": {
+            "const": "build-anatomy/1"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "metadata": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "paths": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "local": {
+                        "type": "string"
+                      },
+                      "build": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "local",
+                      "build",
+                      "source"
+                    ]
+                  },
+                  "build_system": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "project_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "project_version": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "settings_source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "configuration": {
+                    "type": "object"
+                  },
+                  "machines": {
+                    "type": "object"
+                  },
+                  "toolchains": {
+                    "type": "object"
+                  },
+                  "installed": {
+                    "type": "object"
+                  },
+                  "packaging": {
+                    "type": "object"
+                  },
+                  "install_rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "installed_files": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "notes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "targets_available": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "paths",
+                  "build_system",
+                  "project_name",
+                  "project_version",
+                  "settings_source",
+                  "configuration",
+                  "machines",
+                  "toolchains",
+                  "installed",
+                  "packaging",
+                  "install_rules",
+                  "installed_files",
+                  "notes",
+                  "targets_available"
+                ]
+              },
+              "compile_commands": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object"
+                }
+              },
+              "compilation_root": {
+                "type": "string"
+              },
+              "wheel_binary_hashes": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "settings": {
+                "type": "object"
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "metadata",
+              "compile_commands",
+              "compilation_root",
+              "wheel_binary_hashes",
+              "settings",
+              "notes"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }
