@@ -12,11 +12,6 @@ from .wheel_compare import compare_wheels
 from .wheel_observations import WheelObservation
 
 
-def _kilobytes(value: int) -> str:
-    """Round only for display; observations and comparisons retain exact bytes."""
-    return f"{(abs(value) + 500) // 1000:,}"
-
-
 def _html_data(value: Any) -> Any:
     # JavaScript numbers cannot represent every declared ZIP64 size exactly.
     # The UI uses BigInt for accounting and numbers only for chart coordinates.
@@ -71,26 +66,12 @@ def render_wheel_report(
             f'<section class="identity"><h2>{label}</h2><p>{escape(wheel.filename)}</p><p class="muted">Total size: {wheel.archive_bytes / 1_000_000:,.1f} MB</p><p class="muted">Creation date: {date}</p><p class="muted digest" tabindex="0">SHA-256: {escape(wheel.sha256 or "Unavailable")}</p></section>'
         )
     if comparing:
-        cards = ""
         counts = data["counts"]
         inventory_note = f'<p class="muted">Files: {counts["added"]:,} added · {counts["removed"]:,} removed · {counts["paired"]:,} paired.</p><details><summary>Gross changes before cancellation</summary><p id="gross-changes"></p></details>'
-        views = '<option value="overview">Overview</option><option value="files">Files</option><option value="packages">Directories</option>'
+        view_control = '<div class="field"><label for="view">View</label><select id="view"><option value="overview">Overview</option><option value="files">Files</option><option value="packages">Directories</option></select></div>'
     else:
-        totals = data["totals"]
-        cards = (
-            '<div class="cards">'
-            + "".join(
-                f'<section class="card"><h2>{label}</h2><strong>{_kilobytes(totals[key]) if unit else f"{totals[key]:,}"}{unit}</strong></section>'
-                for key, label, unit in [
-                    ("archive_bytes", "Download", " kB"),
-                    ("uncompressed_bytes", "Unpacked payload", " kB"),
-                    ("file_count", "Files", ""),
-                ]
-            )
-            + "</div>"
-        )
         inventory_note = ""
-        views = '<option value="files">Files</option><option value="packages">Directories</option><option value="categories">Categories</option>'
+        view_control = ""
     warnings = "".join(f'<p class="notice">{escape(w)}</p>' for w in data["warnings"])
     payload = (
         json.dumps(_html_data(data), ensure_ascii=True)
@@ -107,11 +88,11 @@ def render_wheel_report(
 <title>{title} · Build Anatomy</title><style>{css}</style></head>
 <body><header>{logo}<span>Build Anatomy</span><span class="muted">Offline wheel analysis</span></header>
 <main><h1>{title}</h1><div class="identities">{"".join(identities)}</div>{warnings}
-{cards}
 <div class="controls"><div class="field"><label for="metric">Metric</label><select id="metric"><option value="compressed_bytes">Wheel (compressed)</option><option value="uncompressed_bytes">On disk (unpacked)</option></select></div>
-<div class="field"><label for="view">View</label><select id="view">{views}</select></div></div>
-<section id="category-section"><h2>Categories (kB)</h2><p class="muted">Categories and directories are alternative breakdowns of the same files.</p><div id="categories"></div></section>
-<section><h2 id="chart-title">Directory breakdown</h2><nav id="breadcrumbs" aria-label="Directory breadcrumbs"></nav><div id="chart"></div><p id="chart-note" class="muted"></p></section>
+{view_control}</div>
+<p id="total-size" class="size-summary" aria-live="polite"></p>
+<section id="category-section"><h2>Categories</h2><div class="table-scroll" tabindex="0" aria-label="Category sizes and file counts"><table><thead><tr><th scope="col">Category</th><th scope="col">Files</th><th scope="col">Size (kB)</th></tr></thead><tbody id="categories"></tbody><tfoot id="category-total"></tfoot></table></div></section>
+<section><h2 id="chart-title">Directory breakdown (kB)</h2><nav id="breadcrumbs" aria-label="Directory breadcrumbs"></nav><div id="chart"></div><p id="chart-note" class="muted"></p></section>
 <p id="overhead" class="notice"></p>
 <section><h2>Inventory and changes</h2>{inventory_note}<div class="controls"><label>Filter <input id="filter" type="search" placeholder="Path or category"></label><label id="native-label"><input id="native" type="checkbox"> Native files only</label></div>
 <p id="table-count" role="status" aria-live="polite"></p><div class="table-scroll" tabindex="0" aria-label="Wheel data table"><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>

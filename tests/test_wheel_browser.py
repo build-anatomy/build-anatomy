@@ -47,7 +47,16 @@ def test_offline_wheel_views(browser, tmp_path, width):
             report.write_text(render_wheel_report(old, other))
             page.goto(report.as_uri())
             if mode == "inspect":
+                expect(page.get_by_label("View", exact=True)).to_have_count(0)
                 expect(page.locator("#table-body tr")).to_have_count(100)
+                expect(page.locator("#category-total td").nth(1)).to_have_text(
+                    f"{len(members):,}"
+                )
+                expect(page.locator("#categories")).to_contain_text("ZIP overhead")
+                category_names = page.locator(
+                    "#categories td:first-child"
+                ).all_text_contents()[:-1]
+                compressed_total = page.locator("#total-size").inner_text()
                 page.get_by_label("Native files only").check()
                 expect(page.locator("#table-body tr")).to_have_count(1)
                 page.get_by_label("Native files only").uncheck()
@@ -61,12 +70,19 @@ def test_offline_wheel_views(browser, tmp_path, width):
                 )
                 expect(page.get_by_label("Native files only")).to_be_hidden()
             page.get_by_label("Metric", exact=True).select_option("uncompressed_bytes")
-            if mode == "compare":
+            if mode == "inspect":
+                expect(page.locator("#total-size")).not_to_have_text(compressed_total)
+                assert (
+                    page.locator("#categories td:first-child").all_text_contents()
+                    == category_names
+                )
+                expect(page.locator("#categories")).not_to_contain_text("ZIP overhead")
+            else:
                 expect(page.locator("#table-body tr").first).to_contain_text(
                     "Total unpacked payload"
                 )
                 page.get_by_label("View", exact=True).select_option("packages")
-            # Both the inspection treemap and comparison package table support
+            # Both the inspection bars and comparison directory table support
             # navigation into the directories responsible for the size change.
             page.get_by_role(
                 "button", name="Open directory pkg", exact=True
@@ -74,8 +90,20 @@ def test_offline_wheel_views(browser, tmp_path, width):
             expect(
                 page.get_by_role("navigation", name="Directory breadcrumbs")
             ).to_contain_text("pkg")
+            if mode == "inspect":
+                page.get_by_role(
+                    "button", name="Open directory pkg/sub", exact=True
+                ).click()
+                expect(page.locator("#chart")).to_contain_text("Other 1190 entries")
+                expect(page.locator("#chart .bar-row")).to_have_count(11)
+                page.get_by_role(
+                    "button", name="Show file pkg/sub/file1199.py", exact=True
+                ).click()
+                expect(page.locator("#table-body tr")).to_have_count(1)
+                page.get_by_label("Filter", exact=True).clear()
             page.get_by_role("button", name="Wheel root", exact=True).click()
-            page.get_by_label("View", exact=True).select_option("files")
+            if mode == "compare":
+                page.get_by_label("View", exact=True).select_option("files")
             page.get_by_role("button", name="Name", exact=True).click()
             page.get_by_role("button", name="Next page", exact=True).click()
             expect(page.locator("#page-count")).to_have_text("Page 2 of 13")

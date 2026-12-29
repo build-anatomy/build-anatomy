@@ -34,11 +34,12 @@
     descending = true,
     prefix = [];
   const pageSize = 100;
-  $("view").value = view;
+  if (isComparison) $("view").value = view;
   $("native-label").hidden = isComparison;
   $("category-section").hidden = isComparison;
+  $("total-size").hidden = isComparison;
   const label = (row) =>
-    view === "categories" || view === "overview"
+    view === "overview"
       ? data.category_labels[row.name] || row.name
       : row.path || row.name;
   function value(row, key) {
@@ -108,7 +109,8 @@
         ...(metric === "compressed_bytes" ? [data.overhead] : []),
       ];
     }
-    return isComparison && view === "packages" ? packageRows() : data[view];
+    if (view === "packages") return packageRows();
+    return data[view];
   }
   function directoryButton(row) {
     const button = element("button", label(row));
@@ -234,17 +236,59 @@
     $("next").disabled = (page + 1) * pageSize >= rows.length;
   }
   function categories() {
-    const nodes = data.categories.map((row) => {
-      const node = element("div", undefined, "category");
-      node.append(
-        element("span", data.category_labels[row.name]),
-        element("strong", format(row[metric])),
+    // Keep a stable order across wheels and metrics. This is presentation order,
+    // independent of the precedence used to classify files into disjoint groups.
+    const order = [
+      "extensions",
+      "bundled-libraries",
+      "native",
+      "python",
+      "stubs",
+      "tests",
+      "development",
+      "data",
+      "metadata",
+      "other",
+    ];
+    function row(name, count, size, total = false) {
+      const tr = element("tr", undefined, total ? "total-row" : "");
+      tr.append(
+        element("td", name),
+        element("td", count),
+        element("td", format(size)),
       );
-      return node;
-    });
-    $("categories").replaceChildren(...nodes);
+      return tr;
+    }
+    const groups = new Map(data.categories.map((group) => [group.name, group]));
+    const rows = order
+      .filter((key) => groups.has(key))
+      .map((key) => {
+        const group = groups.get(key);
+        return row(
+          data.category_labels[key],
+          B(group.file_count).toLocaleString("en-US"),
+          group[metric],
+        );
+      });
+    const compressed = metric === "compressed_bytes";
+    if (compressed)
+      rows.push(row("ZIP overhead", "—", data.totals.overhead_bytes));
+    $("categories").replaceChildren(...rows);
+    const total = data.totals[compressed ? "archive_bytes" : metric];
+    $("category-total").replaceChildren(
+      row(
+        "Total",
+        B(data.totals.file_count).toLocaleString("en-US"),
+        total,
+        true,
+      ),
+    );
+    // MB with one decimal place here; the table below keeps whole-kB precision.
+    const tenths = (B(total) + 50000n) / 100000n;
+    $("total-size").textContent =
+      `Total size: ${(tenths / 10n).toLocaleString("en-US")}.${tenths % 10n} MB`;
   }
-  function treemap() {
+  function directoryRows() {
     const groups = new Map();
     for (const file of data.files) {
       const parts = file.package_path.split("/");
@@ -253,97 +297,85 @@
         parts.length <= prefix.length
       )
         continue;
-      const key = parts[prefix.length];
-      if (!groups.has(key))
-        groups.set(key, {
-          name: key,
-          size: 0n,
-          path: [...prefix, key],
+      const components = [...prefix, parts[prefix.length]],
+        name = components.join("/");
+      if (!groups.has(name))
+        groups.set(name, {
+          name,
+          components,
           directory: false,
+          compressed_bytes: 0n,
+          uncompressed_bytes: 0n,
         });
-      const group = groups.get(key);
-      group.size += B(file[metric]);
+      const group = groups.get(name);
+      for (const key of ["compressed_bytes", "uncompressed_bytes"])
+        group[key] += B(file[key]);
       group.directory ||= parts.length > prefix.length + 1;
     }
-    let children = [...groups.values()]
-      .filter((g) => g.size > 0n)
-      .sort((a, b) => compare(b.size, a.size) || compare(a.name, b.name));
-    const total = children.reduce((sum, g) => sum + g.size, 0n);
-    if (children.length > 30)
-      children = [
-        ...children.slice(0, 30),
-        {
-          name: `Other ${children.length - 30} entries (see table)`,
-          size: children.slice(30).reduce((s, g) => s + g.size, 0n),
-          other: true,
-        },
-      ];
+    return [...groups.values()];
+  }
+  function breadcrumbs() {
     const crumbs = [];
     for (let i = 0; i <= prefix.length; i++) {
       const button = element("button", i ? prefix[i - 1] : "Wheel root");
       if (i === prefix.length) button.setAttribute("aria-current", "location");
       button.onclick = () => {
         prefix = prefix.slice(0, i);
-        treemap();
+        page = 0;
+        render();
       };
       crumbs.push(button);
     }
     $("breadcrumbs").replaceChildren(...crumbs);
+  }
+  function directoryBars() {
+    const children = directoryRows()
+      .filter((row) => row[metric] > 0n)
+      .sort((a, b) => compare(b[metric], a[metric]) || compare(a.name, b.name));
+    const total = children.reduce((sum, row) => sum + row[metric], 0n);
+    const selected = children.slice(0, Number(data.top));
+    // Bound the chart's DOM work without losing any payload from the breakdown.
+    // The full inventory, including tiny and empty files, stays in the table.
+    if (children.length > selected.length)
+      selected.push({
+        name: `Other ${children.length - selected.length} entries`,
+        other: true,
+        [metric]: children
+          .slice(selected.length)
+          .reduce((sum, row) => sum + row[metric], 0n),
+      });
+    const max = selected.reduce(
+      (largest, row) => (row[metric] > largest ? row[metric] : largest),
+      0n,
+    );
+    breadcrumbs();
     const chart = $("chart");
-    chart.className = "treemap";
+    chart.className = "size-bars";
     chart.replaceChildren();
-    const colors = ["#dce8ff", "#d7f0eb", "#e9dff8", "#f9e3cb"];
-    // Balanced binary partitions keep tiny rectangles out of the initial DOM.
-    // Full inventories, including zero-byte entries, remain in the paged table.
-    function place(items, x, y, w, h) {
-      if (!items.length) return;
-      if (items.length === 1) {
-        const item = items[0],
-          node = element(item.other ? "div" : "button", undefined, "tile");
-        node.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${colors[chart.childElementCount % colors.length]}`;
-        node.title = `${item.name}: ${format(item.size)} kB`;
-        node.append(
-          element("strong", item.name),
-          element("span", `${format(item.size)} kB`),
-        );
-        if (!item.other)
-          node.setAttribute(
-            "aria-label",
-            `${item.directory ? "Open directory" : "Show file"} ${item.path.join("/")}`,
-          );
-        if (!item.other)
-          node.onclick = () => {
-            if (item.directory) {
-              prefix = item.path;
-              treemap();
-            } else {
-              $("view").value = view = "files";
-              $("filter").value = item.path.join("/");
-              page = 0;
-              table();
-            }
-          };
-        chart.append(node);
-        return;
+    for (const row of selected) {
+      const node = element("div", undefined, "bar-row"),
+        name = element("span", row.name, "bar-label");
+      name.title = row.name;
+      if (row.directory) name.replaceChildren(directoryButton(row));
+      else if (!row.other) {
+        const button = element("button", row.name);
+        button.setAttribute("aria-label", `Show file ${row.name}`);
+        button.onclick = () => {
+          $("filter").value = row.name;
+          page = 0;
+          table();
+        };
+        name.replaceChildren(button);
       }
-      const sum = items.reduce((s, g) => s + g.size, 0n);
-      let split = 1,
-        first = items[0].size;
-      while (split < items.length - 1 && first < sum / 2n) {
-        first += items[split].size;
-        split++;
-      }
-      const fraction = ratio(first, sum);
-      if (w > h) {
-        place(items.slice(0, split), x, y, w * fraction, h);
-        place(items.slice(split), x + w * fraction, y, w * (1 - fraction), h);
-      } else {
-        place(items.slice(0, split), x, y, w, h * fraction);
-        place(items.slice(split), x, y + h * fraction, w, h * (1 - fraction));
-      }
+      const track = element("div", undefined, "bar-track"),
+        fill = element("div", undefined, "bar-fill");
+      fill.style.width = `${ratio(row[metric], max) * 100}%`;
+      track.append(fill);
+      track.setAttribute("aria-hidden", "true");
+      node.append(name, track, element("strong", format(row[metric])));
+      chart.append(node);
     }
-    place(children, 0, 0, 100, 100);
-    if (!children.length)
+    if (!selected.length)
       chart.append(
         element(
           "p",
@@ -351,7 +383,7 @@
         ),
       );
     $("chart-note").textContent =
-      `${format(total)} kB in ${prefix.join("/") || "wheel root"}. Select a directory to drill down; small and empty files remain searchable below.`;
+      `${format(total)} kB in ${prefix.join("/") || "wheel root"}. Select a directory to drill down. Categories and directories are alternative breakdowns of the same files.`;
   }
   function bars() {
     $("chart-title").textContent =
@@ -359,19 +391,7 @@
         ? "Size changes (kB)"
         : "Largest increases and decreases (kB)";
     $("breadcrumbs").replaceChildren();
-    if (view === "packages") {
-      for (let i = 0; i <= prefix.length; i++) {
-        const button = element("button", i ? prefix[i - 1] : "Wheel root");
-        if (i === prefix.length)
-          button.setAttribute("aria-current", "location");
-        button.onclick = () => {
-          prefix = prefix.slice(0, i);
-          page = 0;
-          render();
-        };
-        $("breadcrumbs").append(button);
-      }
-    }
+    if (view === "packages") breadcrumbs();
     const rows = rowsForView(),
       delta = (r) => B(r.delta[metric]);
     const increases = rows
@@ -440,8 +460,7 @@
     $("chart-note").textContent =
       (view === "overview"
         ? "Total shown first, followed by its category changes. "
-        : "") +
-      "Positive: size increase";
+        : "") + "Positive: size increase";
   }
   function render() {
     if (isComparison) {
@@ -456,9 +475,8 @@
         `ZIP overhead: ${format(data.overhead.baseline.compressed_bytes)} → ${format(data.overhead.candidate.compressed_bytes)} kB (${signed(data.overhead.delta.compressed_bytes)}). Included in total download size, excluded from these member breakdowns.`;
     } else {
       categories();
-      treemap();
-      $("overhead").textContent =
-        `ZIP overhead: ${format(data.totals.overhead_bytes)} kB. Added to compressed member sizes to reach the download total; excluded from directory and category breakdowns.`;
+      directoryBars();
+      $("overhead").hidden = true;
     }
     table();
   }
@@ -467,11 +485,13 @@
     page = 0;
     render();
   };
-  $("view").onchange = () => {
-    view = $("view").value;
-    page = 0;
-    render();
-  };
+  if (isComparison) {
+    $("view").onchange = () => {
+      view = $("view").value;
+      page = 0;
+      render();
+    };
+  }
   $("filter").oninput = () => {
     page = 0;
     table();

@@ -36,6 +36,12 @@ exact bytes; small changes can round to zero. **Gross changes before cancellatio
 shows the growth and shrinkage of individual files, which can cancel out within
 a category or directory.
 
+In a single-wheel report, **Total size** follows the selected metric. The category
+table uses a fixed order and includes file counts and their total; ZIP overhead
+appears separately for compressed size. The horizontal directory bars support
+drill-down and breadcrumbs, with smaller entries grouped to keep the chart compact.
+The searchable inventory below always lists individual files.
+
 If an output already exists, choose another name or deliberately remove the old
 report first. Inputs, including symlink and hard-link aliases, cannot be
 used as outputs. Parent output directories must already exist.

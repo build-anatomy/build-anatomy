@@ -55,15 +55,13 @@ p {
   color: var(--muted);
   font-size: 0.9rem;
 }
-.cards,
 .identities {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 1rem;
   margin: 1rem 0;
 }
-.identity,
-.card {
+.identity {
   min-width: 0;
   padding: 1rem;
   border: 1px solid var(--line);
@@ -71,7 +69,6 @@ p {
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.card h2,
 .identity h2 {
   margin: 0 0 0.5rem;
 }
@@ -82,8 +79,9 @@ p {
   white-space: nowrap;
   overflow-x: auto;
 }
-.card strong {
-  font-size: 1.5rem;
+.size-summary {
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 .notice {
   border-left: 3px solid var(--blue);
@@ -135,33 +133,6 @@ button:disabled {
   gap: 0.4rem;
   margin-bottom: 0.7rem;
 }
-#chart.treemap {
-  height: 340px;
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--surface);
-}
-.tile {
-  position: absolute;
-  border: 2px solid var(--surface);
-  border-radius: 5px;
-  color: #172a46;
-  padding: 0.45rem;
-  overflow: hidden;
-  text-align: left;
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-.tile strong,
-.tile span {
-  display: block;
-}
-.tile:focus-visible {
-  z-index: 1;
-  outline-offset: -4px;
-}
 .bar-row {
   display: grid;
   grid-template-columns: minmax(120px, 1fr) 2fr minmax(100px, 0.7fr);
@@ -212,17 +183,14 @@ footer {
   border-top: 1px solid var(--line);
   padding-top: 0.5rem;
 }
-#categories {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.4rem 1rem;
+.size-bars .bar-track::after {
+  left: 0;
 }
-.category {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--line);
-  padding: 0.3rem;
+.size-bars .bar-fill {
+  background: var(--blue);
+}
+tfoot .total-row {
+  border-top: 2px solid var(--line);
 }
 .table-scroll {
   overflow: auto;
