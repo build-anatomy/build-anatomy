@@ -58,13 +58,20 @@ def cli_help() -> str:
     from build_anatomy.cli import main
 
     sections = []
-    with click.Context(main, info_name="build-anatomy") as parent:
-        for name in sorted(main.commands):
-            command = main.commands[name]
+
+    def visit(group, parent, prefix="", depth=2):
+        for name in sorted(group.commands):
+            command = group.commands[name]
+            label = (prefix + " " + name).strip()
             with click.Context(command, info_name=name, parent=parent) as context:
                 sections.append(
-                    f"## {name}\n\n```text\n{command.get_help(context)}\n```\n"
+                    f"{'#' * depth} {label}\n\n```text\n{command.get_help(context)}\n```\n"
                 )
+                if isinstance(command, click.Group):
+                    visit(command, context, label, depth + 1)
+
+    with click.Context(main, info_name="build-anatomy") as parent:
+        visit(main, parent)
     return "\n".join(sections)
 
 

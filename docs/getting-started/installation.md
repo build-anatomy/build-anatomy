@@ -86,6 +86,7 @@ and run tests, see [Contributing](../development/contributing.md).
 
 | Task | Additional tools |
 | --- | --- |
+| Inspect or compare local wheels/snapshots | None; no build tools, installation or network needed |
 | Read a log or replay a normalized archive | None; no compiler or pip is invoked |
 | Render HTML | Zensical, installed as a Python dependency |
 | Render dependency diagrams | Optional Graphviz `dot` on PATH |

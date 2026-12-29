@@ -9,6 +9,8 @@ commands. Development versions may include unreleased options. Run
 | What do you want to do? | Command | Guide |
 | --- | --- | --- |
 | Read timings in the terminal | `analyze` | [Existing builds](../guides/existing-builds.md) |
+| Inspect a wheel or saved snapshot | `wheel inspect` | [Wheel analysis](../guides/wheel-analysis.md) |
+| Compare two wheels or snapshots | `wheel compare` | [Wheel analysis](../guides/wheel-analysis.md) |
 | Generate HTML | `report` | [Quickstart](../getting-started/quickstart.md) |
 | Configure, compile and report | `build` | [Choose a backend](../guides/existing-builds.md#existing-directory-or-fresh-build) |
 | Measure compiler CPU and RSS | `capture` | [Compiler resources](../guides/compiler-resources.md) |

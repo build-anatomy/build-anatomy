@@ -54,7 +54,7 @@ def resolve_build_paths(
 @click.group()
 @click.version_option(version=__version__)
 def main() -> None:
-    """Analyze build performance of Meson or CMake projects using Ninja."""
+    """Analyze build performance and inspect or compare wheel contents."""
     pass
 
 

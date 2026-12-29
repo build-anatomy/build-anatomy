@@ -36,3 +36,6 @@ the new page automatically.
 
 Next: compare [target output sizes](targets-and-settings.md), or check
 [unexpected installed files](diagnostics.md).
+
+To investigate downloaded wheels without a build directory, use
+[standalone wheel inspection and comparison](../guides/wheel-analysis.md).
