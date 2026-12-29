@@ -13,7 +13,7 @@ Build Anatomy helps you find what makes a build slow, memory-hungry or large.
 - Where dependencies limit parallelism or leave a long build tail.
 - Which headers expose the most work to recompilation.
 - How native binaries and Python extensions contribute to output size.
-- What ships in a wheel: large binaries, tests, Python code, data and the remainder.
+- What ships in any wheel, and which files explain changes in download or unpacked size.
 - Which targets a PR could affect, and how comparable measurements differ.
 
 Reports are static HTML with sortable tables, compiler settings, dependency
@@ -54,6 +54,21 @@ See the [installation guide](https://build-anatomy.github.io/build-anatomy/docs/
 for persistent installations and version choices, or the
 [quickstart](https://build-anatomy.github.io/build-anatomy/docs/getting-started/quickstart/)
 for an example that needs no compiler.
+
+## Inspect or compare wheels
+
+With the 0.3 development version, analyze local wheels from any backend or target
+platform without installing them or retaining a build directory:
+
+```bash
+build-anatomy wheel inspect dist/package.whl --json snapshot.json --html wheel.html
+build-anatomy wheel compare old.whl new.whl --html comparison.html
+```
+
+The HTML is a single offline file. JSON snapshots preserve the full inventory
+for comparisons after the wheels have been removed. See the
+[wheel analysis guide](https://build-anatomy.github.io/build-anatomy/docs/guides/wheel-analysis/)
+for installation, matching wheel tags and interpreting changes.
 
 ## Choose a guide
 

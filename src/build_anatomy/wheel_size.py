@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 import re
-import zipfile
+
+from .wheel_observations import read_wheel
 
 
 # Classification is deliberately conservative: unknown formats remain visible
@@ -135,21 +136,19 @@ def analyze_wheel(wheel: Path, *, top_binaries: int = 10) -> dict:
     """
     if top_binaries < 0:
         raise ValueError("The number of separately listed binaries must be nonnegative")
-    with zipfile.ZipFile(wheel) as archive:
-        files = [
-            {
-                "path": info.filename,
-                "installed_bytes": info.file_size,
-                "wheel_bytes": info.compress_size,
-                "category": category(info.filename),
-            }
-            for info in archive.infolist()
-            if not info.is_dir()
-        ]
-    if len({file["path"] for file in files}) != len(files):
-        raise ValueError("Duplicate wheel members make installed sizes ambiguous")
-    wheel_bytes = wheel.stat().st_size
-    return analyze_members(wheel.name, wheel_bytes, files, top_binaries=top_binaries)
+    observed = read_wheel(wheel)
+    files = [
+        dict(
+            path=m.path,
+            installed_bytes=m.uncompressed_bytes,
+            wheel_bytes=m.compressed_bytes,
+            category=category(m.path),
+        )
+        for m in observed.members
+    ]
+    return analyze_members(
+        observed.filename, observed.archive_bytes, files, top_binaries=top_binaries
+    )
 
 
 def analyze_members(

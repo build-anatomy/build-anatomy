@@ -223,7 +223,8 @@ def smoke_install(
             "import importlib.metadata as m; import pathlib, sys; "
             "import build_anatomy as b; "
             "from build_anatomy.model import BuildRun; "
-            "from build_anatomy.storage import encode_run, decode_run; "
+            "from build_anatomy.storage import encode_run, decode_run, validator; "
+            "assert validator('wheel-snapshot') and validator('wheel-comparison'); "
             "assert decode_run(encode_run(BuildRun())).id; "
             "assert 'pyarrow' not in sys.modules; "
             f"assert m.version('build-anatomy') == b.__version__ == {version!r}; "
@@ -236,6 +237,41 @@ def smoke_install(
     run([cli, "--help"], work, env)
     if not report:
         return
+
+    # Exercise installed schemas/assets with no source checkout or build tree.
+    wheel_copy = work / distribution.name
+    shutil.copyfile(distribution, wheel_copy)
+    wheel_json = work / "wheel.json"
+    run(
+        [
+            cli,
+            "wheel",
+            "inspect",
+            str(wheel_copy),
+            "--json",
+            str(wheel_json),
+            "--html",
+            str(work / "wheel.html"),
+        ],
+        work,
+        env,
+    )
+    wheel_copy.unlink()
+    run(
+        [
+            cli,
+            "wheel",
+            "compare",
+            str(wheel_json),
+            str(wheel_json),
+            "--json",
+            str(work / "comparison.json"),
+            "--html",
+            str(work / "comparison.html"),
+        ],
+        work,
+        env,
+    )
 
     fixture = work / "fixture"
     fixture.mkdir()

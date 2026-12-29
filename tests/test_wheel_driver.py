@@ -69,6 +69,19 @@ def test_wheel_and_moved_archive(tmp_path, capture, monkeypatch):
     )
     assert result.exit_code == 0, (result.output, result.exception)
     (wheel,) = (output / "wheels").glob("*.whl")
+    standalone = tmp_path / "standalone.json"
+    inspected = CliRunner().invoke(
+        main, ["wheel", "inspect", str(wheel), "--json", str(standalone)]
+    )
+    assert inspected.exit_code == 0, inspected.output
+    compared = CliRunner().invoke(
+        main, ["wheel", "compare", str(wheel), str(standalone), "--json", "-"]
+    )
+    assert compared.exit_code == 0, compared.output
+    assert (
+        json.loads(compared.stdout)["analysis"]["summary"]["archive_bytes"]["delta"]
+        == 0
+    )
     snapshot = read_inputs(
         BuildInputs(build, output / "resources" if capture else None, wheel)
     )

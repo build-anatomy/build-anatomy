@@ -5,6 +5,7 @@ from pathlib import Path
 import click
 
 from . import __version__
+from .wheel_cli import wheel
 
 
 def resolve_build_paths(
@@ -53,7 +54,7 @@ def resolve_build_paths(
 @click.group()
 @click.version_option(version=__version__)
 def main() -> None:
-    """Analyze build performance of Meson or CMake projects using Ninja."""
+    """Analyze build performance and inspect or compare wheel contents."""
     pass
 
 
@@ -618,6 +619,9 @@ def validate_command(archive):
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"Valid run {run.id} ({run.completeness.status})")
+
+
+main.add_command(wheel)
 
 
 if __name__ == "__main__":
