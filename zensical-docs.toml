@@ -80,3 +80,4 @@ fenced_code = {}
 admonition = {}
 "pymdownx.details" = {}
 "pymdownx.superfences" = {}
+"pymdownx.tabbed" = {alternate_style = true}

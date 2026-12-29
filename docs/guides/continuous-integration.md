@@ -9,7 +9,7 @@ CMake/Ninja project, builds it once and runs these additional steps:
 
 ```yaml
 - name: Install report tool
-  run: python -m pip install build-anatomy==0.1.0
+  run: python -m pip install build-anatomy==0.2.0
 - name: Report existing build
   run: build-anatomy report build -o build-report --no-graph
 - uses: actions/upload-artifact@v7.0.2
@@ -19,11 +19,8 @@ CMake/Ninja project, builds it once and runs these additional steps:
     retention-days: 7
 ```
 
-This example pins the published release and uses a normal Python environment so
-its Zensical executable is on PATH. It disables diagrams to avoid requiring dot.
+This example pins the tool version and disables dependency diagrams.
 Pin reviewed action versions or hashes according to your repository policy.
-For current archive features, use a reviewed development commit until the next
-release; see [Installation](../getting-started/installation.md).
 
 Keep your project's compiler, libraries, CMake/Meson and Ninja setup. The example
 assumes the Ubuntu runner supplies CMake, Ninja and a C++ toolchain; extra native

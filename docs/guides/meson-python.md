@@ -4,8 +4,7 @@ Build a local source checkout through its declared PEP 517 backend. Install its
 compilers, Meson, Ninja and native libraries first. The interpreter running Build
 Anatomy may differ from the interpreter building the wheel.
 
-With development main installed as described in [Installation](../getting-started/installation.md),
-choose a prepared wheel interpreter containing pip:
+Choose a prepared wheel interpreter containing pip:
 
 ```bash
 build-anatomy build . --profile meson-python --python .venv/bin/python \

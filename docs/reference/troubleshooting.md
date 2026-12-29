@@ -9,7 +9,7 @@ commands. Review coverage; a dash does not mean zero memory.
 
 ## Graphs are missing
 
-On main, install Graphviz and put `dot` on PATH, or explicitly use `--no-graph`.
+Install Graphviz and put `dot` on PATH, or explicitly use `--no-graph`.
 `--include-graph` fails if the executable is missing. A broken installed renderer
 is an error even in automatic mode. Dependency calculations do not require dot.
 Individual **Build targets** pages list prerequisites/consumers and settings;

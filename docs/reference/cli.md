@@ -1,9 +1,8 @@
 # CLI reference
 
 This inventory is generated from the checkout's actual Click commands at each
-manual build. It describes development main; see [installation](../getting-started/installation.md)
-for released versus unreleased functionality. Run `build-anatomy COMMAND --help`
-to inspect the version you have installed.
+manual build and may include unreleased options. Run
+`build-anatomy COMMAND --help` to inspect the version you have installed.
 
 ## Choosing inputs and outputs
 

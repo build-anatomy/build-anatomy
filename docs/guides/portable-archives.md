@@ -1,8 +1,7 @@
 # Portable archives
 
 Save observations while the build outputs, compiler records and dependency
-information are still available. This workflow requires development main until
-the next release; see [Installation](../getting-started/installation.md).
+information are still available.
 
 ```bash
 build-anatomy save --build-dir build --output saved-run

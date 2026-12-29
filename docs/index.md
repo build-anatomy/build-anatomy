@@ -13,6 +13,4 @@ logs and available Meson or CMake metadata, then produces a static HTML report.
 - **Want examples?** Explore a [Python build]({{python_example}}), a
   [native build]({{native_example}}), or the [live catalog]({{home}}).
 
-These pages document development main (`0.2.0.dev0`). Build Anatomy is experimental;
-CLI options and data formats may change. The installation guide distinguishes the
-published release from development features.
+Build Anatomy is experimental; CLI options and data formats may change.

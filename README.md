@@ -38,27 +38,17 @@ With Python 3.11+ and [uv](https://docs.astral.sh/uv/), summarize an existing bu
 uvx build-anatomy analyze build/.ninja_log
 ```
 
-To generate HTML with the published **0.1.0** release, install it in a Python
-environment so Zensical's executable is also on PATH:
+To generate an HTML report:
 
 ```bash
-python -m pip install build-anatomy==0.1.0
-build-anatomy report build/ -o build-report --no-graph
+uvx build-anatomy report build/ -o build-report
 ```
 
 Open **`build-report/site/index.html`**. This reads the completed build; it does
-not compile again. Omit `--no-graph` when Graphviz's `dot` is available on PATH.
+not compile again. Dependency diagrams are included when Graphviz's `dot` is
+available on PATH.
 For clean-build comparisons, start from a fresh Ninja log: accumulated or
 compacted logs can mix measurements from different invocations.
-
-The manual describes development main, **0.2.0.dev0**. Portable archives,
-automatically optional Graphviz and improved isolated-tool rendering are not
-in 0.1.0. To try those features:
-
-```bash
-uvx --from git+https://github.com/build-anatomy/build-anatomy \
-  build-anatomy report build/ -o build-report
-```
 
 See the [installation guide](https://build-anatomy.github.io/build-anatomy/docs/getting-started/installation/)
 for persistent installations and version choices, or the

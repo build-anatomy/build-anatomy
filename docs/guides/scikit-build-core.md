@@ -1,6 +1,5 @@
 # Python wheels with scikit-build-core
 
-These examples use development main; [install it first](../getting-started/installation.md).
 For Meson wheels, see the [meson-python guide](meson-python.md).
 
 Build a local checkout through its declared PEP 517 backend, then render the

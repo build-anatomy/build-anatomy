@@ -6,14 +6,15 @@ Use a directory containing `.ninja_log`. Retaining `build.ninja` and its include
 manifests adds dependency analysis; `meson-info/` or CMake File API replies add
 configured targets and compiler settings. Analysis does not configure or compile.
 
-The released tool can summarize a log:
+Summarize a log with uvx:
 
 ```bash
 uvx build-anatomy analyze build/.ninja_log
 ```
 
-For the complete workflow below, first [install development main](installation.md#release-and-development-versions).
-Use fresh output names:
+After [installation](installation.md), use fresh output names for reports and
+archives. Prefix these commands with `uvx` if you have not installed the command
+persistently, or with `pixi run` in a Pixi workspace:
 
 ```bash
 build-anatomy analyze build/.ninja_log
