@@ -1,5 +1,17 @@
 # Targets and compiler settings
 
+Which target is worth optimizing when several targets share a library?
+
+## A shared-library example
+
+Suppose a shared prerequisite has 30 s of measured work and two consumers each
+have 10 s of their own. Each consumer shows 40 s **Including prerequisites**,
+but the distinct measured work is 50 s, not 80 s. Inspect own work and the shared
+prerequisite before attributing the build cost to either consumer.
+
+These are illustrative command durations, not predicted elapsed-time savings.
+Check the [critical path](timing-and-parallelism.md) to understand overlap.
+
 ## Own work and prerequisite work
 
 **Build targets** lists libraries, executables, modules and generated outputs.

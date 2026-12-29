@@ -1,3 +1,5 @@
+<span id="operating-the-public-showcase"></span>
+
 # Refresh the public showcase
 
 Build Reports measures the projects and saves the results. CI on main publishes
@@ -6,7 +8,6 @@ without compiling the projects again.
 
 Adding reports to a different project's existing build? Use
 [Add to your CI](../guides/continuous-integration.md) instead.
-
 
 <figure class="manual-figure">
   <object class="diagram-wide" data="../../assets/diagrams/publication.svg" type="image/svg+xml" aria-label="How report uploads and main CI feed one publication"><a href="../assets/diagrams/publication.svg">How report uploads and main CI feed one publication</a></object>

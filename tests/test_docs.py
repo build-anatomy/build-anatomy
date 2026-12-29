@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from tools.check_docs import check_links
-from tools.docs import ROOT, build, install
+from tools.docs import ROOT, build, install, prepare
 
 
 @pytest.mark.parametrize("mount", ["/build-anatomy/", "/"])
@@ -28,11 +28,51 @@ def test_manual_build_and_mount(tmp_path, mount):
             + ("docs/" if path == "index.html" else "../../../")
             + '">Home</a>'
         )
+    # Existing issue/README links must keep working after the operator guide
+    # is split. Exercise their destinations through the real link checker.
+    inbound = assembled / "old-links.html"
+    inbound.write_text(
+        "\n".join(
+            f'<a href="docs/operations/showcase/#{anchor}">{anchor}</a>'
+            for anchor in (
+                "operating-the-public-showcase",
+                "python-recipes",
+                "release-selection",
+                "retained-evidence-and-trust",
+                "ownership",
+                "documentation-publication",
+            )
+        )
+    )
     check_links(
         assembled,
         base="https://example.test" + mount,
-        pages=list((assembled / "docs").rglob("*.html")),
+        pages=[inbound, *(assembled / "docs").rglob("*.html")],
     )
+
+
+def test_template_staging_keeps_only_reviewed_overrides(tmp_path, monkeypatch):
+    from tools import docs
+
+    root = tmp_path / "checkout"
+    root.mkdir()
+    (root / "zensical-docs.toml").write_text('[project]\nnav = [{Home = "index.md"}]\n')
+    (root / "docs/assets").mkdir(parents=True)
+    (root / "docs/index.md").write_text("# Manual\n")
+    shutil.copytree(ROOT / "docs/overrides", root / "docs/overrides")
+    (root / "docs/overrides/private.html").write_text("Unpublished notes")
+    (root / "docs/private.md").write_text("Unpublished notes")
+    monkeypatch.setattr(docs, "ROOT", root)
+    work = tmp_path / "work"
+    prepare(work, "https://example.test/")
+    assert (work / "overrides/partials/header.html").is_file()
+    assert not (work / "overrides/private.html").exists()
+    assert not (work / "sources/private.md").exists()
+    header = root / "docs/overrides/partials/header.html"
+    header.unlink()
+    header.symlink_to(root / "docs/overrides/private.html")
+    with pytest.raises(ValueError, match="Symlink.*templates"):
+        prepare(work, "https://example.test/")
 
 
 def test_quickstart_survives_build_cleanup(tmp_path):

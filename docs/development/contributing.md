@@ -100,6 +100,11 @@ Style changes belong in `docs/assets/manual.css`. The manual's small template
 overrides preserve Zensical's search, palette and drawer controls. Generated
 reports use their own assets. Keep fonts and illustrations local, and verify
 light and slate palettes with keyboard navigation at mobile and desktop widths.
+Run the manual journeys explicitly (the `test-browser` task covers reports):
+
+```bash
+pixi run -e browser-tests pytest tests/test_docs_browser.py
+```
 
 ### Preview the combined site
 

@@ -58,7 +58,6 @@ Analyze the build your job already performs, then upload a report before cleanup
 </div>
 </div>
 
-
 <figure class="manual-figure">
   <object class="diagram-wide" data="assets/diagrams/quickstart.svg" type="image/svg+xml" aria-label="A small build with two independent inputs"><a href="assets/diagrams/quickstart.svg">A small build with two independent inputs</a></object>
   <object class="diagram-narrow" data="assets/diagrams/quickstart-narrow.svg" type="image/svg+xml" aria-label="A small build with two independent inputs"><a href="assets/diagrams/quickstart-narrow.svg">A small build with two independent inputs</a></object>

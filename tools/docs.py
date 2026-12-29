@@ -110,7 +110,7 @@ def prepare(work: Path, base: str) -> Path:
     overrides = work / "overrides"
     if overrides.exists():
         shutil.rmtree(overrides)
-    for name in ("main.html", "partials/header.html"):
+    for name in ("main.html", "partials/header.html", "partials/source.html"):
         source = ROOT / "docs/overrides" / name
         if source.is_symlink():
             raise ValueError(f"Symlink in documentation templates: {source}")

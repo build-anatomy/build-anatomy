@@ -15,7 +15,7 @@
 <text x="180.0" y="238" font-size="16" fill="#694aa0" text-anchor="middle" font-weight="650">Save / load + validate</text>
 <text x="180.0" y="258" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Portable archive</text>
 <path d="M180 275V300" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
-<path d="M340 145H351V339H340" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M340 145H351V320H340" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
 <rect x="20" y="306" width="320" height="66" rx="8" fill="#e2f5f2" stroke="#14685f" stroke-opacity=".35"/>
 <text x="180.0" y="335" font-size="16" fill="#14685f" text-anchor="middle" font-weight="650">Analyze</text>
 <text x="180.0" y="355" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Work, dependencies and artifacts</text>
@@ -23,7 +23,7 @@
 <rect x="20" y="403" width="320" height="66" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
 <text x="180.0" y="432" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">Render report</text>
 <text x="180.0" y="452" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">HTML, diagrams and timeline</text>
-<path d="M340 339H351V524H340" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M340 354H351V524H340" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
 <rect x="20" y="491" width="320" height="66" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
 <text x="180.0" y="520" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">Comparison data</text>
 <text x="180.0" y="540" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Public summary + details</text>

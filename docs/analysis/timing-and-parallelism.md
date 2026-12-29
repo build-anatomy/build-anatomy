@@ -1,5 +1,7 @@
 # Timing and parallelism
 
+Which work actually holds up completion? Start with the final tail and the
+dependency chain, not just the longest compilation.
 
 <figure class="manual-figure">
   <object class="diagram-wide" data="../../assets/diagrams/critical-path.svg" type="image/svg+xml" aria-label="Illustrative critical path and elapsed time"><a href="../assets/diagrams/critical-path.svg">Illustrative critical path and elapsed time</a></object>
@@ -21,6 +23,8 @@ a path segment to find its command metrics. A shortlist combines that path with
 long commands, tail contributors and large observed start gaps. The complete
 command metrics and activity intervals are retained in `parallelism.json`.
 
+## Record the worker limit
+
 Ninja logs do not record the configured parallelism. If the measured invocation
 used an explicit limit, annotate the report without changing the build:
 
@@ -35,6 +39,8 @@ The tail is the final uninterrupted interval at or below half the configured
 limit, or half the observed peak when no finite limit is known (rounded down,
 minimum one job).
 
+## Understand the model
+
 The dependency-only bound holds measured command durations fixed. It includes
 explicit, implicit, order-only, available dyndep and compiler-discovered
 dependencies; validations do not order their requesting command. Unmeasured
@@ -44,6 +50,8 @@ limits, CPU/memory contention and internally threaded tools are not simulated.
 Worker-count bounds use `max(critical path, total work / job slots)`; they are
 not predicted runtimes. Noncritical work can still matter in a worker-limited
 build, and tied critical paths can limit gains from optimizing one command.
+
+## Keep dependency evidence
 
 Reports collect compiler-discovered dependencies with `ninja -t deps` (no build
 commands are run). Keep Ninja on `PATH`, or set `NINJA` to its executable path.

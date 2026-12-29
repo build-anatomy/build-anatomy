@@ -118,11 +118,11 @@ def architecture(narrow):
         f.arrow("M180 178V203")
         f.box(20, 209, 320, "Save / load + validate", "Portable archive", "purple")
         f.arrow("M180 275V300")
-        f.arrow("M340 145H351V339H340")
+        f.arrow("M340 145H351V320H340")
         f.box(20, 306, 320, "Analyze", "Work, dependencies and artifacts", "teal")
         f.arrow("M180 372V397")
         f.box(20, 403, 320, "Render report", "HTML, diagrams and timeline")
-        f.arrow("M340 339H351V524H340")
+        f.arrow("M340 354H351V524H340")
         f.box(20, 491, 320, "Comparison data", "Public summary + details")
         f.arrow("M20 242H8V622H20")
         f.box(

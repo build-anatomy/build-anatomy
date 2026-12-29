@@ -11,15 +11,20 @@ build-anatomy build . --profile meson-python --python .venv/bin/python \
   --build-dir build-meson --output-dir run-meson
 ```
 
+Open **`run-meson/report/site/index.html`**; the wheel is in
+**`run-meson/wheels/`**. Both directories must be new.
+
+## Wheel interpreter options
+
 Under uvx, the default build interpreter is the isolated tool Python, which may
 lack pip. Supply pip to that environment instead:
 
 ```bash
-uvx --with pip --from git+https://github.com/build-anatomy/build-anatomy \
-  build-anatomy build . --profile meson-python \
+uvx --with pip build-anatomy build . --profile meson-python \
   --build-dir build-meson --output-dir run-meson
 ```
 
+If pip is reported missing, check the interpreter named by `--python`.
 Adding `--with pip` does **not** add pip to a separate `--python` interpreter.
 The selected interpreter is checked before build directories are created; the
 tool never silently switches interpreters or installs pip for you. On Windows,

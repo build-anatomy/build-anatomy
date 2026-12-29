@@ -14,7 +14,6 @@ Packaging is independent of build-system detection: `cmake` stays native, while
 `scikit-build-core` adds Python attribution using exact install rules and wheel
 membership. Native MODULE libraries alone are not extension evidence.
 
-
 <figure class="manual-figure">
   <object class="diagram-wide" data="../../assets/diagrams/architecture.svg" type="image/svg+xml" aria-label="Collection, archive replay, analysis and consumers"><a href="../assets/diagrams/architecture.svg">Collection, archive replay, analysis and consumers</a></object>
   <object class="diagram-narrow" data="../../assets/diagrams/architecture-narrow.svg" type="image/svg+xml" aria-label="Collection, archive replay, analysis and consumers"><a href="../assets/diagrams/architecture-narrow.svg">Collection, archive replay, analysis and consumers</a></object>

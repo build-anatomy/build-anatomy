@@ -50,7 +50,7 @@ def documentation_url(request, tmp_path_factory):
         thread.join()
 
 
-@pytest.mark.parametrize("width", [390, 1440], ids=["mobile", "desktop"])
+@pytest.mark.parametrize("width", [390, 768, 1440])
 def test_documentation_journey(browser, documentation_url, width):
     page = browser.new_page(viewport={"width": width, "height": 1000})
     try:
@@ -107,5 +107,74 @@ def test_documentation_journey(browser, documentation_url, width):
             .filter(has_text="Header")
             .first
         ).to_be_visible(timeout=15000)
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("width", [390, 768, 1440])
+def test_manual_controls(browser, documentation_url, width):
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    remote_requests = []
+    errors = []
+
+    def local_only(route):
+        if route.request.url.startswith(documentation_url):
+            route.continue_()
+        else:
+            remote_requests.append(route.request.url)
+            route.abort()
+
+    try:
+        page.route("**/*", local_only)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(documentation_url + "docs/getting-started/installation/")
+        for label in ("pip", "Pixi", "uvx"):
+            # Zensical's content tabs are native radio labels, not ARIA tabs.
+            page.locator(".tabbed-labels label").filter(
+                has_text=re.compile(f"^{label}$")
+            ).click()
+            expect(page.locator(".tabbed-block:visible")).to_contain_text(
+                {
+                    "pip": "python -m pip",
+                    "Pixi": "pixi add",
+                    "uvx": "uvx build-anatomy",
+                }[label]
+            )
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.get_by_role("button", name="Copy to clipboard", exact=True).first.click()
+        assert "uvx build-anatomy --help" in page.evaluate(
+            "navigator.clipboard.readText()"
+        )
+        if width < 960:
+            # Zensical replaces the template's drawer label with a button.
+            page.get_by_role("button", name="Navigation", exact=True).click()
+            navigation = page.get_by_role("navigation", name="Navigation", exact=True)
+            navigation.get_by_role("link", name="Quickstart", exact=True).click()
+            expect(page.get_by_role("heading", level=1)).to_have_text(
+                "Generate your first report"
+            )
+
+        # A direct deep link and reload must work independently of the drawer.
+        page.goto(documentation_url + "docs/operations/showcase/#release-selection")
+        page.reload()
+        expect(page.locator("#release-selection")).to_be_visible()
+        page.goto(documentation_url + "docs/operations/project-recipes/")
+        details = page.locator("article details").first
+        summary = details.locator("summary")
+        summary.focus()
+        expect(summary).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(details).to_have_attribute("open", "")
+        for scheme in ("slate", "default"):
+            page.get_by_title(
+                "Switch to dark mode" if scheme == "slate" else "Switch to light mode",
+                exact=True,
+            ).click()
+            expect(page.locator("body")).to_have_attribute(
+                "data-md-color-scheme", scheme
+            )
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not remote_requests
+        assert not errors
     finally:
         page.close()
