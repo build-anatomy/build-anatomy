@@ -85,6 +85,11 @@ def prepare(work: Path, base: str) -> Path:
         text = source.read_text()
         if "<!-- CLI_HELP -->" in text:
             text = text.replace("<!-- CLI_HELP -->", cli_help())
+        if "<!-- DOCS_VERSION -->" in text:
+            version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"][
+                "version"
+            ]
+            text = text.replace("<!-- DOCS_VERSION -->", version)
         # Markdown links are source-relative. Zensical adjusts them for
         # directory URLs when it renders each page.
         route = path.parent
@@ -100,6 +105,23 @@ def prepare(work: Path, base: str) -> Path:
     if any(p.is_symlink() for p in assets.rglob("*")):
         raise ValueError("Symlink in documentation assets")
     shutil.copytree(assets, sources / "assets")
+    # Only these reviewed template overrides belong to the manual. Do not copy
+    # other checkout files into the published tree or affect report rendering.
+    overrides = work / "overrides"
+    if overrides.exists():
+        shutil.rmtree(overrides)
+    for name in ("main.html", "partials/header.html", "partials/source.html"):
+        source = ROOT / "docs/overrides" / name
+        if source.is_symlink():
+            raise ValueError(f"Symlink in documentation templates: {source}")
+        target = overrides / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    config += (
+        "\n[project.extra]\nmanual_home = "
+        + json.dumps(public_root(base) + DESTINATIONS["home"])
+        + "\n"
+    )
     config = config.replace(
         "[project]\n",
         "[project]\n"

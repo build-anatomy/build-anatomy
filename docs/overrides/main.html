@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+  <p class="manual-category">{% if page.ancestors %}{{ (page.ancestors | last).title }}{% else %}Documentation{% endif %}</p>
+  {{ super() }}
+{% endblock %}

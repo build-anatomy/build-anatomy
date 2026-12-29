@@ -1,10 +1,27 @@
 # Understanding reports
 
+Start with the question you want the build to answer.
+
+| Question | Report page | What to inspect |
+| --- | --- | --- |
+| Which commands are expensive? | Command timings | Duration; CPU and peak RSS when captured |
+| What keeps the build running? | Critical path & parallelism | Final tail, dependency model and observed activity |
+| Where is work shared? | Build targets | Own work versus Including prerequisites |
+| What makes the wheel large? | Package Size | Large binaries, tests, Python code and data |
+| What would a header change rebuild? | Header dependencies | Affected commands and coverage |
+| Is work repeated unnecessarily? | Build diagnostics | Consumers, compiler settings and evidence |
+
 Use the [quickstart's file-generation example](quickstart.md#no-build-directory-yet)
 to explore a real report with three measured commands. Exact times vary with
 your machine. The example's `build.ninja` and `work.py` are its complete provenance.
 
-## Start with a question
+<figure class="manual-figure">
+  <object class="diagram-wide" data="../../assets/diagrams/quickstart.svg" type="image/svg+xml" aria-label="Quickstart dependencies beside a two-worker schedule"><a href="../assets/diagrams/quickstart.svg">Quickstart dependencies beside a two-worker schedule</a></object>
+  <object class="diagram-narrow" data="../../assets/diagrams/quickstart-narrow.svg" type="image/svg+xml" aria-label="Quickstart dependencies beside a two-worker schedule"><a href="../assets/diagrams/quickstart-narrow.svg">Quickstart dependencies beside a two-worker schedule</a></object>
+  <figcaption>Teaching values, not measurements: left takes 2 s, right 3 s, and combine 1 s. The shipped example has these dependencies; your measured durations will differ. <a href="../assets/diagrams/quickstart.svg">Open full-size diagram</a>.</figcaption>
+</figure>
+
+## Walk through the small example
 
 1. Open **Command timings**. There are two file-generation commands and one
    combine command. Sort by duration to see which took longest in your run.
@@ -18,6 +35,12 @@ your machine. The example's `build.ninja` and `work.py` are its complete provena
 
 The example has no compiler capture or Meson/CMake target metadata. Missing CPU,
 RSS and configured-target pages are expected; they are not zero measurements.
+
+!!! info "Six seconds of work can finish in four seconds"
+
+    In the illustration, left (2 s) and right (3 s) start together. Combine (1 s)
+    waits until right finishes at 3 s, then ends at 4 s. Adding command durations
+    gives 6 s of work; overlap makes elapsed time shorter.
 
 ## Move on to a compiled project
 

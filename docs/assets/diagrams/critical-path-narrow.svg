@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="400" viewBox="0 0 360 400" role="img" aria-labelledby="title description">
+<title id="title">Illustrative quickstart schedule</title><desc id="description">Two workers: left takes 2 seconds, right takes 3, then combine takes 1. Elapsed time is 4 seconds; summed action work is 6 seconds. Right then combine is the critical chain. These are teaching values, not measurements.</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8" fill="#8095b2"/></marker></defs>
+<rect width="360" height="400" rx="12" fill="#fff"/>
+<g font-family="Inter, system-ui, sans-serif">
+<text x="180.0" y="28" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Illustrative timings · not measured</text>
+<text x="12" y="122" font-size="13" fill="#52647e" text-anchor="start" font-weight="400">Worker 1</text>
+<text x="12" y="174" font-size="13" fill="#52647e" text-anchor="start" font-weight="400">Worker 2</text>
+<path d="M85.0 87V192" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="85.0" y="77" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M148.75 87V192" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="148.75" y="77" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">1 s</text>
+<path d="M212.5 87V192" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="212.5" y="77" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">2 s</text>
+<path d="M276.25 87V192" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="276.25" y="77" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">3 s</text>
+<path d="M340.0 87V192" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="340.0" y="77" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">4 s</text>
+<rect x="85.0" y="100" width="127.5" height="35" rx="5" fill="#eaf1ff" stroke="#2459ce"/>
+<text x="148.75" y="122" font-size="14" fill="#2459ce" text-anchor="middle" font-weight="650">left</text>
+<rect x="85.0" y="152" width="191.25" height="35" rx="5" fill="#e2f5f2" stroke="#14685f"/>
+<text x="180.625" y="174" font-size="14" fill="#14685f" text-anchor="middle" font-weight="650">right</text>
+<rect x="88.0" y="155" width="185.25" height="29" rx="3" fill="none" stroke="#694aa0" stroke-width="2" stroke-dasharray="5 3"/>
+<rect x="276.25" y="100" width="63.75" height="35" rx="5" fill="#f1ecff" stroke="#694aa0"/>
+<text x="308.125" y="122" font-size="14" fill="#694aa0" text-anchor="middle" font-weight="650">combine</text>
+<rect x="279.25" y="103" width="57.75" height="29" rx="3" fill="none" stroke="#694aa0" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="244.375" y="122" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">idle</text>
+<path d="M85 206v8h255.0v-8" fill="none" stroke="#172a46"/>
+<text x="222.5" y="238" font-size="15" fill="#172a46" text-anchor="middle" font-weight="650">Elapsed: 4 s</text>
+<text x="180.0" y="283" font-size="16" fill="#694aa0" text-anchor="middle" font-weight="650">Critical chain: right → combine</text>
+<text x="180.0" y="313" font-size="15" fill="#52647e" text-anchor="middle" font-weight="400">Summed work: 2 + 3 + 1 = 6 s</text>
+<text x="180" y="352" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Worker 1 waits for right before combine.</text>
+</g></svg>

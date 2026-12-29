@@ -1,5 +1,20 @@
 # Header dependencies and PR impact
 
+Why does changing one header rebuild so much of the project?
+
+## A rebuild-exposure example
+
+Suppose a header reaches two compilation commands lasting 30 s and 20 s.
+Its associated work is 50 command-seconds. Another header reaching the same two
+commands does not make the component total 100 s: the component counts their
+union once. A downstream link may also need to rerun.
+
+!!! info "Rebuild exposure is not header parsing time"
+
+    Those 50 command-seconds cover the whole affected compilations. They do not
+    measure how much time the compiler spent reading this header. That requires
+    compiler instrumentation.
+
 The **Header dependencies** overview summarizes components, separated into external
 dependencies, subprojects/vendored libraries, project directories, and the system
 toolchain. Each component links to its own page with searchable, sortable headers
@@ -74,3 +89,6 @@ without a recorded native-build consumer are listed, not declared unaffected.
 Python imports, runtime data, tests and module-to-test dependencies require
 additional models. Even a selected target's timing change can be noise or an
 environment effect; the selection explains relevance, not causality.
+
+Next: inspect [repeated compilations](diagnostics.md) or
+[customize component grouping](../reference/configuration.md).

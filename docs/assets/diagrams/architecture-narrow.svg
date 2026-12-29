@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="830" viewBox="0 0 360 830" role="img" aria-labelledby="title description">
+<title id="title">Observations, analysis and consumers</title><desc id="description">Drivers run builds; readers collect Ninja, backend and optional capture or wheel observations. A BuildRun can be analyzed directly or saved and loaded. Reports and comparisons consume analysis; Parquet projects archived observations.</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8" fill="#8095b2"/></marker></defs>
+<rect width="360" height="830" rx="12" fill="#fff"/>
+<g font-family="Inter, system-ui, sans-serif">
+<rect x="20" y="15" width="320" height="66" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
+<text x="180.0" y="44" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">CLI / build drivers</text>
+<text x="180.0" y="64" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Run a build or read an existing one</text>
+<path d="M180 81V106" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="20" y="112" width="320" height="66" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
+<text x="180.0" y="141" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">Readers → BuildRun</text>
+<text x="180.0" y="161" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Ninja + backend + optional evidence</text>
+<path d="M180 178V203" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="20" y="209" width="320" height="66" rx="8" fill="#f1ecff" stroke="#694aa0" stroke-opacity=".35"/>
+<text x="180.0" y="238" font-size="16" fill="#694aa0" text-anchor="middle" font-weight="650">Save / load + validate</text>
+<text x="180.0" y="258" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Portable archive</text>
+<path d="M180 275V300" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M340 145H351V320H340" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="20" y="306" width="320" height="66" rx="8" fill="#e2f5f2" stroke="#14685f" stroke-opacity=".35"/>
+<text x="180.0" y="335" font-size="16" fill="#14685f" text-anchor="middle" font-weight="650">Analyze</text>
+<text x="180.0" y="355" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Work, dependencies and artifacts</text>
+<path d="M180 372V397" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="20" y="403" width="320" height="66" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
+<text x="180.0" y="432" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">Render report</text>
+<text x="180.0" y="452" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">HTML, diagrams and timeline</text>
+<path d="M340 354H351V524H340" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="20" y="491" width="320" height="66" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
+<text x="180.0" y="520" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">Comparison data</text>
+<text x="180.0" y="540" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Public summary + details</text>
+<path d="M20 242H8V622H20" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="20" y="589" width="320" height="66" rx="8" fill="#f1ecff" stroke="#694aa0" stroke-opacity=".35"/>
+<text x="180.0" y="618" font-size="16" fill="#694aa0" text-anchor="middle" font-weight="650">Optional Parquet export</text>
+<text x="180.0" y="638" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">Projects archive observations</text>
+<text x="180" y="703" font-size="15" fill="#52647e" text-anchor="middle" font-weight="400">Live observations can go directly</text>
+<text x="180" y="726" font-size="15" fill="#52647e" text-anchor="middle" font-weight="400">to analysis; saving is optional.</text>
+<text x="180" y="775" font-size="15" fill="#172a46" text-anchor="middle" font-weight="650">Readers and replay do not build.</text>
+</g></svg>

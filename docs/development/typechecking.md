@@ -1,3 +1,8 @@
+---
+hide:
+  - toc
+---
+
 # Type checking
 
 Run `pixi run typecheck`. The locked development environment provides Pyrefly

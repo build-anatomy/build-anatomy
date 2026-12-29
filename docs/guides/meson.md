@@ -1,52 +1,62 @@
 # Native Meson builds
 
-An existing native build uses the same report command, without configuring,
-rebuilding or installing the project:
+Build a native Meson project and open a report of its targets, dependencies and
+compiler settings. Install Meson, Ninja, a suitable compiler and the project's
+native libraries in your build environment first.
 
-```bash
-build-anatomy report /path/to/meson-build
-# Explicit selection for ambiguous projects:
-build-anatomy report /path/to/meson-build --profile meson
-build-anatomy report /path/to/python-build --profile meson-python
-```
+Already have a completed build? Use
+[Inspect an existing build](existing-builds.md); no configuration is needed.
 
-Automatic detection uses Python ABI filenames, installation destinations and
-supplied wheel evidence. An installed `.so` alone is not proof of a Python
-extension. Explicit `meson` mode keeps all modules native; explicit
-`meson-python` also permits legacy untagged extension filenames. Profile and build
-system are separate: neither override configures Meson or runs a Python backend.
+## Configure, build and report
 
-Read [Targets and settings](../analysis/targets-and-settings.md) to interpret
-shared work and output size.
-
-### Configure, capture and report in one command
-
-To configure and build a project as well as analyze it, install Meson or CMake,
-Ninja and a suitable compiler in your build environment. Then run:
+Choose new build and run directories:
 
 ```bash
 build-anatomy build /path/to/source \
-  --profile meson --build-dir /tmp/probe-build --output-dir /tmp/probe-run \
-  --capture --cc cc --cxx c++
-# Open /tmp/probe-run/report/site/index.html
+  --profile meson --build-dir /tmp/probe-build --output-dir /tmp/probe-run
 ```
 
-Both directories must be new. For CMake, use separate build and run directories.
-The default is a release build, with Ninja's default parallelism. Repeat
-`--setup-arg=-Dname=value` for setup options and `--target NAME` to select targets;
-`--jobs N` is optional, with zero meaning unlimited. Compiler commands may be
-prefixed or absolute paths, including conda-forge compiler names. Capture requires
-explicit `--cc`/`--cxx`/`--fc` or the corresponding `CC`/`CXX`/`FC` environment
-variables. It covers both setup and compilation; the generated native file gives
-captured compiler selections precedence over user native files. Cross-file compiler
-capture is currently unsupported. Omit `--capture` for timing-only builds,
-including on macOS.
+Open **`/tmp/probe-run/report/site/index.html`**. The default is a release build
+with Ninja's default parallelism. Repeat `--setup-arg=-Dname=value` for Meson
+options and `--target NAME` to select targets. `--jobs N` is optional; zero means
+unlimited jobs.
 
-Normal build output is streamed and retained in `setup.log` and `compile.log`.
-The run directory also holds provenance, optional resources, the report and a
-`data/build` snapshot for reanalysis. This snapshot includes nested Ninja manifests,
-Meson introspection or CMake File API replies and cache, compilation commands
-and discovered dependencies; object files
-are excluded. Failures preserve logs and failed-build metadata without successful
-report metrics. Captured resource records retain their original provenance;
-`summary.json` and `comparison-details.json` preserves the measured results even after build cleanup.
+## Add CPU and memory measurements
+
+On Linux, add `--capture --cc cc --cxx c++`, plus `--fc gfortran` if needed.
+Use your actual compiler names or absolute paths; conda-forge's prefixed names
+are supported. The corresponding `CC`, `CXX` and `FC` environment variables are
+also accepted. Omit capture for timing-only builds, including on macOS.
+
+Capture covers setup and compilation. Its generated native file gives captured
+compiler selections precedence over user native files. Cross-file compiler
+capture is unsupported; see [compiler capture](compiler-resources.md).
+
+!!! warning "Configure a fresh tree for capture"
+
+    An existing Meson build retains its configured compiler commands. Changing
+    environment variables alone does not instrument it. Use a new build tree.
+
+## Check the result or a failure
+
+Build output streams to the terminal and is retained in `setup.log` and
+`compile.log`. If configuration or compilation fails, read those logs in the run
+directory. Failed-build metadata is retained without successful report metrics;
+fix the toolchain or project settings and retry with new directories.
+
+The run directory contains provenance, optional resources, the report and a
+`data/build` snapshot. The snapshot retains nested Ninja manifests, Meson
+introspection, compilation commands and discovered dependencies, but excludes
+object files. Public summary and comparison data retain measured results;
+[save a normalized archive](portable-archives.md) for portable reanalysis.
+
+??? info "Selecting a native or Python view of an existing tree"
+
+    Auto detection uses Python ABI filenames, installation destinations and
+    supplied wheel evidence. An installed `.so` alone does not prove that a
+    file is a Python extension. Explicit `--profile meson` keeps modules native;
+    `--profile meson-python` also permits legacy untagged extension filenames.
+    Neither override configures Meson or runs a Python backend.
+
+Next: inspect [targets and settings](../analysis/targets-and-settings.md), or
+[build a Python wheel](meson-python.md).

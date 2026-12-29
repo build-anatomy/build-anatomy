@@ -72,3 +72,67 @@ https://example.test/` to verify a different deployment root.
 Document current behavior and limitations. Implementation stages, test counts
 and transient verification logs belong in commits or PR descriptions. Do not
 publish experimental notes just because they live under `docs/`.
+
+### Writing useful guides
+
+Lead with the reader's action and expected result. Put required prerequisites
+before commands; keep optional variants and recipe switches in expandable
+sections. Use plain headings, runnable examples and one or two relevant next
+steps. Keep required steps, recovery instructions and metric definitions visible.
+
+Use three kinds of short, titled callouts:
+
+!!! tip "Inspect without rebuilding"
+
+    Use `build-anatomy report build/` on a completed build directory.
+
+!!! info "CPU time needs capture"
+
+    A Ninja log records elapsed command durations. Compiler CPU measurements
+    require capture during the build.
+
+!!! warning "Save before cleanup"
+
+    Save a run while outputs and dependency records still exist; missing
+    observations cannot be reconstructed after cleanup.
+
+Style changes belong in `docs/assets/manual.css`. The manual's small template
+overrides preserve Zensical's search, palette and drawer controls. Generated
+reports use their own assets. Keep fonts and illustrations local, and verify
+light and slate palettes with keyboard navigation at mobile and desktop widths.
+Run the manual journeys explicitly (the `test-browser` task covers reports):
+
+```bash
+pixi run -e browser-tests pytest tests/test_docs_browser.py
+```
+
+### Preview the combined site
+
+`pixi run docs-build` exports a complete static tree at `build/docs-site/`.
+Its `docs-build.json` records the source revision, public root and entry point.
+The build requires no report collection, GitHub credentials or compiler.
+
+To preview the combined site locally, assemble a catalog at `preview/`, then:
+
+```bash
+pixi run docs-build --public-root http://127.0.0.1:8000/
+pixi run python -m tools.docs install --site preview \
+  --public-root http://127.0.0.1:8000/
+python -m http.server 8000 --directory preview
+```
+
+Visit `/docs/`. Installation reserves the `docs/` directory, rejects collisions
+and symlinks, and checks homepage/manual links before publication. Missing
+example reports produce warnings; missing manual pages or assets fail. Docs
+are built from the trusted checkout, never from retained reports or PR artifacts.
+Reassemble a fresh catalog before installing an updated manual.
+
+### Updating diagrams
+
+Run `pixi run python -m tools.docs_diagrams` to regenerate the checked-in SVGs.
+The generator uses only the Python standard library. Wide and narrow variants
+share labels and colors, use selectable SVG text, and keep a light canvas in
+both themes. Include a plain-text explanation and a full-size link with every
+figure. Distinguish illustrative command durations from observed timings and CPU
+measurements. The quickstart's teaching schedule is 2 s + 3 s + 1 s of work,
+with 4 s elapsed on two workers; it is not a benchmark of the shipped example.

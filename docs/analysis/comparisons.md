@@ -1,5 +1,14 @@
 # Comparing builds
 
+Did the change make the build cheaper, or did the environment change?
+
+## Interpret a change
+
+A command dropping from 60 s to 45 s is 15 s faster, or −25%. That can merit
+investigation, but a compiler upgrade or a different runner can also cause it.
+Check the comparison's context and flags before attributing the change to source
+code, then repeat important measurements. One pair of runs has no error bars.
+
 When both versioned reports contain measurements, the publisher adds a
 **Compare release & dev** link to the project card. The comparison puts versions,
 source revisions and overall measurements side by side, with extension sizes

@@ -14,6 +14,23 @@ Open `build-report/site/index.html`. For graph source only:
 build-anatomy graph --build-dir build --format dot -o dependencies
 ```
 
+## Existing directory or fresh build?
+
+An existing directory can be analyzed immediately. To configure and measure a
+new build, use the guide matching your project's backend:
+
+| Project | Fresh-build profile | Guide |
+| --- | --- | --- |
+| Native Meson | `meson` | [Meson](meson.md) |
+| Native CMake with Ninja | `cmake` | [CMake](cmake.md) |
+| Python wheel with Meson | `meson-python` | [meson-python](meson-python.md) |
+| Python wheel with CMake | `scikit-build-core` | [scikit-build-core](scikit-build-core.md) |
+
+A fresh build requires the project's toolchain. Reading an existing build does
+not. If the report says no Ninja inputs were found, point it at the **build**
+directory rather than the source checkout, and check that cleanup has not
+removed the log and manifests.
+
 ## Keep the evidence you need
 
 | Available inputs | Analysis enabled |
