@@ -91,7 +91,12 @@ def test_documentation_journey(browser, documentation_url, width):
         expect(page.get_by_role("heading", level=1)).to_have_text("Portable archives")
         page.get_by_title("Switch to dark mode", exact=True).click()
         expect(page.locator("body")).to_have_attribute("data-md-color-scheme", "slate")
+        page.get_by_role("link", name="Build Anatomy documentation home").click()
+        expect(page.locator("body")).to_have_attribute("data-md-color-scheme", "slate")
+        page.reload()
+        expect(page.locator("body")).to_have_attribute("data-md-color-scheme", "slate")
         page.get_by_title("Switch to light mode", exact=True).click()
+        page.goto(documentation_url + "docs/guides/portable-archives/")
         expect(page.locator("body")).to_have_attribute(
             "data-md-color-scheme", "default"
         )
