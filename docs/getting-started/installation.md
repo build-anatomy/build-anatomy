@@ -17,8 +17,8 @@ python -m pip install build-anatomy
 
 ## Release and development versions
 
-The published release is **0.1.0**. This manual describes development main,
-**0.2.0.dev0**. In particular, portable archives (`save`, `validate`, `--run`),
+The published release is **0.2.0**. This manual describes development main,
+**0.3.0.dev0**. In particular, portable archives (`save`, `validate`, `--run`),
 optional Graphviz and interpreter-bound report rendering require development main.
 Do not use the release for those examples. Install main with:
 

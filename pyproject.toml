@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "build-anatomy"
-version = "0.2.0.dev0"  # keep in sync with src/build_anatomy/__init__.py
+version = "0.2.0"  # keep in sync with src/build_anatomy/__init__.py
 description = "Analyze build time, resource use and artifact sizes for Meson and CMake projects using Ninja."
 readme = "README.md"
 requires-python = ">=3.11"
