@@ -68,7 +68,7 @@ def cli_help() -> str:
     return "\n".join(sections)
 
 
-def prepare(work: Path, output: Path, base: str) -> Path:
+def prepare(work: Path, base: str) -> Path:
     config = (ROOT / "zensical-docs.toml").read_text()
     nav = tomllib.loads(config)["project"]["nav"]
     sources = work / "sources"
@@ -100,8 +100,6 @@ def prepare(work: Path, output: Path, base: str) -> Path:
     if any(p.is_symlink() for p in assets.rglob("*")):
         raise ValueError("Symlink in documentation assets")
     shutil.copytree(assets, sources / "assets")
-    # Invoke exactly the installed interpreter's Zensical. No dependency CLI
-    # needs to be on PATH, including inside an isolated uv tool environment.
     config = config.replace(
         "[project]\n",
         "[project]\n"
@@ -123,11 +121,12 @@ def prepare(work: Path, output: Path, base: str) -> Path:
 
 def build(output: Path, base: str = PUBLIC_ROOT) -> Path:
     work = ROOT / "build/docs-work"
-    config = prepare(work, output, base)
+    config = prepare(work, base)
     # Do not export pages left by an earlier navigation or an unrelated file
     # dropped into the staging output. Only this build's curated inputs ship.
     if (work / "site").exists():
         shutil.rmtree(work / "site")
+    # Use the installed interpreter's Zensical without requiring its CLI on PATH.
     subprocess.run(
         [
             sys.executable,
@@ -229,7 +228,7 @@ def main():
         # Preview canonical URLs stay local. Staging is intentionally explicit;
         # restart docs-serve after editing Markdown or navigation.
         work = ROOT / "build/docs-preview"
-        config = prepare(work, args.output, f"http://{args.address}/")
+        config = prepare(work, f"http://{args.address}/")
         subprocess.run(
             [
                 sys.executable,
