@@ -90,3 +90,13 @@
   .md-typeset { font-size: .8rem; }
   .md-typeset .manual-figure { padding: .6rem; }
 }
+
+.md-typeset .manual-start { border-left: 4px solid var(--manual-blue); padding: .2rem 1.1rem .6rem; margin: 1.5rem 0 2rem; background: var(--manual-surface); border-radius: 0 .5rem .5rem 0; }
+.md-typeset .manual-start h2 { margin-top: .6rem; }
+.manual-routes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+.manual-routes > div { border-top: 3px solid var(--manual-teal); padding-top: .5rem; min-width: 0; }
+.manual-routes > div:nth-child(2) { border-color: var(--manual-purple); }
+.manual-routes > div:nth-child(3) { border-color: var(--manual-blue); }
+.md-typeset .manual-routes h3 { margin-top: .35rem; }
+.manual-routes p { font-size: .78rem; }
+@media (max-width: 59.984375em) { .manual-routes { grid-template-columns: 1fr; gap: .5rem; } }

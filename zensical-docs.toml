@@ -9,12 +9,12 @@ use_directory_urls = true
 extra_css = ["assets/manual.css"]
 nav = [
   {"Start here" = "index.md"},
-  {"Getting started" = [
+  {"Get started" = [
     {"Installation" = "getting-started/installation.md"},
     {"Quickstart" = "getting-started/quickstart.md"},
     {"Understanding reports" = "getting-started/understanding-reports.md"},
   ]},
-  {"Guides" = [
+  {"Build guides" = [
     {"Existing builds" = "guides/existing-builds.md"},
     {"Meson" = "guides/meson.md"},
     {"CMake" = "guides/cmake.md"},
@@ -22,9 +22,9 @@ nav = [
     {"scikit-build-core" = "guides/scikit-build-core.md"},
     {"Compiler resources" = "guides/compiler-resources.md"},
     {"Portable archives" = "guides/portable-archives.md"},
-    {"Continuous integration" = "guides/continuous-integration.md"},
+    {"Add to your CI" = "guides/continuous-integration.md"},
   ]},
-  {"Analysis" = [
+  {"Read a report" = [
     {"Timing and parallelism" = "analysis/timing-and-parallelism.md"},
     {"Targets and settings" = "analysis/targets-and-settings.md"},
     {"Headers and PR impact" = "analysis/headers-and-impact.md"},
@@ -48,9 +48,11 @@ nav = [
     {"Type checking" = "development/typechecking.md"},
     {"Releasing" = "development/releasing.md"},
   ]},
-  {"Showcase operations" = [
-    {"Catalog and publishing" = "operations/showcase.md"},
-    {"PR reports" = "operations/pr-reports.md"},
+  {"Showcase" = [
+    {"Refresh and publish" = "operations/showcase.md"},
+    {"Project recipes" = "operations/project-recipes.md"},
+    {"PR comparisons" = "operations/pr-reports.md"},
+    {"Retention and trust" = "operations/retention-and-trust.md"},
   ]},
 ]
 
@@ -77,6 +79,8 @@ toggle.name = "Switch to light mode"
 
 [project.markdown_extensions]
 tables = {}
+attr_list = {}
+md_in_html = {}
 fenced_code = {}
 admonition = {}
 "pymdownx.details" = {}

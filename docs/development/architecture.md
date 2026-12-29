@@ -13,3 +13,10 @@ Python extension attribution and wheel analysis are optional layers.
 Packaging is independent of build-system detection: `cmake` stays native, while
 `scikit-build-core` adds Python attribution using exact install rules and wheel
 membership. Native MODULE libraries alone are not extension evidence.
+
+## Ownership
+
+The core owns build-system readers, drivers, capture, normalized archives,
+analysis, the manual and real integration checks. The showcase owns project
+recipes, release/dev selection, PR jobs and final catalog assembly.
+

@@ -67,7 +67,7 @@ def test_documentation_journey(browser, documentation_url, width):
             "link", name="Documentation", exact=True
         ).click()
         expect(page.get_by_role("heading", level=1)).to_have_text(
-            "Build Anatomy documentation"
+            "Understand your build"
         )
         assert page.url == documentation_url + "docs/"
         page.goto(documentation_url)
