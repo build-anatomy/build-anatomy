@@ -9,6 +9,8 @@
   --manual-tint: #eaf1ff;
   --manual-teal: #16796d;
   --manual-purple: #7754ad;
+  --manual-code-bg: #152945;
+  --manual-code-border: #28486d;
   --md-text-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 [data-md-color-scheme="slate"] {
@@ -21,6 +23,8 @@
   --manual-tint: #253e60;
   --manual-teal: #80d5c7;
   --manual-purple: #c1a6ed;
+  --manual-code-bg: #0f1d32;
+  --manual-code-border: #3c5270;
 }
 [data-md-color-scheme] {
   --md-default-fg-color: var(--manual-ink);
@@ -53,7 +57,37 @@
 .md-typeset h3 { font-size: 1rem; font-weight: 650; margin: 1.5rem 0 .5rem; }
 .md-typeset h1 + p, .md-typeset .manual-lead { font-size: .95rem; color: var(--manual-muted); }
 .md-typeset a { text-underline-offset: .17em; }
-.md-typeset pre { border: 1px solid var(--manual-line); border-radius: .45rem; background: var(--manual-surface); }
+/* Block examples share a dark syntax palette in both themes. Scope the theme
+   variables here so inline code keeps the surrounding page's light/slate colors.
+   The muted/accent variables also keep copy controls and scrollbars readable. */
+.md-typeset pre {
+  --md-code-fg-color: #f2f6ff;
+  --md-code-bg-color: var(--manual-code-bg);
+  --md-code-bg-color--light: var(--manual-code-bg);
+  --md-code-bg-color--lighter: var(--manual-code-bg);
+  --md-default-fg-color: #f2f6ff;
+  --md-default-fg-color--light: #b4c6df;
+  --md-default-fg-color--lighter: #8da6c5;
+  --md-default-fg-color--lightest: #b4c6df;
+  --md-accent-fg-color: #81dccc;
+  --md-code-hl-color: #81dccc;
+  --md-code-hl-color--light: #274462;
+  --md-code-hl-number-color: #f4c38b;
+  --md-code-hl-special-color: #ffb3cb;
+  --md-code-hl-function-color: #dfb4f3;
+  --md-code-hl-constant-color: #b7c8ff;
+  --md-code-hl-keyword-color: #a5c5ff;
+  --md-code-hl-string-color: #81dccc;
+  --md-code-hl-name-color: #f2f6ff;
+  --md-code-hl-operator-color: #d0ddf0;
+  --md-code-hl-punctuation-color: #d0ddf0;
+  --md-code-hl-comment-color: #b4c6df;
+  --md-code-hl-generic-color: #b4c6df;
+  --md-code-hl-variable-color: #f2f6ff;
+  border: 1px solid var(--manual-code-border);
+  border-radius: .45rem;
+  background: var(--md-code-bg-color);
+}
 .md-typeset pre > code { font-size: .73rem; line-height: 1.65; padding: .9rem 2.3rem .9rem 1rem; overflow-x: auto; }
 .md-typeset :not(pre) > code { border: 1px solid var(--manual-line); border-radius: .2rem; padding: .08em .25em; font-size: .85em; overflow-wrap: anywhere; }
 .md-typeset table:not([class]) { font-size: .76rem; border: 1px solid var(--manual-line); border-radius: .4rem; box-shadow: none; background: var(--manual-surface); }
