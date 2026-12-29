@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-import zipfile
+from ..wheel_observations import read_wheel
 
 from ..build_metadata import BuildMetadata, NativeTarget
 from . import Action
@@ -72,13 +72,14 @@ def collect_artifacts(
             pass  # Configured/unbuilt or cleaned output; missing is not zero.
         artifacts.append(artifact)
     if wheel is not None:
+        observed = read_wheel(wheel)
         container = Artifact(
             id="wheel",
             path=wheel.name,
             root="package",
             kind="wheel",
             stage="wheel",
-            file_bytes=wheel.stat().st_size,
+            file_bytes=observed.archive_bytes,
         )
         artifacts.append(container)
         from ..python_artifacts import installed_key
@@ -90,28 +91,22 @@ def collect_artifacts(
             output = metadata.paths.output(rule["output"])
             if key and output in by_output:
                 installs.setdefault(key, set()).add(by_output[output])
-        with zipfile.ZipFile(wheel) as archive:
-            infos = [i for i in archive.infolist() if not i.is_dir()]
-            if len({i.filename for i in infos}) != len(infos):
-                raise ValueError(
-                    "Duplicate wheel members make artifact identity ambiguous"
+        for i, member in enumerate(sorted(observed.members, key=lambda x: x.path)):
+            # Only exact install evidence supplies a transformation. No join
+            # by basename, and no implication that wheel bytes equal build bytes.
+            sources = installs.get(member.path, set())
+            artifacts.append(
+                Artifact(
+                    id=f"member-{i}",
+                    path=member.path,
+                    root="package",
+                    stage="wheel-member",
+                    container_id=container.id,
+                    file_bytes=member.uncompressed_bytes,
+                    compressed_bytes=member.compressed_bytes,
+                    derived_from=sorted(sources) if len(sources) == 1 else [],
                 )
-            for i, member in enumerate(sorted(infos, key=lambda x: x.filename)):
-                # Only exact install evidence supplies a transformation. No join
-                # by basename, and no implication that wheel bytes equal build bytes.
-                sources = installs.get(member.filename, set())
-                artifacts.append(
-                    Artifact(
-                        id=f"member-{i}",
-                        path=member.filename,
-                        root="package",
-                        stage="wheel-member",
-                        container_id=container.id,
-                        file_bytes=member.file_size,
-                        compressed_bytes=member.compress_size,
-                        derived_from=sorted(sources) if len(sources) == 1 else [],
-                    )
-                )
+            )
     return artifacts
 
 
