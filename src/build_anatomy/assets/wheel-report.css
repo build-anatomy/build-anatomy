@@ -75,6 +75,13 @@ p {
 .identity h2 {
   margin: 0 0 0.5rem;
 }
+.identity .muted {
+  font-size: 0.75rem;
+}
+.digest {
+  white-space: nowrap;
+  overflow-x: auto;
+}
 .card strong {
   font-size: 1.5rem;
 }
@@ -189,6 +196,21 @@ button:disabled {
 }
 .bar-fill.negative {
   background: var(--shrink);
+}
+.bar-row.total-row {
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+}
+tr.total-row {
+  font-weight: 700;
+  border-bottom: 2px solid var(--line);
+}
+footer {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
 }
 #categories {
   display: grid;

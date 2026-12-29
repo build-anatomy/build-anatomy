@@ -33,6 +33,7 @@ def encode_snapshot(wheel: WheelObservation) -> dict[str, Any]:
         filename=wheel.filename,
         identity=asdict(wheel.identity) if wheel.identity else None,
         sha256=wheel.sha256,
+        latest_member_date=wheel.latest_member_date,
         totals=inspect_wheel(wheel)["totals"],
         members=[asdict(m) for m in sorted(wheel.members, key=lambda m: m.path)],
     )
@@ -75,6 +76,7 @@ def decode_snapshot(data: Any) -> WheelObservation:
         tuple(WheelMember(**m) for m in data["members"]),
         data["sha256"],
         identity,
+        data.get("latest_member_date"),
     )
     validate_observation(wheel)
     if inspect_wheel(wheel)["totals"] != data["totals"]:

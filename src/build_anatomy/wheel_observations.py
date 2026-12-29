@@ -7,6 +7,7 @@ compliance. No member is decompressed, imported or extracted here.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 import hashlib
 import os
 from pathlib import Path
@@ -61,6 +62,7 @@ class WheelObservation:
     members: tuple[WheelMember, ...]
     sha256: str | None = None
     identity: WheelIdentity | None = None
+    latest_member_date: str | None = None
 
     @property
     def compressed_bytes(self) -> int:
@@ -79,6 +81,8 @@ def validate_observation(wheel: WheelObservation) -> None:
     seen: set[str] = set()
     if wheel.archive_bytes < 0:
         raise ValueError("Negative archive size")
+    if wheel.latest_member_date is not None:
+        date.fromisoformat(wheel.latest_member_date)
     for member in wheel.members:
         validate_member_path(member.path)
         if member.path in seen:
@@ -105,11 +109,20 @@ def read_wheel(path: Path, *, fingerprint: bool = False) -> WheelObservation:
         try:
             with zipfile.ZipFile(stream) as archive:
                 members = []
+                dates = []
                 for info in archive.infolist():
                     # ZipInfo truncates filename at NUL; do not silently accept it.
                     original = info.orig_filename
                     validate_member_path(original[:-1] if info.is_dir() else original)
                     if not info.is_dir():
+                        # ZIP stores file modification dates, not a build date.
+                        # They may be normalized for reproducibility; retain the
+                        # latest valid date without implying a timezone or using
+                        # the downloaded archive's host filesystem timestamp.
+                        try:
+                            dates.append(date(*info.date_time[:3]))
+                        except ValueError:
+                            pass
                         members.append(
                             WheelMember(original, info.compress_size, info.file_size)
                         )
@@ -121,6 +134,7 @@ def read_wheel(path: Path, *, fingerprint: bool = False) -> WheelObservation:
         tuple(members),
         digest,
         filename_identity(path.name) if fingerprint else None,
+        max(dates).isoformat() if dates else None,
     )
     validate_observation(result)
     return result

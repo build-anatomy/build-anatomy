@@ -71,6 +71,29 @@ def test_snapshot_roundtrip_after_cleanup(tmp_path):
             assert sum(g[metric] for g in expected[key]) == expected["totals"][metric]
 
 
+def test_zip_date_is_preserved_without_claiming_a_build_date(tmp_path):
+    path = tmp_path / "pkg-1-py3-none-any.whl"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, date in [
+            ("pkg/source.py", (2020, 1, 2, 0, 0, 0)),
+            ("pkg-1.dist-info/RECORD", (2024, 8, 26, 17, 32, 50)),
+            ("pkg/bad-date", (2025, 2, 30, 0, 0, 0)),
+            ("pkg/", (2026, 1, 1, 0, 0, 0)),
+        ]:
+            archive.writestr(zipfile.ZipInfo(name, date), b"")
+    wheel = load_wheel(path)
+    assert wheel.latest_member_date == "2024-08-26"
+    snapshot = encode_snapshot(wheel)
+    path.unlink()
+    assert decode_snapshot(snapshot).latest_member_date == "2024-08-26"
+    # Older size snapshots remain usable, with no date invented from the host.
+    del snapshot["latest_member_date"]
+    assert decode_snapshot(snapshot).latest_member_date is None
+    snapshot["latest_member_date"] = "2025-02-30"
+    with pytest.raises(ValueError):
+        decode_snapshot(snapshot)
+
+
 @pytest.mark.parametrize(
     "mutation",
     [

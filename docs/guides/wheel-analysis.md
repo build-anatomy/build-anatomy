@@ -25,10 +25,16 @@ single-wheel reports explain each inventory separately. Keep the wheels' origina
 filenames if possible: names such as `old.whl` are readable ZIP inputs, but their
 distribution, version and compatibility tags are unknown.
 
-Start with **Download change** and **Unpacked payload change**, then choose
-**Packages**, **Categories** or **Files**. Switch between compressed and unpacked
-bytes. The bars separate growth and shrinkage; the table includes every file,
-even unchanged or zero-byte files, with search, sorting and pagination.
+Start with **Overview**: the first bar shows the total change, followed by the
+category changes that explain it. Distribution metadata is a category, not a
+package. Switch between download and unpacked sizes, then choose **Files** for
+individual changes or **Directories** to drill into the tree. The file table
+includes unchanged and zero-byte files, with search, sorting and pagination.
+
+HTML sizes are rounded to whole kB (1,000 bytes). Sorting and JSON exports retain
+exact bytes; small changes can round to zero. **Gross changes before cancellation**
+shows the growth and shrinkage of individual files, which can cancel out within
+a category or directory.
 
 If an output already exists, choose another name or deliberately remove the old
 report first. Inputs, including symlink and hard-link aliases, cannot be
@@ -74,6 +80,13 @@ create bytecode, scripts and metadata, and filesystem allocation adds overhead.
 The analyzer reads declared sizes; it does not decompress files, check CRCs,
 validate wheel compliance or establish whether equal-size contents are identical.
 The SHA-256 identifies the whole archive, not individual members.
+
+The baseline and candidate cards show the original wheel filenames, total wheel
+size in MB and a **Creation date** derived from the latest valid file modification
+date in the ZIP archive. Wheels do not
+provide a reliable build date. Their timestamps may come from source files or
+be normalized for reproducible builds, so this is not a verified build
+or publication date. Older snapshots that did not record it show “unavailable”.
 
 Compression alone can change download size without changing unpacked payload.
 Changing a ZIP comment affects overhead alone. Each comparison reconciles both

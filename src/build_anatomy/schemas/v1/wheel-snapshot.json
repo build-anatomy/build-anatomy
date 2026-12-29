@@ -62,6 +62,11 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "latest_member_date": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "Latest valid ZIP file modification date; not a verified build date."
+    },
     "totals": {
       "type": "object",
       "properties": {

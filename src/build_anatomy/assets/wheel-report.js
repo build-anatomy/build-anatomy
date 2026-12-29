@@ -4,9 +4,13 @@
   const data = JSON.parse(document.getElementById("wheel-data").textContent);
   const $ = (id) => document.getElementById(id);
   const B = (value) => BigInt(value ?? 0);
-  const format = (value) => B(value).toLocaleString("en-US");
-  const signed = (value) => (B(value) > 0n ? "+" : "") + format(value);
   const abs = (value) => (value < 0n ? -value : value);
+  // Decimal kilobytes for display only. Sorts, deltas and chart proportions
+  // continue to use exact bytes, including changes smaller than 1 kB.
+  const rounded = (value) => (abs(B(value)) + 500n) / 1000n;
+  const format = (value) => rounded(value).toLocaleString("en-US");
+  const signed = (value) =>
+    (rounded(value) ? (B(value) > 0n ? "+" : "−") : "") + format(value);
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const ratio = (value, total) =>
     total ? Number((value * 1000000n) / total) / 1000000 : 0;
@@ -24,7 +28,7 @@
   };
   const isComparison = data.mode === "compare";
   let metric = "compressed_bytes",
-    view = isComparison ? "packages" : "files",
+    view = isComparison ? "overview" : "files",
     page = 0,
     sortKey = isComparison ? "delta" : "size",
     descending = true,
@@ -33,10 +37,8 @@
   $("view").value = view;
   $("native-label").hidden = isComparison;
   $("category-section").hidden = isComparison;
-  if (isComparison)
-    $("chart-title").textContent = "Largest increases and decreases";
   const label = (row) =>
-    view === "categories"
+    view === "categories" || view === "overview"
       ? data.category_labels[row.name] || row.name
       : row.path || row.name;
   function value(row, key) {
@@ -85,6 +87,27 @@
     return [...groups.values()];
   }
   function rowsForView() {
+    if (isComparison && view === "overview") {
+      const key = metric === "compressed_bytes" ? "archive_bytes" : metric;
+      const summary = data.summary[key];
+      const total = {
+        name:
+          metric === "compressed_bytes"
+            ? "Total download"
+            : "Total unpacked payload",
+        total: true,
+        baseline: { [metric]: summary.baseline },
+        candidate: { [metric]: summary.candidate },
+        delta: { [metric]: summary.delta },
+      };
+      // Category rows plus ZIP overhead reconcile to the total. The total is
+      // visually separated and must never be added to its own components.
+      return [
+        total,
+        ...data.categories,
+        ...(metric === "compressed_bytes" ? [data.overhead] : []),
+      ];
+    }
     return isComparison && view === "packages" ? packageRows() : data[view];
   }
   function directoryButton(row) {
@@ -121,6 +144,7 @@
     );
     rows = [...rows].sort(
       (a, b) =>
+        Number(Boolean(b.total)) - Number(Boolean(a.total)) ||
         (descending ? -1 : 1) * compare(value(a, sortKey), value(b, sortKey)) ||
         compare(label(a), label(b)),
     );
@@ -128,19 +152,17 @@
     const columns = isComparison
       ? [
           ["name", "Name"],
-          ["status", "Status"],
-          ["baseline", "Baseline"],
-          ["candidate", "Candidate"],
-          ["delta", "Change"],
+          ...(view === "files" ? [["status", "Status"]] : []),
+          ["baseline", "Baseline (kB)"],
+          ["candidate", "Candidate (kB)"],
+          ["delta", "Change (kB)"],
           ["percent", "Change (%)"],
         ]
       : [
           ["name", "Name"],
           [
             "size",
-            metric === "compressed_bytes"
-              ? "Compressed bytes"
-              : "Unpacked bytes",
+            metric === "compressed_bytes" ? "Compressed (kB)" : "Unpacked (kB)",
           ],
         ];
     const head = element("tr");
@@ -164,7 +186,7 @@
     $("table-head").replaceChildren(head);
     const body = document.createDocumentFragment();
     for (const row of rows.slice(page * pageSize, (page + 1) * pageSize)) {
-      const tr = element("tr"),
+      const tr = element("tr", undefined, row.total ? "total-row" : ""),
         name = element("td", label(row));
       name.title = label(row);
       if (row.directory) name.replaceChildren(directoryButton(row));
@@ -205,7 +227,7 @@
     }
     $("table-body").replaceChildren(body);
     $("table-count").textContent =
-      `${rows.length.toLocaleString()} matching entries · ${metric === "compressed_bytes" ? "compressed" : "unpacked"} bytes · up to ${pageSize} rows per page`;
+      `${rows.length.toLocaleString()} matching entries · ${metric === "compressed_bytes" ? "compressed" : "unpacked"} kB · up to ${pageSize} rows per page`;
     $("page-count").textContent =
       `Page ${page + 1} of ${Math.max(1, Math.ceil(rows.length / pageSize))}`;
     $("previous").disabled = page === 0;
@@ -279,10 +301,10 @@
         const item = items[0],
           node = element(item.other ? "div" : "button", undefined, "tile");
         node.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${colors[chart.childElementCount % colors.length]}`;
-        node.title = `${item.name}: ${format(item.size)} bytes`;
+        node.title = `${item.name}: ${format(item.size)} kB`;
         node.append(
           element("strong", item.name),
-          element("span", `${format(item.size)} bytes`),
+          element("span", `${format(item.size)} kB`),
         );
         if (!item.other)
           node.setAttribute(
@@ -329,9 +351,13 @@
         ),
       );
     $("chart-note").textContent =
-      `${format(total)} member bytes in ${prefix.join("/") || "wheel root"}. Select a directory to drill down; small and empty files remain searchable below.`;
+      `${format(total)} kB in ${prefix.join("/") || "wheel root"}. Select a directory to drill down; small and empty files remain searchable below.`;
   }
   function bars() {
+    $("chart-title").textContent =
+      view === "overview"
+        ? "Size changes (kB)"
+        : "Largest increases and decreases (kB)";
     $("breadcrumbs").replaceChildren();
     if (view === "packages") {
       for (let i = 0; i <= prefix.length; i++) {
@@ -349,18 +375,25 @@
     const rows = rowsForView(),
       delta = (r) => B(r.delta[metric]);
     const increases = rows
-      .filter((r) => delta(r) > 0n)
+      .filter((r) => !r.total && delta(r) > 0n)
       .sort(
         (a, b) => compare(delta(b), delta(a)) || compare(label(a), label(b)),
       );
     const decreases = rows
-      .filter((r) => delta(r) < 0n)
+      .filter((r) => !r.total && delta(r) < 0n)
       .sort(
         (a, b) => compare(delta(a), delta(b)) || compare(label(a), label(b)),
       );
+    const displayedIncreases = increases
+      .filter((r) => rounded(delta(r)))
+      .slice(0, Number(data.top));
+    const displayedDecreases = decreases
+      .filter((r) => rounded(delta(r)))
+      .slice(0, Number(data.top));
     const selected = [
-      ...increases.slice(0, Number(data.top)),
-      ...decreases.slice(0, Number(data.top)),
+      ...rows.filter((r) => r.total),
+      ...displayedIncreases,
+      ...displayedDecreases,
     ];
     const max = selected.reduce(
         (m, r) => (abs(delta(r)) > m ? abs(delta(r)) : m),
@@ -371,7 +404,11 @@
     chart.replaceChildren();
     for (const row of selected) {
       const d = delta(row),
-        node = element("div", undefined, "bar-row"),
+        node = element(
+          "div",
+          undefined,
+          row.total ? "bar-row total-row" : "bar-row",
+        ),
         name = element("span", label(row), "bar-label");
       name.title = label(row);
       if (row.directory) name.replaceChildren(directoryButton(row));
@@ -397,28 +434,31 @@
       chart.append(
         element(
           "p",
-          "No size changes in this view. Check the table for added or removed zero-byte files.",
+          "No changes at this display precision. All entries, including zero-byte files, remain in the table.",
         ),
       );
-    const remainingGrowth = increases
-        .slice(Number(data.top))
-        .reduce((s, r) => s + delta(r), 0n),
-      remainingShrink = decreases
-        .slice(Number(data.top))
-        .reduce((s, r) => s + delta(r), 0n);
     $("chart-note").textContent =
-      `Positive = growth; negative = shrinkage. Hidden changes: ${signed(remainingGrowth)} / ${signed(remainingShrink)} bytes. Packages and categories are alternative breakdowns; ZIP overhead is separate.`;
+      (view === "overview"
+        ? "Total shown first, followed by its category changes. "
+        : "") +
+      "Positive: size increase";
   }
   function render() {
     if (isComparison) {
       bars();
+      const summary =
+        data.summary[metric === "compressed_bytes" ? "archive_bytes" : metric];
+      $("gross-changes").textContent =
+        `Growth +${format(summary.growth)} kB · shrinkage −${format(summary.shrinkage)} kB. Calculated from individual files${metric === "compressed_bytes" ? " and ZIP overhead" : ""}; grouped changes may cancel out.`;
+      $("overhead").hidden =
+        view === "overview" || metric !== "compressed_bytes";
       $("overhead").textContent =
-        `ZIP overhead: ${format(data.overhead.baseline.compressed_bytes)} → ${format(data.overhead.candidate.compressed_bytes)} bytes (${signed(data.overhead.delta.compressed_bytes)}). Download only; included once in the headline total, excluded from member breakdowns.`;
+        `ZIP overhead: ${format(data.overhead.baseline.compressed_bytes)} → ${format(data.overhead.candidate.compressed_bytes)} kB (${signed(data.overhead.delta.compressed_bytes)}). Included in total download size, excluded from these member breakdowns.`;
     } else {
       categories();
       treemap();
       $("overhead").textContent =
-        `ZIP overhead: ${format(data.totals.overhead_bytes)} bytes. Added to compressed member bytes to reach the download total; excluded from directory and category breakdowns.`;
+        `ZIP overhead: ${format(data.totals.overhead_bytes)} kB. Added to compressed member sizes to reach the download total; excluded from directory and category breakdowns.`;
     }
     table();
   }

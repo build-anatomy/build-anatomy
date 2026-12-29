@@ -17,6 +17,7 @@ def test_offline_wheel_views(browser, tmp_path, width):
     hostile = "pkg/<img src=x onerror=alert(1)>.py"
     members = {f"pkg/sub/file{i:04}.py": b"x" * (i + 1) for i in range(1200)}
     members.update({hostile: b"xx", "pkg/empty": b"", "pkg.libs/libdemo.so": b"native"})
+    members["pkg-1.dist-info/METADATA"] = b"metadata"
     old = load_wheel(make_wheel(tmp_path / "pkg-1-py3-none-any.whl", members))
     new = load_wheel(
         make_wheel(
@@ -45,16 +46,26 @@ def test_offline_wheel_views(browser, tmp_path, width):
             report = tmp_path / (mode + ".html")
             report.write_text(render_wheel_report(old, other))
             page.goto(report.as_uri())
-            expect(page.locator("#table-body tr")).to_have_count(
-                100 if mode == "inspect" else 2
-            )
             if mode == "inspect":
+                expect(page.locator("#table-body tr")).to_have_count(100)
                 page.get_by_label("Native files only").check()
                 expect(page.locator("#table-body tr")).to_have_count(1)
                 page.get_by_label("Native files only").uncheck()
             else:
+                expect(page.get_by_label("View", exact=True)).to_have_value("overview")
+                expect(page.locator("#table-body tr").first).to_contain_text(
+                    "Total download"
+                )
+                expect(page.locator("#table-body")).to_contain_text(
+                    "Distribution metadata"
+                )
                 expect(page.get_by_label("Native files only")).to_be_hidden()
             page.get_by_label("Metric", exact=True).select_option("uncompressed_bytes")
+            if mode == "compare":
+                expect(page.locator("#table-body tr").first).to_contain_text(
+                    "Total unpacked payload"
+                )
+                page.get_by_label("View", exact=True).select_option("packages")
             # Both the inspection treemap and comparison package table support
             # navigation into the directories responsible for the size change.
             page.get_by_role(

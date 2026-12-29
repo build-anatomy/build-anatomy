@@ -12,6 +12,11 @@ from .wheel_compare import compare_wheels
 from .wheel_observations import WheelObservation
 
 
+def _kilobytes(value: int) -> str:
+    """Round only for display; observations and comparisons retain exact bytes."""
+    return f"{(abs(value) + 500) // 1000:,}"
+
+
 def _html_data(value: Any) -> Any:
     # JavaScript numbers cannot represent every declared ZIP64 size exactly.
     # The UI uses BigInt for accounting and numbers only for chart coordinates.
@@ -57,36 +62,35 @@ def render_wheel_report(
     ]:
         if wheel is None:
             continue
-        identity = wheel.identity
-        details = (
-            f"{identity.distribution} {identity.version} · build {identity.build_tag or 'none'} · "
-            + ", ".join(identity.tags)
-            if identity
-            else "Unknown filename identity"
+        date = (
+            f'<time datetime="{escape(wheel.latest_member_date)}">{escape(wheel.latest_member_date)}</time>'
+            if wheel.latest_member_date
+            else "unavailable"
         )
         identities.append(
-            f'<section class="identity"><h2>{label}</h2><p>{escape(wheel.filename)}</p><p>{escape(details)}</p><details><summary>Archive SHA-256</summary><code>{escape(wheel.sha256 or "Unavailable")}</code></details></section>'
+            f'<section class="identity"><h2>{label}</h2><p>{escape(wheel.filename)}</p><p class="muted">Total size: {wheel.archive_bytes / 1_000_000:,.1f} MB</p><p class="muted">Creation date: {date}</p><p class="muted digest" tabindex="0">SHA-256: {escape(wheel.sha256 or "Unavailable")}</p></section>'
         )
     if comparing:
-        summary = data["summary"]
-        cards = "".join(
-            f'<section class="card"><h2>{label}</h2><strong>{summary[key]["delta"]:+,} bytes</strong><p>{summary[key]["baseline"]:,} → {summary[key]["candidate"]:,}</p><p>Gross growth +{summary[key]["growth"]:,} · shrinkage -{summary[key]["shrinkage"]:,}</p></section>'
-            for key, label in [
-                ("archive_bytes", "Download change"),
-                ("uncompressed_bytes", "Unpacked payload change"),
-            ]
-        )
-        cards += f'<section class="card"><h2>Files</h2><strong>+{data["counts"]["added"]} / −{data["counts"]["removed"]}</strong><p>Added / removed · {data["counts"]["paired"]} paired</p></section>'
+        cards = ""
+        counts = data["counts"]
+        inventory_note = f'<p class="muted">Files: {counts["added"]:,} added · {counts["removed"]:,} removed · {counts["paired"]:,} paired.</p><details><summary>Gross changes before cancellation</summary><p id="gross-changes"></p></details>'
+        views = '<option value="overview">Overview</option><option value="files">Files</option><option value="packages">Directories</option>'
     else:
         totals = data["totals"]
-        cards = "".join(
-            f'<section class="card"><h2>{label}</h2><strong>{totals[key]:,}{unit}</strong></section>'
-            for key, label, unit in [
-                ("archive_bytes", "Download", " bytes"),
-                ("uncompressed_bytes", "Unpacked payload", " bytes"),
-                ("file_count", "Files", ""),
-            ]
+        cards = (
+            '<div class="cards">'
+            + "".join(
+                f'<section class="card"><h2>{label}</h2><strong>{_kilobytes(totals[key]) if unit else f"{totals[key]:,}"}{unit}</strong></section>'
+                for key, label, unit in [
+                    ("archive_bytes", "Download", " kB"),
+                    ("uncompressed_bytes", "Unpacked payload", " kB"),
+                    ("file_count", "Files", ""),
+                ]
+            )
+            + "</div>"
         )
+        inventory_note = ""
+        views = '<option value="files">Files</option><option value="packages">Directories</option><option value="categories">Categories</option>'
     warnings = "".join(f'<p class="notice">{escape(w)}</p>' for w in data["warnings"])
     payload = (
         json.dumps(_html_data(data), ensure_ascii=True)
@@ -103,15 +107,15 @@ def render_wheel_report(
 <title>{title} · Build Anatomy</title><style>{css}</style></head>
 <body><header>{logo}<span>Build Anatomy</span><span class="muted">Offline wheel analysis</span></header>
 <main><h1>{title}</h1><div class="identities">{"".join(identities)}</div>{warnings}
-<div class="cards">{cards}</div>
-<p class="muted">Declared ZIP sizes, without extracting or validating payloads. Unpacked payload excludes installer-created bytecode, scripts and filesystem overhead. Equal sizes do not establish equal contents.</p>
-<div class="controls"><div class="field"><label for="metric">Metric</label><select id="metric"><option value="compressed_bytes">Compressed bytes</option><option value="uncompressed_bytes">Unpacked bytes</option></select></div>
-<div class="field"><label for="view">View</label><select id="view"><option value="files">Files</option><option value="packages">Packages</option><option value="categories">Categories</option></select></div></div>
-<section id="category-section"><h2>Categories</h2><p class="muted">Categories and directories are alternative breakdowns of the same files.</p><div id="categories"></div></section>
+{cards}
+<div class="controls"><div class="field"><label for="metric">Metric</label><select id="metric"><option value="compressed_bytes">Wheel (compressed)</option><option value="uncompressed_bytes">On disk (unpacked)</option></select></div>
+<div class="field"><label for="view">View</label><select id="view">{views}</select></div></div>
+<section id="category-section"><h2>Categories (kB)</h2><p class="muted">Categories and directories are alternative breakdowns of the same files.</p><div id="categories"></div></section>
 <section><h2 id="chart-title">Directory breakdown</h2><nav id="breadcrumbs" aria-label="Directory breadcrumbs"></nav><div id="chart"></div><p id="chart-note" class="muted"></p></section>
 <p id="overhead" class="notice"></p>
-<section><h2>Inventory and changes</h2><div class="controls"><label>Filter <input id="filter" type="search" placeholder="Path or category"></label><label id="native-label"><input id="native" type="checkbox"> Native files only</label></div>
+<section><h2>Inventory and changes</h2>{inventory_note}<div class="controls"><label>Filter <input id="filter" type="search" placeholder="Path or category"></label><label id="native-label"><input id="native" type="checkbox"> Native files only</label></div>
 <p id="table-count" role="status" aria-live="polite"></p><div class="table-scroll" tabindex="0" aria-label="Wheel data table"><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>
 <div class="controls"><button id="previous">Previous page</button><span id="page-count"></span><button id="next">Next page</button></div></section>
 <noscript><p>Enable JavaScript for the local interactive breakdown and file table. No network connection is needed.</p></noscript>
+<footer class="muted"><p>Sizes rounded to whole kB (1,000 bytes); sorting and JSON retain exact byte counts. Small changes may round to zero.</p><p>Creation dates use the latest recorded ZIP file dates, not verified build dates; reproducible builds may normalize them.</p><p>Declared ZIP sizes, without extracting or validating payloads. Unpacked payload excludes installer-created bytecode, scripts and filesystem overhead. Equal sizes do not establish equal contents.</p></footer>
 </main><script id="wheel-data" type="application/json">{payload}</script><script>{js}</script></body></html>"""
