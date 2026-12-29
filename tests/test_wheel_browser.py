@@ -1,0 +1,87 @@
+"""Exercise wheel reports directly from file:// with all networking blocked."""
+
+import zipfile
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect  # noqa: E402
+
+from build_anatomy.wheel_report import render_wheel_report  # noqa: E402
+from build_anatomy.wheel_snapshot import load_wheel  # noqa: E402
+from tests.test_wheel_standalone import make_wheel  # noqa: E402
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_offline_wheel_views(browser, tmp_path, width):
+    hostile = "pkg/<img src=x onerror=alert(1)>.py"
+    members = {f"pkg/sub/file{i:04}.py": b"x" * (i + 1) for i in range(1200)}
+    members.update({hostile: b"xx", "pkg/empty": b"", "pkg.libs/libdemo.so": b"native"})
+    old = load_wheel(make_wheel(tmp_path / "pkg-1-py3-none-any.whl", members))
+    new = load_wheel(
+        make_wheel(
+            tmp_path / "pkg-2-py3-none-any.whl",
+            {**members, "pkg.libs/libdemo.so": b"native" * 100, "pkg/new.py": b"new"},
+        )
+    )
+    page = browser.new_page(viewport={"width": width, "height": 1000})
+    requests = []
+    errors = []
+    dialogs = []
+
+    def offline_only(route):
+        # Permit the report itself while rejecting any accidental remote assets.
+        if route.request.url.startswith(("http://", "https://")):
+            requests.append(route.request.url)
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/*", offline_only)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+    try:
+        for mode, other in [("inspect", None), ("compare", new)]:
+            report = tmp_path / (mode + ".html")
+            report.write_text(render_wheel_report(old, other))
+            page.goto(report.as_uri())
+            expect(page.locator("#table-body tr")).to_have_count(
+                100 if mode == "inspect" else 2
+            )
+            if mode == "inspect":
+                page.get_by_label("Native files only").check()
+                expect(page.locator("#table-body tr")).to_have_count(1)
+                page.get_by_label("Native files only").uncheck()
+            else:
+                expect(page.get_by_label("Native files only")).to_be_hidden()
+            page.get_by_label("Metric", exact=True).select_option("uncompressed_bytes")
+            # Both the inspection treemap and comparison package table support
+            # navigation into the directories responsible for the size change.
+            page.get_by_role(
+                "button", name="Open directory pkg", exact=True
+            ).first.click()
+            expect(
+                page.get_by_role("navigation", name="Directory breadcrumbs")
+            ).to_contain_text("pkg")
+            page.get_by_role("button", name="Wheel root", exact=True).click()
+            page.get_by_label("View", exact=True).select_option("files")
+            page.get_by_role("button", name="Name", exact=True).click()
+            page.get_by_role("button", name="Next page", exact=True).click()
+            expect(page.locator("#page-count")).to_have_text("Page 2 of 13")
+            page.get_by_label("Filter", exact=True).fill("<img")
+            expect(page.locator("#table-body tr")).to_have_count(1)
+            expect(page.locator("#table-body")).to_contain_text(hostile)
+            assert page.locator("#table-body img").count() == 0
+            page.get_by_label("Filter", exact=True).fill("pkg/empty")
+            expect(page.locator("#table-body")).to_contain_text("0")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        empty = tmp_path / "empty.whl"
+        with zipfile.ZipFile(empty, "w"):
+            pass
+        report = tmp_path / "empty.html"
+        report.write_text(render_wheel_report(load_wheel(empty)))
+        page.goto(report.as_uri())
+        expect(page.locator("#chart")).to_contain_text("No nonzero payload")
+        assert not requests and not errors and not dialogs
+    finally:
+        page.close()
