@@ -108,3 +108,90 @@ def test_real_wheel_capture_and_replay(elf_files, tmp_path, monkeypatch):
     )
     assert result.exit_code == 0, result.output
     assert live.read_bytes() == replay.read_bytes()
+
+
+@pytest.mark.parametrize(
+    "profile", ["meson", "cmake", "meson-python", "scikit-build-core"]
+)
+def test_managed_build_and_portable_sections(elf_files, tmp_path, monkeypatch, profile):
+    from copy import deepcopy
+    from click.testing import CliRunner
+    from build_anatomy.cli import main
+    from build_anatomy.pipeline import read_run, analyze, render
+    from build_anatomy.storage.archive import observation_digest
+
+    fixtures = Path(__file__).parent / "fixtures"
+    sources = {
+        "meson": fixtures / "native-meson",
+        "cmake": fixtures / "native-cmake",
+        "scikit-build-core": fixtures / "scikit-build-core",
+    }
+    if profile == "meson-python":
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "pyproject.toml").write_text(
+            '[build-system]\nrequires=["meson-python"]\nbuild-backend="mesonpy"\n[project]\nname="elf-probe"\nversion="1.0"\n'
+        )
+        (source / "meson.build").write_text(
+            "project('elf-probe', 'c', version: '1.0')\npy = import('python').find_installation()\npy.extension_module('probe', 'probe.c', install: true)\n"
+        )
+        (source / "probe.c").write_text(
+            '#include <Python.h>\nstatic struct PyModuleDef mod = {PyModuleDef_HEAD_INIT, "probe", 0, -1, 0};\nPyMODINIT_FUNC PyInit_probe(void) { return PyModule_Create(&mod); }\n'
+        )
+    else:
+        source = sources[profile]
+    build, output = tmp_path / "build", tmp_path / "output"
+    monkeypatch.setenv("PIP_NO_INDEX", "1")
+    args = [
+        "build",
+        str(source),
+        "--profile",
+        profile,
+        "--build-dir",
+        str(build),
+        "--output-dir",
+        str(output),
+        "--bloaty",
+        "--no-graph",
+        "--jobs",
+        "2",
+    ]
+    if profile in {"meson-python", "scikit-build-core"}:
+        args += ["--python", sys.executable, "--no-isolation"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    snapshot = read_run(output / "normalized-run")
+    report = analyze(snapshot)
+    assert report.binary_sizes and any(
+        r["sections"]["status"] == "ok" for r in report.binary_sizes["records"]
+    )
+    if profile in {"meson-python", "scikit-build-core"}:
+        assert any(
+            r["stage"] == "Wheel contents" and r["sections"]["status"] == "ok"
+            for r in report.binary_sizes["records"]
+        )
+    else:
+        assert any(
+            r["path"].endswith("probe") and r["sections"]["status"] == "ok"
+            for r in report.binary_sizes["records"]
+        )
+    plain = deepcopy(snapshot.run)
+    for artifact in plain.artifacts:
+        artifact.extensions.clear()
+    assert observation_digest(plain) == observation_digest(snapshot.run)
+    assert (output / "report/site/binary_sizes.html").is_file()
+    assert any(
+        "View ELF sections" in p.read_text()
+        for p in (output / "report/docs/targets").glob("*.md")
+    )
+    shutil.rmtree(build)
+    for path in output.rglob("*.whl"):
+        path.unlink()
+    monkeypatch.setenv("PATH", "")
+    replay = analyze(read_run(output / "normalized-run"))
+    assert replay.binary_sizes == report.binary_sizes
+    render(snapshot, replay, tmp_path / "replay", build=False, include_graph=False)
+    assert (
+        "ELF binary size analysis"
+        in (tmp_path / "replay/docs/binary_sizes.md").read_text()
+    )

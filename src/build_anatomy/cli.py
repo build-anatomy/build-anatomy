@@ -4,6 +4,8 @@ from pathlib import Path
 
 import click
 
+from .analyzers.options import capture_options, request
+
 from . import __version__
 from .wheel_cli import wheel
 
@@ -163,6 +165,7 @@ def capture(
 )
 @click.option("--site-url")
 @click.option("--include-graph/--no-graph", default=None)
+@capture_options
 def build_native(
     source,
     profile,
@@ -180,6 +183,8 @@ def build_native(
     include_graph,
     wheel_python,
     isolation,
+    bloaty,
+    bloaty_symbols,
 ):
     """Build a native project or Python wheel and report. Use report for existing trees."""
     from .drivers import cmake, meson
@@ -197,6 +202,7 @@ def build_native(
     from ._measure import exit_with_status
 
     try:
+        settings = load_config(config_path)
         status = run_native(
             source,
             build_dir,
@@ -206,7 +212,8 @@ def build_native(
             jobs=jobs,
             capture=capture,
             compilers={"CC": cc, "CXX": cxx, "FC": fc},
-            settings=load_config(config_path),
+            settings=settings,
+            bloaty=request(bloaty, bloaty_symbols, settings),
             site_url=site_url,
             include_graph=include_graph,
             **extra,
@@ -493,6 +500,7 @@ def graph(
 @click.option(
     "--run", "run_path", type=click.Path(exists=True, file_okay=False, path_type=Path)
 )
+@capture_options
 def report(
     build_dir: str,
     output_dir: str,
@@ -507,6 +515,8 @@ def report(
     config_path: Path | None,
     profile: str,
     run_path: Path | None,
+    bloaty: bool,
+    bloaty_symbols: int | None,
 ) -> None:
     """Generate a Zensical website with build analysis.
 
@@ -532,6 +542,8 @@ def report(
                 or wheel
                 or ninja_jobs is not None
                 or profile != "auto"
+                or bloaty
+                or bloaty_symbols
             ):
                 raise click.UsageError(
                     "--run cannot be combined with live build options"
@@ -549,6 +561,7 @@ def report(
                     wheel,
                     profile=profile,
                     settings=settings,
+                    bloaty=request(bloaty, bloaty_symbols, settings),
                     ninja_jobs=ninja_jobs,
                 )
             )
@@ -565,6 +578,14 @@ def report(
 
     click.echo("\n" + click.style("Report generated:", fg="green") + f" {site_path}")
     click.echo(f"Open {site_path}/index.html in a browser to view.")
+
+    if bloaty or bloaty_symbols:
+        from .analyzers.presentation import check_capture
+
+        try:
+            check_capture(snapshot.run)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
 
     if serve:
         click.echo(f"\nStarting server at http://localhost:{port}")
@@ -590,17 +611,38 @@ def report(
     default="auto",
     type=click.Choice(["auto", "meson", "meson-python", "cmake", "scikit-build-core"]),
 )
-def save_command(build_dir, output, resources, wheel, profile):
+@capture_options
+@click.option(
+    "--config",
+    "config_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+)
+def save_command(
+    build_dir, output, resources, wheel, profile, bloaty, bloaty_symbols, config_path
+):
     """Save observations before cleaning build outputs; no HTML is generated."""
     from .pipeline import BuildInputs, read_inputs
     from .storage.archive import save
+    from .config import load_config
 
     try:
+        settings = load_config(config_path)
         snapshot = read_inputs(
-            BuildInputs(build_dir, resources=resources, wheel=wheel, profile=profile)
+            BuildInputs(
+                build_dir,
+                resources=resources,
+                wheel=wheel,
+                profile=profile,
+                settings=settings,
+                bloaty=request(bloaty, bloaty_symbols, settings),
+            )
         )
         assert snapshot.run is not None
         save(snapshot.run, output)
+        if bloaty or bloaty_symbols:
+            from .analyzers.presentation import check_capture
+
+            check_capture(snapshot.run)
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"Saved run {snapshot.run.id} to {output}")

@@ -36,6 +36,7 @@ class BuildAnalysis:
 
     metadata: Any | None = None
     native_analysis: dict | None = None
+    binary_sizes: dict | None = None
     profile: str = "auto"
 
     # Meson build configuration
@@ -73,6 +74,9 @@ def analyze_observations(
         from .model.artifacts import output_measurements
         from .wheel_size import analyze_members, category
 
+        from .analyzers.presentation import build_view
+
+        report.binary_sizes = build_view(run)
         outputs = output_measurements(run.artifacts)
         observations = run.extensions["build-anatomy/1"]["data"]
         wheel = next((a for a in run.artifacts if a.kind == "wheel"), None)

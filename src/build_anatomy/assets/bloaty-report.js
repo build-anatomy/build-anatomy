@@ -235,6 +235,8 @@
       root.scrollIntoView();
     }
   });
+  const hashId = window.location.hash.match(/^#binary-(\d+)$/)?.[1];
+  if (hashId && data.records.some((r) => r.id === hashId)) selected = hashId;
   overview();
   inventory();
   details();

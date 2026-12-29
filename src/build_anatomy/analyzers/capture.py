@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import zlib
 from pathlib import Path
 import stat
 import tempfile
@@ -157,6 +159,7 @@ def capture_wheel(path: Path, wheel: WheelObservation, runner: Runner) -> dict:
                         ValueError,
                         RuntimeError,
                         zipfile.BadZipFile,
+                        zlib.error,
                     ):
                         extensions = skipped(runner, size, "read_error", "failed")
                     finally:
@@ -168,3 +171,80 @@ def capture_wheel(path: Path, wheel: WheelObservation, runner: Runner) -> dict:
         if hashlib.file_digest(source, "sha256").hexdigest() != wheel.sha256:
             raise ValueError("Wheel changed during Bloaty analysis")
     return make_wheel_evidence(wheel, members, runner.config, runner.symbols)
+
+
+def enrich_run(run, metadata, wheel_path: Path | None, request) -> None:
+    """Capture before the first archive writer, after compilation has stopped.
+
+    Only artifact extensions change. The input run's identity, core file hashes
+    and exact build-to-wheel relationships are deliberately left untouched.
+    """
+    from .evidence import validate_extensions
+    from ..wheel_observations import read_wheel
+
+    runner = request.runner()
+    final = {
+        t.id
+        for t in run.targets
+        if t.kind in {"executable", "shared library", "shared module"}
+    }
+    artifacts = [
+        a
+        for a in run.artifacts
+        if a.stage == "build-output" and final.intersection(a.targets)
+    ]
+    root = Path(metadata.paths.local).resolve()
+    aliases = {}
+    with tempfile.TemporaryDirectory(prefix="build-anatomy-elf-") as temporary:
+        destination = Path(temporary) / "binary"
+        for artifact in sorted(artifacts, key=lambda a: (-(a.file_bytes or 0), a.path)):
+            physical = artifact.alias_of or artifact.id
+            if physical in aliases:
+                artifact.extensions.update(aliases[physical])
+                continue
+            size = artifact.file_bytes
+            path = metadata.paths.local_file(artifact.path)
+            if not path.resolve().is_relative_to(root):
+                result = skipped(runner, size, "outside_build_root")
+            elif size is None or not path.is_file():
+                result = skipped(runner, size, "missing_build_output", "unavailable")
+            elif reason := limit_reason(runner, size):
+                result = skipped(runner, size, reason)
+            else:
+                try:
+                    with path.open("rb") as stream:
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ToolError("non_regular_file")
+                        result = copy_and_analyze(stream, destination, size, runner)
+                except ToolError as exc:
+                    result = skipped(
+                        runner,
+                        size,
+                        exc.code,
+                        "skipped"
+                        if exc.code.endswith("limit") or exc.code == "overall_timeout"
+                        else "failed",
+                    )
+                except OSError:
+                    result = skipped(runner, size, "read_error", "failed")
+                finally:
+                    destination.unlink(missing_ok=True)
+            validate_extensions(result)
+            artifact.extensions.update(result)
+            aliases[physical] = result
+    if wheel_path is not None:
+        observation = read_wheel(wheel_path, fingerprint=True)
+        evidence = capture_wheel(wheel_path, observation, runner)
+        by_path = {
+            a.path: a
+            for a in run.artifacts
+            if a.stage == "wheel-member" and a.container_id == "wheel"
+        }
+        # Bind the freshly opened wheel to the captured core inventory as well.
+        container = next(a for a in run.artifacts if a.id == "wheel")
+        if container.file_bytes != observation.archive_bytes or {
+            m.path: m.uncompressed_bytes for m in observation.members
+        } != {p: a.file_bytes for p, a in by_path.items()}:
+            raise ValueError("Wheel changed since build artifact collection")
+        for member in evidence["members"]:
+            by_path[member["path"]].extensions.update(member["extensions"])

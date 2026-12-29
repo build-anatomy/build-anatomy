@@ -170,6 +170,7 @@ def generate_docs_directory(
     if "build_targets" in selected:
         assert report.native_analysis is not None
         from .native_page import render_target
+        from .analyzers.presentation import target_link
         from .target_settings import TargetSettings
 
         settings = TargetSettings(report.build_dir, ninja_build, report.metadata)
@@ -191,6 +192,7 @@ def generate_docs_directory(
                 current.add(path.name + suffix)
             path.with_suffix(".md").write_text(
                 render_target(target, report.native_analysis, data)
+                + target_link(report.binary_sizes, target=target["id"])
             )
             path.with_suffix(".settings.json").write_text(
                 json.dumps(data, indent=2) + "\n"
@@ -351,6 +353,9 @@ def _generate_extension_pages(
         content = generate_extension_module_page(
             ext, graph_filename, settings, settings_filename
         )
+        from .analyzers.presentation import target_link
+
+        content += target_link(report.binary_sizes, output=path)
         md_file = extensions_dir / f"{safe_name}.md"
         md_file.write_text(
             content + ("\n" + report.graph_note if report.graph_note else "")

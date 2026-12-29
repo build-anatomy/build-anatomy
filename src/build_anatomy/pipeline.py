@@ -15,6 +15,7 @@ from .report import BuildReport
 from .build_metadata import BuildMetadata
 from .buildsystems import read_metadata
 from .model import Action, BuildRun
+from .analyzers.options import Request
 
 
 @dataclass
@@ -26,6 +27,7 @@ class BuildInputs:
     settings: dict = field(default_factory=dict)
     ninja_jobs: int | None = None
     context: BuildRun | None = None
+    bloaty: Request | None = None
 
 
 @dataclass
@@ -59,6 +61,10 @@ def read_inputs(inputs: BuildInputs) -> BuildSnapshot:
     from .model.collect import collect_run
 
     run = collect_run(snapshot)
+    if inputs.bloaty is not None:
+        from .analyzers.capture import enrich_run
+
+        enrich_run(run, snapshot.metadata, inputs.wheel, inputs.bloaty)
     normalized = from_run(run)
     normalized.inputs = inputs
     return normalized

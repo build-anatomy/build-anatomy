@@ -54,7 +54,16 @@ def render_panel(model: dict | None) -> str:
         return value
 
     payload = (
-        json.dumps(portable(model), ensure_ascii=True)
+        json.dumps(
+            portable(
+                {
+                    k: v
+                    for k, v in model.items()
+                    if k not in {"output_links", "target_links"}
+                }
+            ),
+            ensure_ascii=True,
+        )
         .replace("<", "\\u003c")
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
@@ -77,3 +86,87 @@ def render_panel(model: dict | None) -> str:
 <script type="application/json" id="bloaty-data">{payload}</script>
 <script>{assets.joinpath("bloaty-report.js").read_text()}</script>
 </section>"""
+
+
+def build_view(run) -> dict | None:
+    """Project only saved evidence, counting physical build outputs once per stage."""
+    from pathlib import PurePosixPath
+    from .evidence import coverage
+
+    records, members, target_links, output_links = [], {}, {}, {}
+    seen = {}
+    for artifact in run.artifacts:
+        if SECTION_KEY not in artifact.extensions:
+            continue
+        physical = (artifact.stage, artifact.alias_of or artifact.id)
+        identity = seen.get(physical)
+        if identity is None:
+            identity = str(len(records))
+            seen[physical] = identity
+            stage = (
+                "Wheel contents"
+                if artifact.stage == "wheel-member"
+                else "Build outputs"
+            )
+            # External paths can only be skipped. Do not publish private roots.
+            label = (
+                artifact.path
+                if not PurePosixPath(artifact.path).is_absolute()
+                else PurePosixPath(artifact.path).name
+            )
+            records.append(
+                dict(
+                    id=identity,
+                    path=label,
+                    stage=stage,
+                    sections=artifact.extensions[SECTION_KEY]["data"],
+                    symbols=artifact.extensions.get(SYMBOL_KEY, {}).get("data"),
+                )
+            )
+            members.setdefault(stage, []).append(
+                dict(
+                    file_bytes=artifact.file_bytes or 0, extensions=artifact.extensions
+                )
+            )
+        for target in artifact.targets:
+            target_links.setdefault(target, identity)
+        if artifact.root == "build":
+            output_links[artifact.path] = identity
+    if not records:
+        return None
+    return dict(
+        mode="inspect",
+        records=records,
+        groups=[
+            dict(name=stage, coverage=coverage(items))
+            for stage, items in sorted(members.items())
+        ],
+        target_links=target_links,
+        output_links=output_links,
+    )
+
+
+def check_capture(run) -> None:
+    """Call after outputs are written so failed optional analysis stays reviewable."""
+    model = build_view(run)
+    if model is not None:
+        counts = [g["coverage"] for g in model["groups"]]
+        if sum(c["failed_files"] for c in counts) and not sum(
+            c["analyzed_files"] for c in counts
+        ):
+            raise ValueError(
+                "Bloaty failed for every attempted eligible binary; requested outputs were preserved"
+            )
+
+
+def target_link(model: dict | None, *, target=None, output=None, prefix="../") -> str:
+    if model is None:
+        return ""
+    identity = (
+        model["target_links"].get(target)
+        if target is not None
+        else model["output_links"].get(output)
+    )
+    if identity is None:
+        return ""
+    return f"\n\n[View ELF sections]({prefix}binary_sizes.html#binary-{identity})\n"
