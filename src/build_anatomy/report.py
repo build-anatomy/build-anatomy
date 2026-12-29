@@ -1009,5 +1009,5 @@ class BinarySizeSection:
 
         return (
             "# Binary sizes\n\nBuild outputs and wheel contents are separate stages; their sizes must not be added.\n\n"
-            + render_panel(report.binary_sizes)
+            + render_panel(report.binary_sizes, embed_script=False)
         )

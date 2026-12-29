@@ -2,7 +2,8 @@
   margin-top: 2rem;
   font-size: 0.9rem;
 }
-.bloaty-panel p {
+.bloaty-panel p,
+.bloaty-panel h3 {
   overflow-wrap: anywhere;
 }
 .bloaty-controls {
@@ -72,4 +73,11 @@
 }
 .bloaty-panel [hidden] {
   display: none !important;
+}
+
+.bloaty-panel details {
+  margin: 1rem 0;
+}
+.bloaty-panel summary {
+  cursor: pointer;
 }

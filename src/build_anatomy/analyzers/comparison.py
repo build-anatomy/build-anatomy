@@ -150,6 +150,10 @@ def comparison_view(document: dict) -> dict:
         groups.append(dict(name=side.title(), coverage=evidence["coverage"]))
         for record in view["records"]:
             record.update(id=f"{side}-{record['id']}", stage=side.title())
+            pair = next(
+                p for p in analysis["pairs"] if p[side + "_path"] == record["path"]
+            )
+            record["comparison_status"] = pair["status"]
             records.append(record)
             links[record["path"]] = record["id"]
     for pair in analysis["pairs"]:

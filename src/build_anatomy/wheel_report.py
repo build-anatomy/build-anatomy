@@ -53,7 +53,8 @@ def render_wheel_report(
     )
     from .analyzers.presentation import render_panel
 
-    data["binary_links"] = binary_analysis.get("links", {}) if binary_analysis else {}
+    if binary_analysis is not None:
+        data["binary_links"] = binary_analysis.get("links", {})
     binary_panel = render_panel(binary_analysis)
     identities = []
     for label, wheel in [

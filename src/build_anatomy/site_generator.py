@@ -50,6 +50,15 @@ def generate_zensical_config(
     if report.site_url:
         site_url = f"site_url = {json.dumps(report.site_url, ensure_ascii=False)}\n"
         features.append("navigation.instant")
+    scripts = [
+        "js/tablesort.js",
+        "js/report-tables.js",
+        "js/parallelism.js",
+        "js/headers.js",
+        "js/image-zoom.js",
+    ]
+    if report.binary_sizes is not None:
+        scripts.append("js/bloaty-report.js")
     config_path.write_text(
         "[project]\n"
         f"site_name = {json.dumps(report.title, ensure_ascii=False)}\n"
@@ -57,7 +66,7 @@ def generate_zensical_config(
         "use_directory_urls = false\n"
         'copyright = "Generated with Build Anatomy"\n'
         f"nav = [{', '.join(nav)}]\n"
-        'extra_javascript = ["js/tablesort.js", "js/report-tables.js", "js/parallelism.js", "js/headers.js", "js/image-zoom.js"]\n'
+        f"extra_javascript = {json.dumps(scripts)}\n"
         'extra_css = ["css/report.css"]\n'
         "\n[project.theme]\n"
         'logo = "assets/logo.svg"\n'
@@ -276,6 +285,11 @@ def generate_docs_directory(
     shutil.copy(package_dir / "assets" / "report-tables.js", js_dir)
     shutil.copy(package_dir / "assets" / "parallelism.js", js_dir)
     shutil.copy(package_dir / "assets" / "headers.js", js_dir)
+    if report.binary_sizes is not None:
+        shutil.copy(package_dir / "assets" / "bloaty-report.js", js_dir)
+    else:
+        (js_dir / "bloaty-report.js").unlink(missing_ok=True)
+        (output_dir / "site/js/bloaty-report.js").unlink(missing_ok=True)
     css_dir = docs_dir / "css"
     css_dir.mkdir(exist_ok=True)
     shutil.copy(package_dir / "assets" / "report.css", css_dir)

@@ -68,7 +68,132 @@
       }
     },
     "analysis": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "baseline_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "candidate_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "match_rule": {
+                "enum": [
+                  "exact",
+                  "versioned-root",
+                  null
+                ]
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "removed",
+                  "one-sided",
+                  "unmeasured",
+                  "incompatible",
+                  "comparable"
+                ]
+              },
+              "rows": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "file_bytes": {
+                      "type": "integer"
+                    },
+                    "vm_bytes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "file_bytes",
+                    "vm_bytes"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "baseline_path",
+              "candidate_path",
+              "match_rule",
+              "status",
+              "rows"
+            ]
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "file_bytes": {
+                "type": "integer"
+              },
+              "vm_bytes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "label",
+              "file_bytes",
+              "vm_bytes"
+            ]
+          }
+        },
+        "aggregate_available": {
+          "type": "boolean"
+        },
+        "comparable_pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wheel_download_delta": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pairs",
+        "sections",
+        "aggregate_available",
+        "comparable_pairs",
+        "warnings",
+        "wheel_download_delta"
+      ]
     }
   }
 }
