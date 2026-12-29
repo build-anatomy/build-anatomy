@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty-comparison.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "producer_version",
+    "baseline",
+    "candidate",
+    "analysis"
+  ],
+  "properties": {
+    "kind": {
+      "const": "build-anatomy.wheel-bloaty-comparison"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "producer_version": {
+      "type": "string"
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wheel",
+        "evidence"
+      ],
+      "properties": {
+        "wheel": {
+          "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-snapshot.json"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty.json"
+            }
+          ]
+        }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wheel",
+        "evidence"
+      ],
+      "properties": {
+        "wheel": {
+          "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-snapshot.json"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty.json"
+            }
+          ]
+        }
+      }
+    },
+    "analysis": {
+      "type": "object"
+    }
+  }
+}

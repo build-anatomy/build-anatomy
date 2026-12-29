@@ -187,28 +187,105 @@ def inspect_command(
     show_default=True,
     help="Entries per terminal change table; saved inventories remain complete.",
 )
+@capture_options
+@click.option(
+    "--baseline-bloaty", type=click.Path(exists=True, dir_okay=False, path_type=Path)
+)
+@click.option(
+    "--candidate-bloaty", type=click.Path(exists=True, dir_okay=False, path_type=Path)
+)
+@click.option(
+    "--bloaty-out",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Save a separate, reusable ELF comparison document.",
+)
+@click.option(
+    "--config",
+    "config_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+)
 def compare_command(
     baseline: Path,
     candidate: Path,
     json_output: str | None,
     html_output: Path | None,
     top: int,
+    bloaty: bool,
+    bloaty_symbols: int | None,
+    baseline_bloaty: Path | None,
+    candidate_bloaty: Path | None,
+    bloaty_out: Path | None,
+    config_path: Path | None,
 ) -> None:
     """Explain CANDIDATE minus BASELINE (local wheels or single-wheel snapshots)."""
     from .wheel_compare import encode_comparison, comparison_text
 
     try:
-        check_outputs((baseline, candidate), output_paths(json_output, html_output))
+        capture = request(bloaty, bloaty_symbols, load_config(config_path))
+        supplied = tuple(p for p in (baseline_bloaty, candidate_bloaty) if p)
+        if capture and supplied:
+            raise ValueError("Choose live capture or supplied evidence, not both")
+        if capture and any(p.suffix.lower() == ".json" for p in (baseline, candidate)):
+            raise ValueError(
+                "Live Bloaty comparison needs two original wheels; snapshots contain no binary payload"
+            )
+        if bloaty_out and not (capture or supplied):
+            raise ValueError("--bloaty-out requires capture or supplied evidence")
+        check_outputs(
+            (baseline, candidate) + supplied,
+            output_paths(json_output, html_output)
+            + ((bloaty_out,) if bloaty_out else ()),
+        )
         old, new = load_wheel(baseline), load_wheel(candidate)
+        elf_document, model = None, None
+        evidence = []
+        if capture or supplied:
+            from .analyzers.capture import capture_wheel
+            from .analyzers.evidence import load_wheel_evidence
+            from .analyzers.comparison import encode_delta, comparison_view
+
+            runner = capture.runner() if capture else None
+            for path, observed, sidecar in (
+                (baseline, old, baseline_bloaty),
+                (candidate, new, candidate_bloaty),
+            ):
+                evidence.append(
+                    capture_wheel(path, observed, runner)
+                    if runner
+                    else load_wheel_evidence(sidecar, observed)
+                    if sidecar
+                    else None
+                )
+            elf_document = encode_delta(old, new, *evidence)
+            model = comparison_view(elf_document)
         document = encode_comparison(old, new)
         for warning in document["analysis"]["warnings"]:
             click.echo("Warning: " + warning, err=True)
         if html_output:
             from .wheel_report import render_wheel_report
 
-            write_html(render_wheel_report(old, new, top=top), html_output)
+            write_html(
+                render_wheel_report(old, new, top=top, binary_analysis=model),
+                html_output,
+            )
         write_json(document, json_output)
         if json_output != "-":
             click.echo(comparison_text(old, new, top))
+        if elf_document is not None:
+            from .analyzers.evidence import all_failed
+            from .analyzers.presentation import terminal_summary
+
+            write_json(elf_document, str(bloaty_out) if bloaty_out else None)
+            for side, item in zip(("Baseline", "Candidate"), evidence):
+                if item is not None:
+                    click.echo(
+                        side + ": " + terminal_summary(item), err=json_output == "-"
+                    )
+            for warning in elf_document["analysis"]["warnings"]:
+                click.echo("Warning: " + warning, err=True)
+            if capture and any(all_failed(item) for item in evidence if item):
+                raise ValueError(
+                    "Bloaty failed for every attempted eligible binary on a side; requested outputs were preserved"
+                )
     except (OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc

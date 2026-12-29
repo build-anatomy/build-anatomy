@@ -121,7 +121,10 @@
     if (result.status === "ok")
       table($("sections"), result.rows, [
         ["label", "Section"],
-        [metric, metric === "file_bytes" ? "File size (kB)" : "VM size (kB)"],
+        [
+          metric,
+          `${record.delta ? "Change: " : ""}${metric === "file_bytes" ? "File size (kB)" : "VM size (kB)"}`,
+        ],
       ]);
     if (record.symbols) {
       $("symbols").append(
@@ -136,7 +139,10 @@
       if (record.symbols.status === "ok")
         table(target, record.symbols.rows, [
           ["label", "Symbol / bucket"],
-          [metric, metric === "file_bytes" ? "File size (kB)" : "VM size (kB)"],
+          [
+            metric,
+            `${record.delta ? "Change: " : ""}${metric === "file_bytes" ? "File size (kB)" : "VM size (kB)"}`,
+          ],
         ]);
       else
         target.textContent = `${record.symbols.status}: ${record.symbols.reason}`;
@@ -158,10 +164,15 @@
         status:
           r.sections.status +
           (r.sections.reason ? ": " + r.sections.reason : ""),
-        file_bytes: r.sections.input_file_bytes,
+        file_bytes: r.delta
+          ? r.delta.reduce((sum, row) => sum + B(row.file_bytes), 0n)
+          : r.sections.input_file_bytes,
         vm_bytes:
           r.sections.status === "ok"
-            ? r.sections.rows.reduce((sum, row) => sum + B(row.vm_bytes), 0n)
+            ? (r.delta || r.sections.rows).reduce(
+                (sum, row) => sum + B(row.vm_bytes),
+                0n,
+              )
             : null,
       }));
     table(
@@ -176,9 +187,45 @@
       choose,
     );
   }
+  function overview() {
+    if (!data.comparison) return;
+    const comparison = data.comparison;
+    const target = $("overview");
+    target.replaceChildren(element("h3", "Section changes"));
+    target.append(
+      element(
+        "p",
+        `Partial totals for ${comparison.comparable_pairs} comparable paired binaries. Added and removed files are excluded. Positive: size increase. Full wheel download change: ${number(comparison.wheel_download_delta)} kB; compressed changes cannot be attributed to ELF sections.`,
+      ),
+    );
+    for (const warning of comparison.warnings)
+      target.append(element("p", warning));
+    if (comparison.aggregate_available) {
+      const container = element("div");
+      target.append(container);
+      table(container, comparison.sections, [
+        ["label", "Section"],
+        [metric, "Change (kB)"],
+      ]);
+    }
+    const pairs = element("div");
+    target.append(element("h4", "Pairing and coverage"), pairs);
+    table(
+      pairs,
+      comparison.pairs.map((p) => ({
+        label: p.candidate_path || p.baseline_path,
+        status: p.status,
+      })),
+      [
+        ["label", "Binary"],
+        ["status", "Comparison"],
+      ],
+    );
+  }
   $("metric").onchange = () => {
     metric = $("metric").value;
     details();
+    overview();
   };
   $("filter").oninput = inventory;
   document.addEventListener("click", (event) => {
@@ -188,6 +235,7 @@
       root.scrollIntoView();
     }
   });
+  overview();
   inventory();
   details();
 })();
