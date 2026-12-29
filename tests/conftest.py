@@ -5,6 +5,14 @@ import os
 import pytest
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--run-bloaty",
+        action="store_true",
+        help="Run real ELF/Bloaty integration checks",
+    )
+
+
 @pytest.fixture(scope="module")
 def browser():
     playwright = pytest.importorskip("playwright.sync_api")

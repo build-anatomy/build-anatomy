@@ -1,0 +1,22 @@
+symbols,vmsize,filesize
+[Unmapped],0,62523
+[ELF Headers],0,2176
+[section .debug_info],0,1891
+[section .symtab],0,1608
+[24 Others],9173,1487
+[section .debug_line_str],0,900
+[section .debug_str],0,847
+[section .dynamic],528,528
+[section .debug_abbrev],0,501
+[LOAD #0 [RX]],416,416
+[section .strtab],0,360
+initialized,292,352
+[section .shstrtab],0,336
+fixture_value,170,256
+[section .dynstr],220,220
+[section .gnu.build.attributes],0,216
+[section .rela.dyn],216,216
+[section .debug_line],0,213
+[section .text],208,208
+[section .dynsym],192,192
+"long combine<int, long>(int, long)",109,178
