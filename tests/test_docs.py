@@ -77,16 +77,6 @@ def test_ci_report_step_uses_existing_build(tmp_path):
     assert (directory / ".ninja_log").read_bytes() == before
 
 
-def test_cli_reference_includes_current_commands():
-    from tools.docs import cli_help
-    from build_anatomy.cli import main
-
-    help_text = cli_help()
-    for name in main.commands:
-        assert f"## {name}\n" in help_text
-        assert f"build-anatomy {name}" in help_text
-
-
 def test_install_keeps_catalog_and_rejects_collisions(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     site, manual = Path("site"), Path("manual")

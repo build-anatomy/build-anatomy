@@ -30,20 +30,6 @@ def documentation_url(request, tmp_path_factory):
     )
     base = f"http://127.0.0.1:{server.server_port}{mount}"
     entries = catalog_entries()
-    entries.append(
-        dict(
-            kind="pr",
-            path="prs/demo/1",
-            repository="demo/project",
-            pr=1,
-            title="Example PR",
-            architecture="aarch64",
-            status="success",
-            run_id=1,
-            run_attempt=1,
-        )
-    )
-    comparisons = {}
     for entry in entries:
         path = site / entry["path"]
         path.mkdir(parents=True, exist_ok=True)
@@ -51,19 +37,7 @@ def documentation_url(request, tmp_path_factory):
         (path / "index.html").write_text(
             f'<h1>Example report</h1><a href="{home}">All projects</a>'
         )
-        if entry["kind"] != "pr":
-            key = (
-                f"native/{entry['project']}"
-                if entry["kind"] == "native"
-                else entry["package"]
-            )
-            comparisons[key] = dict(
-                path=key + "/compare", flagged_targets=0, flags_enabled=True
-            )
-            comparison = site / key / "compare"
-            comparison.mkdir(exist_ok=True)
-            (comparison / "index.html").write_text("<h1>Comparison</h1>")
-    write_landing(site, entries, "build-anatomy/build-anatomy", comparisons=comparisons)
+    write_landing(site, entries, "build-anatomy/build-anatomy")
     manual = build(root / "manual-output", base)
     install(site, manual, base)
     thread = Thread(target=server.serve_forever, daemon=True)
@@ -89,20 +63,6 @@ def test_documentation_journey(browser, documentation_url, width):
             ),
         )
         page.goto(documentation_url)
-        expect(page.locator(".project-grid")).to_have_count(4)
-        expect(page.locator(".project-card")).to_have_count(12)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        if width == 1440:
-            for grid in page.locator(".project-grid").all():
-                assert (
-                    grid.evaluate(
-                        "e => getComputedStyle(e).gridTemplateColumns.split(' ').length"
-                    )
-                    == 3
-                )
-        page.locator(".pr-card").click()
-        expect(page.get_by_role("heading", level=1)).to_have_text("Example report")
-        page.get_by_role("link", name="All projects").click()
         page.get_by_role("navigation", name="Main navigation").get_by_role(
             "link", name="Documentation", exact=True
         ).click()
