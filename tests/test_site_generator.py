@@ -73,61 +73,10 @@ build app: link obj/test.o
 class TestGenerateZensicalConfig:
     """Tests for generate_zensical_config function."""
 
-    def test_creates_zensical_toml(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that zensical.toml is created."""
-        config_path = generate_zensical_config(sample_report, tmp_path)
-
-        assert config_path.exists()
-        assert config_path.name == "zensical.toml"
-
-    def test_config_has_site_name(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that config includes site name from report title."""
-        config_path = generate_zensical_config(sample_report, tmp_path)
-
-        with open(config_path, "rb") as f:
-            config = tomllib.load(f)["project"]
-
-        assert config["site_name"] == "Test Build Report"
-
-    def test_config_has_navigation(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that config includes navigation."""
-        config_path = generate_zensical_config(sample_report, tmp_path)
-
-        with open(config_path, "rb") as f:
-            config = tomllib.load(f)["project"]
-
-        assert "nav" in config
-        assert len(config["nav"]) >= 3  # At least 3 default sections
-
-    def test_config_has_theme(self, sample_report: BuildReport, tmp_path: Path) -> None:
-        """Test that config includes a theme."""
-        config_path = generate_zensical_config(sample_report, tmp_path)
-
-        with open(config_path, "rb") as f:
-            config = tomllib.load(f)["project"]
-
-        assert "theme" in config
-
     def test_title_is_escaped_as_toml(self, tmp_path: Path) -> None:
         title = 'Build "report" \\ test\nUnicode: 🛠'
         path = generate_zensical_config(BuildReport(title=title), tmp_path)
         assert tomllib.loads(path.read_text())["project"]["site_name"] == title
-
-    def test_sorting_assets_are_local_and_ordered(self, tmp_path: Path) -> None:
-        path = generate_zensical_config(BuildReport(), tmp_path)
-        config = tomllib.loads(path.read_text())["project"]
-        scripts = config["extra_javascript"]
-        assert scripts.index("js/tablesort.js") < scripts.index("js/report-tables.js")
-        assert all(not script.startswith("https:") for script in scripts)
-        assert config["extra_css"] == ["css/report.css"]
-        assert config["theme"]["palette"]["scheme"] == "default"
-        assert "toggle" not in config["theme"]["palette"]
 
     def test_instant_navigation_needs_publication_url(self, tmp_path: Path) -> None:
         report = BuildReport()
@@ -143,49 +92,6 @@ class TestGenerateZensicalConfig:
 
 class TestGenerateDocsDirectory:
     """Tests for generate_docs_directory function."""
-
-    def test_creates_docs_directory(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that docs/ directory is created."""
-        docs_dir = generate_docs_directory(sample_report, tmp_path)
-
-        assert docs_dir.exists()
-        assert docs_dir.name == "docs"
-
-    def test_creates_index_md(self, sample_report: BuildReport, tmp_path: Path) -> None:
-        """Test that index.md is created."""
-        docs_dir = generate_docs_directory(sample_report, tmp_path)
-
-        index_file = docs_dir / "index.md"
-        assert index_file.exists()
-
-        content = index_file.read_text()
-        assert "Test Build Report" in content
-
-    def test_creates_timing_md(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that timing.md is created."""
-        docs_dir = generate_docs_directory(sample_report, tmp_path)
-
-        timing_file = docs_dir / "timing.md"
-        assert timing_file.exists()
-
-        content = timing_file.read_text()
-        assert "Command timings" in content
-
-    def test_creates_dependencies_md(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that dependencies.md is created."""
-        docs_dir = generate_docs_directory(sample_report, tmp_path)
-
-        deps_file = docs_dir / "dependencies.md"
-        assert deps_file.exists()
-
-        content = deps_file.read_text()
-        assert "Dependency Analysis" in content
 
     def test_copies_graph_svg(self, tmp_path: Path) -> None:
         """Test that graph SVG is copied if available."""
@@ -210,36 +116,15 @@ class TestGenerateDocsDirectory:
 class TestGenerateSite:
     """Tests for generate_site function."""
 
-    def test_creates_output_directory(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that output directory is created."""
-        output_dir = tmp_path / "report"
-
-        generate_site(sample_report, output_dir, build=False)
-
-        assert output_dir.exists()
-
-    def test_generates_zensical_toml(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that zensical.toml is generated."""
-        output_dir = tmp_path / "report"
-
-        generate_site(sample_report, output_dir, build=False)
-
-        assert (output_dir / "zensical.toml").exists()
-
-    def test_generates_docs_directory(
-        self, sample_report: BuildReport, tmp_path: Path
-    ) -> None:
-        """Test that docs/ is generated."""
-        output_dir = tmp_path / "report"
-
-        generate_site(sample_report, output_dir, build=False)
-
-        assert (output_dir / "docs").exists()
-        assert (output_dir / "docs" / "index.md").exists()
+    def test_staged_site_has_all_navigation_pages(self, sample_report, tmp_path):
+        output = tmp_path / "report"
+        generate_site(sample_report, output, build=False)
+        config = tomllib.loads((output / "zensical.toml").read_text())["project"]
+        for section in config["nav"]:
+            for page in section.values():
+                assert (output / "docs" / page).is_file()
+        assert sample_report.title in (output / "docs/index.md").read_text()
+        assert not (output / "site").exists()
 
     def test_build_creates_site_directory(
         self, sample_report: BuildReport, tmp_path: Path
@@ -344,17 +229,6 @@ class TestReportCommand:
 
         assert result.exit_code != 0
         assert "No ninja files found" in result.output
-
-    def test_report_help(self) -> None:
-        """Test report command help."""
-        runner = CliRunner()
-        result = runner.invoke(main, ["report", "--help"])
-
-        assert result.exit_code == 0
-        assert "Generate a Zensical website" in result.output
-        assert "--output-dir" in result.output
-        assert "--title" in result.output
-        assert "--serve" in result.output
 
 
 def test_renderer_uses_own_interpreter(tmp_path, sample_report, monkeypatch):

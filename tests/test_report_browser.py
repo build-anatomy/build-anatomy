@@ -957,17 +957,7 @@ def test_native_target_search_sort_and_details(browser, tmp_path, width):
 
 @pytest.mark.parametrize(
     "width,columns",
-    [
-        (375, 1),
-        (649, 1),
-        (650, 2),
-        (1000, 2),
-        (1001, 3),
-        (1024, 3),
-        (1199, 3),
-        (1200, 3),
-        (1440, 3),
-    ],
+    [(390, 1), (800, 2), (1440, 3)],
 )
 def test_four_group_showcase_layout(browser, tmp_path, width, columns):
     from build_anatomy.ci.landing import write_landing

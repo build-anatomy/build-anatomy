@@ -213,7 +213,7 @@ def test_ci_costs_distinguish_overlap_cancellation_and_skips():
 
 def test_docs_can_publish_without_any_retained_reports(tmp_path):
     from build_anatomy.ci.publish import publish
-    from tools.docs import install
+    from tools.docs import build, install
 
     class Client:
         repository = "me/reports"
@@ -226,18 +226,9 @@ def test_docs_can_publish_without_any_retained_reports(tmp_path):
 
     site = tmp_path / "site"
     publish(Client(), site, allow_empty_catalog=True)
-    manual = tmp_path / "manual"
-    manual.mkdir()
-    (manual / "index.html").write_text('<h1>Manual</h1><a href="../">Catalog</a>')
-    # The catalog has links to the quickstart and operations as well as /docs/.
-    for path in (
-        "getting-started/quickstart",
-        "guides/compiler-resources",
-        "operations/pr-reports",
-    ):
-        destination = manual / path
-        destination.mkdir(parents=True)
-        (destination / "index.html").write_text("<h1>Guide</h1>")
+    # Use the manual itself so this integration check follows homepage links
+    # without duplicating the current navigation in a set of stub pages.
+    manual = build(tmp_path / "manual", "https://example.test/")
     install(site, manual, "https://example.test/")
     assert (site / "index.html").is_file()
-    assert (site / "docs/index.html").read_text().startswith("<h1>Manual</h1>")
+    assert (site / "docs/index.html").is_file()

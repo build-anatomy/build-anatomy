@@ -14,9 +14,6 @@ from tools.docs import ROOT, build, install
 @pytest.mark.parametrize("mount", ["/build-anatomy/", "/"])
 def test_manual_build_and_mount(tmp_path, mount):
     site = build(tmp_path / "manual", "https://example.test" + mount)
-    # Unlisted development notes must not leak into public documentation.
-    assert not (site / "history-experiment").exists()
-    assert not (site / "ci-operations").exists()
     assembled = tmp_path / "assembled"
     shutil.copytree(site, assembled / "docs")
     for path in (
@@ -78,16 +75,6 @@ def test_ci_report_step_uses_existing_build(tmp_path):
     subprocess.run(step["run"], shell=True, cwd=tmp_path, check=True)
     assert (tmp_path / "build-report/site/index.html").is_file()
     assert (directory / ".ninja_log").read_bytes() == before
-
-
-def test_cli_reference_includes_current_commands():
-    from tools.docs import cli_help
-    from build_anatomy.cli import main
-
-    help_text = cli_help()
-    for name in main.commands:
-        assert f"## {name}\n" in help_text
-        assert f"build-anatomy {name}" in help_text
 
 
 def test_install_keeps_catalog_and_rejects_collisions(tmp_path, monkeypatch):

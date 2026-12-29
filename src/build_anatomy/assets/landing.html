@@ -72,9 +72,12 @@
       <p class="section-intro">Start with an existing build directory, or use a workflow to measure a pull request. The reports are static files you can open, share, or host yourself.</p>
       <div class="setup-grid">
         <div class="setup-panel"><span class="setup-label">On your machine</span><h3>Analyze a Meson or CMake build</h3>
-          <p>With Python 3.11+ and <a href="https://docs.astral.sh/uv/">uv</a>, inspect a completed Ninja build:</p>
+          <p>Use <a href="https://docs.astral.sh/uv/guides/tools/"><code>uvx</code></a> for a one-off analysis of a completed Ninja build. No repository checkout is needed; Build Anatomy requires Python 3.11+.</p>
           <pre><code>uvx build-anatomy analyze build/.ninja_log</code></pre>
           <p><a href="docs/getting-started/quickstart/">Generate your first HTML report</a>, including an example you can try without a compiler.</p>
+          <p>Working from a Build Anatomy source checkout? <a href="docs/development/contributing/">Use Pixi for the development environment</a>, then generate a report for your project:</p>
+          <pre><code>pixi run build
+pixi run report /path/to/project/build -o build-report</code></pre>
           <p class="setup-tip"><strong>Want memory and CPU measurements?</strong> <a href="docs/guides/compiler-resources/">Capture a fresh build on Linux</a>. See the manual for native and Python wheel workflows.</p>
         </div>
         <div class="setup-panel" id="ci-setup"><span class="setup-label">In GitHub Actions</span><h3>Compare a pull request</h3>

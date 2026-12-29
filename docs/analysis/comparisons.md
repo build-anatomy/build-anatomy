@@ -23,7 +23,7 @@ source of change. Repeat important measurements before drawing conclusions.
 The publisher accepts `--minimum-duration SECONDS` and
 `--change-threshold PERCENT` to customize the defaults. Every comparison includes
 `comparison.json` with the joined rows, percentage changes, flags, and build
-context, for further analysis or future automated checks. No CI failure is
+context for further analysis. No CI failure is
 triggered by a flag.
 
 For PR-specific baselines and dispatch inputs, see [PR report operations](../operations/pr-reports.md).

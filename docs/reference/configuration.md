@@ -1,7 +1,7 @@
 # Report configuration
 
-Use the `[headers]` section of the general **`build_anatomy.toml`** configuration
-to refine those choices. Other report features can add their own sections later:
+Use the `[headers]` section of **`build_anatomy.toml`** to customize how the
+report groups header dependencies:
 
 ```toml
 [headers]

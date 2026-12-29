@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -36,13 +37,19 @@ def check_links(root: Path, *, base: str, pages=None, optional=()) -> list[str]:
     root = root.resolve()
     base = base.rstrip("/") + "/"
     origin = urlsplit(base)
-    errors, warnings, parsed = [], set(), {}
+    errors, warnings = [], set()
+
+    # Navigation and fragment links repeatedly refer to the same pages. Keep
+    # this cache local so a subsequent check sees any rebuilt files.
+    @cache
+    def parse(path: Path) -> Links:
+        return Links(path)
+
     for page in pages if pages is not None else sorted(root.rglob("*.html")):
         page = page.resolve()
         relative = page.relative_to(root).as_posix()
-        parsed.setdefault(page, Links(page))
         page_url = urljoin(base, relative)
-        for link in parsed[page].links:
+        for link in parse(page).links:
             url = urlsplit(urljoin(page_url, link))
             if (url.scheme, url.netloc) != (origin.scheme, origin.netloc):
                 continue
@@ -62,8 +69,7 @@ def check_links(root: Path, *, base: str, pages=None, optional=()) -> list[str]:
             if not target.resolve().is_relative_to(root) or not target.is_file():
                 errors.append(f"{relative}: missing file: {link}")
             elif url.fragment and target.suffix == ".html":
-                parsed.setdefault(target, Links(target))
-                if unquote(url.fragment) not in parsed[target].ids:
+                if unquote(url.fragment) not in parse(target.resolve()).ids:
                     errors.append(f"{relative}: missing fragment: {link}")
     if errors:
         raise ValueError(

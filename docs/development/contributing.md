@@ -31,12 +31,12 @@ pixi run -e wheel-smoke scikit-build-smoke  # Test Python wheel builds
 Browser tests can use an existing Chromium installation by setting
 `BUILD_ANATOMY_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
 
-Type coverage and deferred modules are documented in [docs/typechecking.md](typechecking.md).
+See [type checking](typechecking.md) for coverage and excluded modules.
 The distribution task exports exactly one wheel and one sdist to a fresh `dist/`
 only after validation succeeds. For another run, choose a fresh directory with
 `pixi run dist --outdir /path/to/new-output`. It uses isolated build environments,
 then installs each archive in a clean virtual environment outside the checkout.
-See [docs/releasing.md](releasing.md) for the release process and first-release setup.
+See [releasing](releasing.md) for validation and publishing instructions.
 
 Generate `.github/workflows/actions.lock` to lock GitHub Actions dependencies,
 including transitive action dependencies. After changing a workflow's `uses:`
