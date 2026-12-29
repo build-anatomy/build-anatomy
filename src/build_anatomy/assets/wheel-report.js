@@ -202,6 +202,16 @@
         );
       else if (!isComparison && row.category)
         name.append(element("small", data.category_labels[row.category]));
+      const binaryId =
+        data.binary_links?.[
+          row.path || row.candidate_path || row.baseline_path
+        ];
+      if (binaryId !== undefined) {
+        const link = element("a", "ELF sections");
+        link.href = "#bloaty-analysis";
+        link.dataset.bloatyId = binaryId;
+        name.append(element("br"), link);
+      }
       tr.append(name);
       for (const [key] of columns.slice(1)) {
         let text;

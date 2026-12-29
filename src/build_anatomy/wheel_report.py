@@ -29,6 +29,7 @@ def render_wheel_report(
     candidate: WheelObservation | None = None,
     *,
     top: int = 10,
+    binary_analysis: dict | None = None,
 ) -> str:
     comparing = candidate is not None
     title = "Wheel comparison" if comparing else "Wheel contents"
@@ -50,6 +51,10 @@ def render_wheel_report(
     data.update(
         mode="compare" if comparing else "inspect", top=top, category_labels=CATEGORIES
     )
+    from .analyzers.presentation import render_panel
+
+    data["binary_links"] = binary_analysis.get("links", {}) if binary_analysis else {}
+    binary_panel = render_panel(binary_analysis)
     identities = []
     for label, wheel in [
         ("Baseline" if comparing else "Wheel", baseline),
@@ -97,6 +102,7 @@ def render_wheel_report(
 <section><h2>Inventory and changes</h2>{inventory_note}<div class="controls"><label>Filter <input id="filter" type="search" placeholder="Path or category"></label><label id="native-label"><input id="native" type="checkbox"> Native files only</label></div>
 <p id="table-count" role="status" aria-live="polite"></p><div class="table-scroll" tabindex="0" aria-label="Wheel data table"><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div>
 <div class="controls"><button id="previous">Previous page</button><span id="page-count"></span><button id="next">Next page</button></div></section>
+{binary_panel}
 <noscript><p>Enable JavaScript for the local interactive breakdown and file table. No network connection is needed.</p></noscript>
 <footer class="muted"><p>Sizes rounded to whole kB (1,000 bytes); sorting and JSON retain exact byte counts. Small changes may round to zero.</p><p>Creation dates use the latest recorded ZIP file dates, not verified build dates; reproducible builds may normalize them.</p><p>Declared ZIP sizes, without extracting or validating payloads. Unpacked payload excludes installer-created bytecode, scripts and filesystem overhead. Equal sizes do not establish equal contents.</p></footer>
 </main><script id="wheel-data" type="application/json">{payload}</script><script>{js}</script></body></html>"""

@@ -64,3 +64,47 @@ def test_real_adapter(elf_files):
             r["label"] == ".bss" and r["vm_bytes"] > 0 and not r["file_bytes"]
             for r in rows
         )
+
+
+def test_real_wheel_capture_and_replay(elf_files, tmp_path, monkeypatch):
+    import json
+    import zipfile
+    from click.testing import CliRunner
+    from build_anatomy.wheel_cli import wheel
+
+    path = tmp_path / "probe-1.0-cp311-cp311-linux_aarch64.whl"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.write(elf_files[1], "probe/core.so")
+        archive.write(elf_files[2], "probe/tests/stripped.so")
+    snapshot, evidence, live = (
+        tmp_path / name for name in ("wheel.json", "elf.json", "live.html")
+    )
+    result = CliRunner().invoke(
+        wheel,
+        [
+            "inspect",
+            str(path),
+            "--bloaty-symbols",
+            "20",
+            "--json",
+            str(snapshot),
+            "--bloaty-out",
+            str(evidence),
+            "--html",
+            str(live),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    document = json.loads(evidence.read_text())
+    assert document["coverage"]["analyzed_files"] == 2
+    for member in document["members"]:
+        assert member["extensions"][SYMBOL_KEY]["data"]["status"] == "ok"
+    path.unlink()
+    monkeypatch.setenv("PATH", "")
+    replay = tmp_path / "replay.html"
+    result = CliRunner().invoke(
+        wheel,
+        ["inspect", str(snapshot), "--bloaty-in", str(evidence), "--html", str(replay)],
+    )
+    assert result.exit_code == 0, result.output
+    assert live.read_bytes() == replay.read_bytes()
