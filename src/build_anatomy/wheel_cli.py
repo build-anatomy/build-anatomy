@@ -69,3 +69,42 @@ def inspect_command(input: Path, json_output: str | None, top: int) -> None:
             click.echo(inspection_text(observed, top))
     except (OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
+
+
+@wheel.command("compare")
+@click.argument(
+    "baseline", type=click.Path(exists=True, dir_okay=False, path_type=Path)
+)
+@click.argument(
+    "candidate", type=click.Path(exists=True, dir_okay=False, path_type=Path)
+)
+@click.option(
+    "--json",
+    "json_output",
+    help="Save the complete comparison; - writes only JSON to stdout.",
+)
+@click.option(
+    "--top",
+    type=click.IntRange(min=1),
+    default=10,
+    show_default=True,
+    help="Entries per terminal change table; saved inventories remain complete.",
+)
+def compare_command(
+    baseline: Path, candidate: Path, json_output: str | None, top: int
+) -> None:
+    """Explain CANDIDATE minus BASELINE (local wheels or single-wheel snapshots)."""
+    from .wheel_compare import encode_comparison, comparison_text
+
+    try:
+        outputs = (Path(json_output),) if json_output and json_output != "-" else ()
+        check_outputs((baseline, candidate), outputs)
+        old, new = load_wheel(baseline), load_wheel(candidate)
+        document = encode_comparison(old, new)
+        for warning in document["analysis"]["warnings"]:
+            click.echo("Warning: " + warning, err=True)
+        write_json(document, json_output)
+        if json_output != "-":
+            click.echo(comparison_text(old, new, top))
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc

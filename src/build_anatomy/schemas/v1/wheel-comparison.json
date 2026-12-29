@@ -1,0 +1,460 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-comparison.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "build-anatomy.wheel-comparison"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "classification_version": {
+      "const": 1
+    },
+    "producer_version": {
+      "type": "string"
+    },
+    "baseline": {
+      "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-snapshot.json"
+    },
+    "candidate": {
+      "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-snapshot.json"
+    },
+    "analysis": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "object",
+          "properties": {
+            "archive_bytes": {
+              "type": "object",
+              "properties": {
+                "baseline": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "candidate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "delta": {
+                  "type": "integer"
+                },
+                "growth": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "shrinkage": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "baseline",
+                "candidate",
+                "delta",
+                "growth",
+                "shrinkage"
+              ],
+              "additionalProperties": false
+            },
+            "uncompressed_bytes": {
+              "type": "object",
+              "properties": {
+                "baseline": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "candidate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "delta": {
+                  "type": "integer"
+                },
+                "growth": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "shrinkage": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "baseline",
+                "candidate",
+                "delta",
+                "growth",
+                "shrinkage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "archive_bytes",
+            "uncompressed_bytes"
+          ],
+          "additionalProperties": false
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "baseline": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "candidate": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "delta": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer"
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "baseline_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "candidate_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "match_rule": {
+                "enum": [
+                  "exact",
+                  "versioned-root",
+                  null
+                ]
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "removed",
+                  "paired"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "baseline",
+              "candidate",
+              "delta",
+              "baseline_path",
+              "candidate_path",
+              "match_rule",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "overhead": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "baseline": {
+              "type": "object",
+              "properties": {
+                "compressed_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "uncompressed_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "compressed_bytes",
+                "uncompressed_bytes"
+              ],
+              "additionalProperties": false
+            },
+            "candidate": {
+              "type": "object",
+              "properties": {
+                "compressed_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "uncompressed_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "compressed_bytes",
+                "uncompressed_bytes"
+              ],
+              "additionalProperties": false
+            },
+            "delta": {
+              "type": "object",
+              "properties": {
+                "compressed_bytes": {
+                  "type": "integer"
+                },
+                "uncompressed_bytes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "compressed_bytes",
+                "uncompressed_bytes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "name",
+            "baseline",
+            "candidate",
+            "delta"
+          ],
+          "additionalProperties": false
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "baseline": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "candidate": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "delta": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer"
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "baseline",
+              "candidate",
+              "delta"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "baseline": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "candidate": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              },
+              "delta": {
+                "type": "object",
+                "properties": {
+                  "compressed_bytes": {
+                    "type": "integer"
+                  },
+                  "uncompressed_bytes": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "compressed_bytes",
+                  "uncompressed_bytes"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "baseline",
+              "candidate",
+              "delta"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "removed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "paired": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "added",
+            "removed",
+            "paired"
+          ],
+          "additionalProperties": false
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "summary",
+        "files",
+        "overhead",
+        "packages",
+        "categories",
+        "counts",
+        "warnings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "classification_version",
+    "producer_version",
+    "baseline",
+    "candidate",
+    "analysis"
+  ],
+  "additionalProperties": false
+}
