@@ -110,6 +110,14 @@ def validate_wheel_evidence(document: dict, wheel: WheelObservation) -> None:
             raise ValueError(
                 "Bloaty sidecar has duplicate, unknown or mismatched members"
             )
+        parts = path.split("/")
+        if native_candidate(path) != "shared-object" and not (
+            len(parts) > 2
+            and parts[0].endswith(".data")
+            and parts[1] == "scripts"
+            and native_candidate(path) is None
+        ):
+            raise ValueError("Bloaty member is outside the recorded selection policy")
         seen.add(path)
         validate_extensions(member["extensions"])
         records = [extension["data"] for extension in member["extensions"].values()]

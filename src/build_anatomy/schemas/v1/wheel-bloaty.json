@@ -62,6 +62,10 @@
             "total_timeout_seconds": {
               "type": "integer",
               "minimum": 1
+            },
+            "max_tool_output_bytes": {
+              "type": "integer",
+              "minimum": 1
             }
           },
           "required": [
@@ -69,7 +73,8 @@
             "max_total_bytes",
             "max_candidates",
             "timeout_seconds",
-            "total_timeout_seconds"
+            "total_timeout_seconds",
+            "max_tool_output_bytes"
           ],
           "additionalProperties": false
         },

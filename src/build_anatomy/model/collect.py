@@ -142,7 +142,11 @@ def collect_run(snapshot: BuildSnapshot) -> BuildRun:
             compile_commands=compile_commands,
             compilation_root=str((root / "build.ninja").resolve().parent),
             wheel_binary_hashes=collect_binary_hashes(snapshot.inputs.wheel),
-            settings=snapshot.inputs.settings,
+            # Analyzer budgets affect optional evidence, not the underlying
+            # build observation identity. Replay never uses capture settings.
+            settings={
+                k: v for k, v in snapshot.inputs.settings.items() if k != "bloaty"
+            },
             notes=notes,
         ),
     )

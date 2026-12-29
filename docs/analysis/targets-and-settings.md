@@ -47,3 +47,9 @@ For CMake, File API compile/link/archive fragments and actual
 are shown separately. Neither captures implicit compiler defaults.
 
 See it in the [native Ninja report]({{native_example}}) or [SciPy report]({{python_example}}).
+
+## Binary contents
+
+With optional [Bloaty capture](../guides/binary-sizes.md), target pages link to
+measured ELF sections. Build outputs and packaged wheel members have separate
+views because stripping and repair can change their contents.

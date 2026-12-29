@@ -67,3 +67,18 @@ references. No public schema-hosting endpoint is promised.
 
 The optional [Parquet projection](parquet.md) is an experiment over normalized
 archives, not a hosted history service or a replacement for canonical records.
+
+## Optional ELF evidence
+
+[Bloaty capture](../guides/binary-sizes.md) adds versioned artifact extensions:
+`build-anatomy.bloaty.sections/1` and, when requested,
+`build-anatomy.bloaty.symbols/1`. Results include tool identity, normalized options,
+input digest/length, ELF class/machine, status and integer file/VM rows.
+Enrichment changes archive checksums but preserves the run ID and core observation
+digest. Unknown extension versions remain opaque.
+
+Standalone wheels use separate `build-anatomy.wheel-bloaty` sidecars bound to the
+wheel digest and exact inventory. The `build-anatomy.wheel-bloaty-comparison`
+export retains source snapshots/evidence and validated section deltas. Both have
+schema version 1. Ordinary wheel snapshots and public cross-build comparison
+payloads do not embed these optional results.

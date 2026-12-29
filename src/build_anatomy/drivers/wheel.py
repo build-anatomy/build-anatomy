@@ -446,6 +446,8 @@ def run_local(
         timing_path = output / "stage-timings.json"
         timings = json.loads(timing_path.read_text())
         timings["report"] = time.monotonic() - started
+        if snapshot.bloaty_seconds is not None:
+            timings["bloaty"] = snapshot.bloaty_seconds
         timing_path.write_text(json.dumps(timings, indent=2) + "\n")
         metadata.update(
             {

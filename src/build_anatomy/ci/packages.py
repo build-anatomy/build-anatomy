@@ -253,7 +253,7 @@ def build(output: Path, python: str) -> int:
         archive_build(output / "build", output / "data/build")
 
 
-def report(output: Path, site_url: str | None = None) -> None:
+def report(output: Path, site_url: str | None = None, *, bloaty: bool = False) -> None:
     from .analysis import analyze_run
     from .artifacts import collect_data
 
@@ -274,6 +274,8 @@ def report(output: Path, site_url: str | None = None) -> None:
     write_context(metadata, output)
 
     started = time.monotonic()
+    from ..analyzers.options import Request
+
     metrics = analyze_run(
         output,
         output / "report",
@@ -281,6 +283,7 @@ def report(output: Path, site_url: str | None = None) -> None:
         site_url=site_url,
         wheel=wheels[0] if wheels else None,
         profile=metadata.get("profile", "meson-python"),
+        bloaty=Request() if bloaty else None,
     )
     timings_path = output / "stage-timings.json"
     timings = json.loads(timings_path.read_text()) if timings_path.exists() else {}
@@ -318,13 +321,14 @@ def main():
     reporter = commands.add_parser("report")
     reporter.add_argument("output", type=Path)
     reporter.add_argument("--site-url")
+    reporter.add_argument("--bloaty", action="store_true")
     args = parser.parse_args()
     if args.command == "resolve":
         print(json.dumps(resolve(args.package, args.channel, args.output), indent=2))
     elif args.command == "build":
         raise SystemExit(build(args.output, args.python))
     else:
-        report(args.output, args.site_url)
+        report(args.output, args.site_url, bloaty=args.bloaty)
 
 
 if __name__ == "__main__":

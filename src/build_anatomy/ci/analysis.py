@@ -35,6 +35,13 @@ def analyze_run(
         )
         assert snapshot.run is not None
         save(snapshot.run, archive)
+        if snapshot.bloaty_seconds is not None:
+            timings_path = output / "stage-timings.json"
+            timings = (
+                json.loads(timings_path.read_text()) if timings_path.exists() else {}
+            )
+            timings["bloaty"] = snapshot.bloaty_seconds
+            timings_path.write_text(json.dumps(timings, indent=2) + "\n")
     report = analyze(snapshot, title=title)
     result = comparison_values(report)
     render(snapshot, report, report_dir, site_url=site_url)

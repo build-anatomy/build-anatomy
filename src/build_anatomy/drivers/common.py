@@ -185,6 +185,8 @@ def run_configured(
         )
         metadata["timings_s"] = json.loads((output / "stage-timings.json").read_text())
         metadata["timings_s"]["report"] = time.monotonic() - report_started
+        if snapshot.bloaty_seconds is not None:
+            metadata["timings_s"]["bloaty"] = snapshot.bloaty_seconds
         metadata["status"] = "success"
         metadata["ended_ns"] = time.time_ns()
         result = dict(

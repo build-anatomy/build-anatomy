@@ -41,3 +41,22 @@ runner failure, use **Re-run failed jobs**; a local retry needs a new output pat
 Update pins by checking the upstream tag's peeled SHA or the version-specific
 PyPI JSON sdist URL/hash, inspecting backend and secondary-download changes, and
 rerunning all four checks. Do not copy the showcase's moving release resolver.
+
+## Optional ELF analysis
+
+Ninja and PyWavelets collect Bloaty sections and assert successful executable and
+wheel-member evidence respectively, including portable replay. FreeType and
+PyZMQ remain uninstrumented controls in this workflow. The analyzer uses a
+separate Pixi environment so its native dependencies do not affect wheel builds.
+
+The local, network-free fixture gate covers the real adapter, standalone wheel
+replay, and all four supported build profiles:
+
+```bash
+pixi run -e bloaty-smoke bloaty-smoke
+```
+
+This task requires Linux for its ELF compiler fixtures. Ordinary unit tests use
+captured CSV and simulated failures, without requiring the executable. The
+separate PyZMQ **showcase** collects sections for release and development; see
+[binary analysis in CI](../guides/binary-sizes.md#use-in-ci).

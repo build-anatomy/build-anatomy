@@ -167,3 +167,56 @@ def test_crc_failure_and_links_are_not_analyzed(tmp_path):
         m["extensions"][SECTION_KEY]["data"]["reason"] for m in document["members"]
     }
     assert reasons == {"non_regular_member", "read_error"}
+
+
+def test_symbols_can_fail_without_losing_sections(tmp_path):
+    from build_anatomy.analyzers.bloaty import SYMBOL_KEY, ToolError
+
+    class Partial(FakeRunner):
+        def run(self, args):
+            if args[1] == "symbols":
+                raise ToolError("nonzero_exit")
+            return super().run(args)
+
+    path = make_wheel(tmp_path / "sample.whl", {"module.so": elf_bytes()})
+    doc = capture_wheel(path, load_wheel(path), Partial(symbols=20))
+    assert doc["coverage"]["analyzed_files"] == 1
+    result = doc["members"][0]["extensions"]
+    assert result[SECTION_KEY]["data"]["status"] == "ok"
+    assert result[SYMBOL_KEY]["data"]["status"] == "failed"
+
+
+def test_cumulative_candidate_and_time_budgets(tmp_path):
+    path = make_wheel(
+        tmp_path / "sample.whl", {"a.so": elf_bytes(), "b.so": elf_bytes()}
+    )
+    for config, reason in (
+        (Config(max_candidates=1), "candidate_limit"),
+        (Config(max_total_bytes=80), "total_size_limit"),
+    ):
+        doc = capture_wheel(path, load_wheel(path), FakeRunner(config))
+        assert doc["coverage"]["analyzed_files"] == 1
+        assert doc["members"][1]["extensions"][SECTION_KEY]["data"]["reason"] == reason
+    runner = FakeRunner()
+    runner.deadline = 0
+    doc = capture_wheel(path, load_wheel(path), runner)
+    assert doc["coverage"]["skipped_files"] == 2
+    assert not runner.paths
+
+
+def test_executable_script_candidates(tmp_path):
+    path = tmp_path / "scripts.whl"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, mode, content in (
+            ("pkg-1.data/scripts/tool", 0o100755, elf_bytes()),
+            ("pkg-1.data/scripts/python-tool", 0o100755, b"#!/usr/bin/python"),
+            ("pkg-1.data/scripts/data", 0o100644, elf_bytes()),
+            ("pkg/extensionless", 0o100755, elf_bytes()),
+        ):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = mode << 16
+            archive.writestr(info, content)
+    doc = capture_wheel(path, load_wheel(path), FakeRunner())
+    assert doc["coverage"]["candidate_files"] == 2
+    assert doc["coverage"]["analyzed_files"] == 1
+    assert doc["coverage"]["skipped_files"] == 1

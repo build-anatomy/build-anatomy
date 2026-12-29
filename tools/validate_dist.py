@@ -224,7 +224,7 @@ def smoke_install(
             "import build_anatomy as b; "
             "from build_anatomy.model import BuildRun; "
             "from build_anatomy.storage import encode_run, decode_run, validator; "
-            "assert validator('wheel-snapshot') and validator('wheel-comparison'); "
+            "assert all(validator(name) for name in ('wheel-snapshot', 'wheel-comparison', 'bloaty-result', 'wheel-bloaty', 'wheel-bloaty-comparison')); "
             "assert decode_run(encode_run(BuildRun())).id; "
             "assert 'pyarrow' not in sys.modules; "
             f"assert m.version('build-anatomy') == b.__version__ == {version!r}; "

@@ -34,6 +34,7 @@ class Config:
     max_binary_bytes: int = 256 * 1024**2
     max_total_bytes: int = 1024**3
     max_candidates: int = 256
+    max_tool_output_bytes: int = 32 * 1024**2
     timeout_seconds: int = 30
     total_timeout_seconds: int = 300
 
@@ -202,6 +203,7 @@ class Runner:
         self.symbols = symbols
         self.deadline = time.monotonic() + config.total_timeout_seconds
         self.expanded_bytes = 0
+        self.output_bytes = 0
         self.candidates = 0
         self.cache: dict[tuple[str, str], dict] = {}
         executable = shutil.which("bloaty")
@@ -216,7 +218,7 @@ class Runner:
         try:
             text = self.run(["--version"])
             match = re.fullmatch(r"Bloaty McBloatface ([\w.+-]+)\s*", text)
-            if match:
+            if match and len(match[1]) <= 128:
                 version = match[1]
         except ToolError:
             pass  # Some builds have no version flag; fingerprint stays authoritative.
@@ -226,9 +228,22 @@ class Runner:
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
             raise ToolError("overall_timeout")
-        return run_bounded(
-            [self.executable, *args], min(self.config.timeout_seconds, remaining)
-        )
+        budget = min(MAX_OUTPUT, self.config.max_tool_output_bytes - self.output_bytes)
+        if budget <= 0:
+            raise ToolError("output_budget")
+        try:
+            text = run_bounded(
+                [self.executable, *args],
+                min(self.config.timeout_seconds, remaining),
+                max_output=budget,
+            )
+        except ToolError:
+            # A failed query may have emitted bytes before validation/timeout.
+            # Charge its allowance conservatively; successful text is exact.
+            self.output_bytes += budget
+            raise
+        self.output_bytes += len(text.encode("utf-8"))
+        return text
 
     def options(self, source: str) -> dict:
         return {
@@ -292,7 +307,14 @@ class Runner:
                     )
                 except ToolError as exc:
                     result = self.result(
-                        source, "failed", exc.code, size=size, digest=digest, elf=elf
+                        source,
+                        "skipped"
+                        if exc.code in {"overall_timeout", "output_budget"}
+                        else "failed",
+                        exc.code,
+                        size=size,
+                        digest=digest,
+                        elf=elf,
                     )
                 self.cache[cache_key] = result
             results[key] = {"producer": "build-anatomy", "data": self.cache[cache_key]}

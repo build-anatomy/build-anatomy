@@ -16,6 +16,14 @@ from ..wheel_observations import WheelObservation
 from .bloaty import Runner, SECTION_KEY, SYMBOL_KEY, ToolError, elf_header
 from .evidence import make_wheel_evidence
 
+# Like zipfile, tolerate Python builds without optional LZMA support.
+try:
+    from lzma import LZMAError
+except ImportError:
+    LZMA_ERRORS = ()
+else:
+    LZMA_ERRORS = (LZMAError,)
+
 
 def skipped(
     runner: Runner,
@@ -160,6 +168,8 @@ def capture_wheel(path: Path, wheel: WheelObservation, runner: Runner) -> dict:
                         RuntimeError,
                         zipfile.BadZipFile,
                         zlib.error,
+                        *LZMA_ERRORS,
+                        EOFError,
                     ):
                         extensions = skipped(runner, size, "read_error", "failed")
                     finally:

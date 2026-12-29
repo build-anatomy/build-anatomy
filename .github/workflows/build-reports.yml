@@ -58,14 +58,20 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.87.0
-          environments: default ${{ matrix.wheel-environment }}
+          environments: default ${{ matrix.wheel-environment }} ${{ matrix.package == 'pyzmq' && 'bloaty' || '' }}
           # Share caches across projects, with one writer per
           # environment set: NumPy for build-deps, PyZMQ for cmake-wheel.
           cache-write: >-
             ${{ matrix.package == 'numpy' || matrix.package == 'pyzmq' }}
 
       - name: Install build-anatomy
-        run: pixi run build
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          pixi run build
+          if [[ "$PACKAGE" == pyzmq ]]; then
+            pixi run -e bloaty build
+          fi
 
       - name: Build and report release and development on the same runner
         id: snapshots
@@ -78,6 +84,14 @@ jobs:
           REPORT_SITE_ROOT: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ matrix.package }}
         run: |
           status=0
+          report_env=default
+          analyzer=()
+          # Keep Bloaty's protobuf dependencies separate from the wheel compiler
+          # environment. Both PyZMQ slots collect sections, never private symbols.
+          if [[ "$PACKAGE" == pyzmq ]]; then
+            report_env=bloaty
+            analyzer=(--bloaty)
+          fi
           for channel in release dev; do
             output="$RUNNER_TEMP/package-$channel"
             if pixi run python -m build_anatomy.ci.packages resolve \
@@ -85,8 +99,8 @@ jobs:
                pixi run -e "$WHEEL_ENVIRONMENT" "$PWD/.pixi/envs/default/bin/python" \
                  -m build_anatomy.ci.packages build "$output" \
                  --python "$PWD/.pixi/envs/$WHEEL_ENVIRONMENT/bin/python" &&
-               pixi run python -m build_anatomy.ci.packages report \
-                 "$output" --site-url "$REPORT_SITE_ROOT/$channel/"; then
+               pixi run -e "$report_env" python -m build_anatomy.ci.packages report \
+                 "$output" --site-url "$REPORT_SITE_ROOT/$channel/" "${analyzer[@]}"; then
               echo "$channel=success" >> "$GITHUB_OUTPUT"
               # Measurements and replay evidence have been exported. Free object
               # files before the next build; neither channel reuses compilations.
