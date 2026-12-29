@@ -1,7 +1,7 @@
 # CLI reference
 
-This inventory is generated from the checkout's actual Click commands at each
-manual build and may include unreleased options. Run
+This inventory documents **<!-- DOCS_VERSION -->**, generated from the checkout's
+commands. Development versions may include unreleased options. Run
 `build-anatomy COMMAND --help` to inspect the version you have installed.
 
 ## Choosing inputs and outputs

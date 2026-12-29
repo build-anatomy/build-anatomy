@@ -55,10 +55,11 @@ nav = [
 ]
 
 [project.theme]
+custom_dir = "overrides"
 logo = "assets/logo.svg"
 favicon = "assets/logo.svg"
 font = false
-features = ["navigation.sections", "navigation.indexes", "search.highlight", "content.code.copy"]
+features = ["navigation.indexes", "search.highlight", "content.code.copy"]
 
 [[project.theme.palette]]
 scheme = "default"

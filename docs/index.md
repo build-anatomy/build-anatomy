@@ -1,3 +1,8 @@
+---
+hide:
+  - toc
+---
+
 # Build Anatomy documentation
 
 Find what makes a build slow, memory-hungry or large. Build Anatomy reads Ninja

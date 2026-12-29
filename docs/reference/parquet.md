@@ -1,3 +1,8 @@
+---
+hide:
+  - toc
+---
+
 # Experimental Parquet projection
 
 Install `build-anatomy[parquet]` for the optional Arrow dependency. Normal reports

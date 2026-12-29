@@ -1,3 +1,8 @@
+---
+hide:
+  - toc
+---
+
 # Installation
 
 Build Anatomy is available on [PyPI](https://pypi.org/project/build-anatomy/) and

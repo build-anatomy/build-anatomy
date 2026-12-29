@@ -1,0 +1,31 @@
+{# Manual-only branding. Keep Zensical's drawer, palette and search hooks. #}
+<header class="md-header manual-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="{{ lang.t('header') }}">
+    <label class="md-header__button md-icon" for="__drawer">
+      {% include ".icons/material/menu.svg" %}
+      <span class="md-visually-hidden">{{ lang.t('nav') }}</span>
+    </label>
+    <a class="manual-brand" href="{{ nav.homepage.url | url }}" aria-label="Build Anatomy documentation home">
+      <span class="md-header__button md-logo">{% include "partials/logo.html" %}</span>
+      <strong>Build Anatomy</strong><span class="manual-label">Documentation</span>
+    </a>
+    <div class="manual-header-links">
+      <a href="{{ config.extra.manual_home }}">Live reports</a>
+      <a href="{{ config.repo_url }}" aria-label="Build Anatomy on GitHub">GitHub</a>
+    </div>
+    {% if config.theme.palette %}
+      {% include "partials/palette.html" %}
+      {% include "partials/javascripts/palette.html" %}
+    {% endif %}
+    {% if "search" in config.plugins %}
+      {% set search = config.plugins["search"] | attr("config") %}
+      {% if search.enabled %}
+        <label class="md-header__button md-icon" for="__search">
+          {% include ".icons/material/magnify.svg" %}
+          <span class="md-visually-hidden">{{ lang.t('search') }}</span>
+        </label>
+        {% include "partials/search.html" %}
+      {% endif %}
+    {% endif %}
+  </nav>
+</header>

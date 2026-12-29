@@ -72,3 +72,31 @@ https://example.test/` to verify a different deployment root.
 Document current behavior and limitations. Implementation stages, test counts
 and transient verification logs belong in commits or PR descriptions. Do not
 publish experimental notes just because they live under `docs/`.
+
+### Writing useful guides
+
+Lead with the reader's action and expected result. Put required prerequisites
+before commands; keep optional variants and recipe switches in expandable
+sections. Use plain headings, runnable examples and one or two relevant next
+steps. Keep required steps, recovery instructions and metric definitions visible.
+
+Use three kinds of short, titled callouts:
+
+!!! tip "Inspect without rebuilding"
+
+    Use `build-anatomy report build/` on a completed build directory.
+
+!!! info "CPU time needs capture"
+
+    A Ninja log records elapsed command durations. Compiler CPU measurements
+    require capture during the build.
+
+!!! warning "Save before cleanup"
+
+    Save a run while outputs and dependency records still exist; missing
+    observations cannot be reconstructed after cleanup.
+
+Style changes belong in `docs/assets/manual.css`. The manual's small template
+overrides preserve Zensical's search, palette and drawer controls. Generated
+reports use their own assets. Keep fonts and illustrations local, and verify
+light and slate palettes with keyboard navigation at mobile and desktop widths.
