@@ -14,9 +14,6 @@ from tools.docs import ROOT, build, install
 @pytest.mark.parametrize("mount", ["/build-anatomy/", "/"])
 def test_manual_build_and_mount(tmp_path, mount):
     site = build(tmp_path / "manual", "https://example.test" + mount)
-    # Unlisted development notes must not leak into public documentation.
-    assert not (site / "history-experiment").exists()
-    assert not (site / "ci-operations").exists()
     assembled = tmp_path / "assembled"
     shutil.copytree(site, assembled / "docs")
     for path in (

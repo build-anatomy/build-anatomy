@@ -1,13 +1,18 @@
 # Type checking
 
-Run `pixi run typecheck`. Pyrefly 1.5.3 targets Python 3.11 in the locked development environment, with the actual runtime dependencies installed. Every first-party module is included except the explicit list below; new modules are checked automatically. Vendored code is excluded.
+Run `pixi run typecheck`. The locked development environment provides Pyrefly
+and the runtime dependencies. The target Python version and module exclusions
+are configured in `[tool.pyrefly]` in `pyproject.toml`. New first-party modules
+are checked automatically; vendored code is excluded.
 
-The authoritative exclusions are in `[tool.pyrefly]` in `pyproject.toml`.
-Several analysis modules still need typed records for heterogeneous dictionaries.
-New first-party modules are checked automatically. Remove an excluded module
-once all its diagnostics pass; do not hide errors with blanket Any conversions.
+To check excluded analysis modules as well, run:
 
-Deferred diagnostics can be reproduced with `pixi run pyrefly check src/build_anatomy --project-excludes "**/_vendor/**"`. Remove a module from the excludes list when its full diagnostics pass. Import sorting is deferred to avoid additional unrelated churn beyond the formatting baseline.
+```bash
+pixi run pyrefly check src/build_anatomy --project-excludes "**/_vendor/**"
+```
+
+Remove an excluded module once all its diagnostics pass; do not hide errors
+with blanket `Any` conversions.
 
 Portable models, archive validation, comparison policies and history projection
 are included in the normal checks. Arrow is imported dynamically only inside the

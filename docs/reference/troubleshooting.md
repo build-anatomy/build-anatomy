@@ -30,8 +30,8 @@ installed in that interpreter. See [wheel environments](../guides/meson-python.m
 ## A comparison is unavailable
 
 Both reports need the versioned `summary.json`/`comparison-details.json` pair.
-Retained reports from before the data-model transition are display-only and need
-a full refresh; assembling old HTML cannot regenerate missing observations.
+Reports missing these files are display-only and need a full refresh;
+assembling HTML cannot regenerate missing observations.
 Malformed or mismatched pairs are rejected. A cached PR baseline can also be too
 old, use another architecture, or lack required data. Read the page's reason.
 

@@ -23,7 +23,5 @@ same projected rows, checks readback/query parity, and writes `benchmark.json`
 and `query-examples.json`. Synthetic repetitions are explicitly labeled.
 
 Parquet has overhead on small tables; benchmark a realistic workload before
-adopting it. Partitioning, retention and hosting belong to a future consumer.
-There is no historical dashboard. The source-only
-[experiment notes](https://github.com/build-anatomy/build-anatomy/blob/main/docs/history-experiment.md)
-retain the original measurements and their limitations.
+adopting it. The exporter does not manage partitioning, retention, hosting or
+historical dashboards.

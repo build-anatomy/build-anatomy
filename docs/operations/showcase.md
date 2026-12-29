@@ -30,8 +30,7 @@ or rerun the whole CI workflow. Retrying only `deploy / publish` reuses its
 previously assembled site and therefore does not pick up new artifacts.
 Prefer the latest main run so its documentation and homepage sources are current.
 
-The former `assemble_only` dispatch input has been removed. Assembly is now part
-of main CI. It warns about missing or stale report slots but can publish docs
+Assembly warns about missing or stale report slots but can publish docs
 even before the first showcase build or after report artifacts have expired.
 
 Overlapping report refreshes queue rather than interrupt a build. Report and
@@ -147,8 +146,7 @@ report in `report-manifest.json` and `summary.json` and `comparison-details.json
 Pages keeps the latest successful report independently at `PACKAGE/release/`
 and `PACKAGE/dev/`, with both links on each project card. A failed build does
 not replace the last successful report. Original `PACKAGE/` bookmarks point to
-the available release (or development report if no release exists). Older
-unversioned artifacts remain accessible during the transition. Artifacts have
+the available release (or development report if no release exists). Artifacts have
 90-day retention; a full **Build Reports** run refreshes all twenty-four reports.
 
 ## Retained evidence and trust
@@ -172,10 +170,8 @@ those artifacts are never eligible for publication.
 ## Ownership
 
 The core owns build-system readers, drivers, capture, normalized archives,
-analysis, the manual and four real integration checks. Showcase-specific recipes,
-release/dev selection, PR jobs and final catalog assembly are kept separate so
-they can move later. No hosted history, custom domain or new project routes are
-currently configured.
+analysis, the manual and real integration checks. The showcase owns project
+recipes, release/dev selection, PR jobs and final catalog assembly.
 
 ## Documentation publication
 
@@ -183,9 +179,25 @@ Main CI is the sole publisher. After all core validation jobs pass, its deploy
 job assembles retained reports, builds the manual from the same trusted checkout
 and installs it at `docs/index.html`. PRs test the docs but never deploy. Weekly
 and manual report workflows never build or publish the manual.
-The [publisher interface](https://github.com/build-anatomy/build-anatomy/blob/main/docs/ci-operations.md#documentation-publisher-interface)
-describes its static tree, base URL input and independent staging procedure.
+
+`pixi run docs-build` exports a complete static tree at `build/docs-site/`.
+Its `docs-build.json` records the source revision, public root and entry point.
+The build requires no report collection, GitHub credentials or compiler.
+
+To preview the combined site locally, assemble a catalog at `preview/`, then:
+
+```bash
+pixi run docs-build --public-root http://127.0.0.1:8000/
+pixi run python -m tools.docs install --site preview \
+  --public-root http://127.0.0.1:8000/
+python -m http.server 8000 --directory preview
+```
+
+Visit `/docs/`. Installation reserves the `docs/` directory, rejects collisions
+and symlinks, and checks homepage/manual links before publication. Missing
+example reports produce warnings; missing manual pages or assets fail. Docs
+are built from the trusted checkout, never from retained reports or PR artifacts.
+Reassemble a fresh catalog before installing an updated manual.
 
 No manual dispatch is needed after a docs merge. Check the main CI deployment,
-manual index, a deep guide, search and example links. Deploy the documentation
-before releasing package metadata that links to it.
+manual index, a deep guide, search and example links.

@@ -51,7 +51,7 @@ The observation fingerprint excludes derived summaries and compression choices.
 Public exports are a bounded `summary.json` plus separately versioned
 `comparison-details.json`. The summary binds details by run ID, source revision
 and digest. Context is allowlisted; raw compiler arguments and private absolute
-paths are not copied wholesale. There is no legacy `metrics.json` fallback.
+paths are not copied wholesale. Both files are required for comparisons.
 HTML/settings downloads still deserve a privacy review before publication.
 
 Use `pipeline.read_inputs()` to collect, `storage.archive.save()` to save,

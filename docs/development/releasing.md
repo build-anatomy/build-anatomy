@@ -1,7 +1,7 @@
 # Releasing Build Anatomy
 
 The distribution, command and PyPI project are `build-anatomy`; the Python module
-is `build_anatomy`. The current release is `0.1.0`; choose the next version explicitly.
+is `build_anatomy`. Choose the next version explicitly.
 Check that the version is unused immediately before release.
 
 For release and development version bumps, update `project.version` in
@@ -74,8 +74,8 @@ Confirm repository rules and the `pypi` environment before publishing.
 ## Publishing
 
 1. Update the static project version in `pyproject.toml`, `__version__` in
-   `src/build_anatomy/__init__.py`, and the Pixi workspace version. Merge the
-   workflow and instructions, confirm a green default-branch run, and inspect
+   `src/build_anatomy/__init__.py`, and the Pixi workspace version. Confirm a
+   green default-branch run and inspect
    the locally validated archives. Check PyPI and existing tags again.
 2. The maintainer creates and pushes the one intended annotated tag, for example
    `v0.2.0` when the project version is `0.2.0`. Do not push test tags. The complete tag must be `v` plus the canonical
@@ -91,11 +91,9 @@ Confirm repository rules and the `pypi` environment before publishing.
    pinned official PyPI action with attestations enabled. Publication is serialized
    per tag and a running upload is not cancelled. Approve the environment if required.
 5. Verify both files, provenance, URLs and README on PyPI. Test
-   `pip install build-anatomy==0.1.0` and `build-anatomy --help` in a fresh environment
-   (substitute the actual version). Confirm the publisher is attached to the
-   project, then update release notes and simplify development-only instructions in the
-   installation guide and README. Deploy the manual before releasing metadata
-   that points to its URL.
+   `pip install build-anatomy==VERSION` and `build-anatomy --help` in a fresh
+   environment, substituting the released version. Update release notes and
+   the supported-version guidance in the installation guide and README.
 
 If publication fails, check PyPI for partial uploads before retrying. Diagnose
 publisher identity and environment mismatches first. Do not use `skip-existing`,
