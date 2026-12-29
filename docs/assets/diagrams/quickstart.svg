@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="360" viewBox="0 0 700 360" role="img" aria-labelledby="title description">
+<title id="title">Illustrative quickstart schedule</title><desc id="description">Two workers: left takes 2 seconds, right takes 3, then combine takes 1. Elapsed time is 4 seconds; summed action work is 6 seconds. Right then combine is the critical chain. These are teaching values, not measurements.</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8" fill="#8095b2"/></marker></defs>
+<rect width="700" height="360" rx="12" fill="#fff"/>
+<g font-family="Inter, system-ui, sans-serif">
+<text x="350.0" y="28" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Illustrative timings · not measured</text>
+<rect x="30" y="55" width="180" height="60" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
+<text x="120.0" y="84" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">left.txt</text>
+<text x="120.0" y="104" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">prepare · 2 s</text>
+<rect x="245" y="55" width="180" height="60" rx="8" fill="#e2f5f2" stroke="#14685f" stroke-opacity=".35"/>
+<text x="335.0" y="84" font-size="16" fill="#14685f" text-anchor="middle" font-weight="650">right.txt</text>
+<text x="335.0" y="104" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">prepare · 3 s</text>
+<rect x="500" y="55" width="180" height="60" rx="8" fill="#f1ecff" stroke="#694aa0" stroke-opacity=".35"/>
+<text x="590.0" y="84" font-size="16" fill="#694aa0" text-anchor="middle" font-weight="650">bundle.txt</text>
+<text x="590.0" y="104" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">combine · 1 s</text>
+<path d="M120 115V136H475V85H494" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M425 85H494" fill="none" stroke="#8095b2" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="12" y="204" font-size="13" fill="#52647e" text-anchor="start" font-weight="400">Worker 1</text>
+<text x="12" y="256" font-size="13" fill="#52647e" text-anchor="start" font-weight="400">Worker 2</text>
+<path d="M110.0 169V274" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="110.0" y="159" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M252.5 169V274" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="252.5" y="159" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">1 s</text>
+<path d="M395.0 169V274" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="395.0" y="159" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">2 s</text>
+<path d="M537.5 169V274" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="537.5" y="159" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">3 s</text>
+<path d="M680.0 169V274" stroke="#dce5f1" stroke-dasharray="3 4"/>
+<text x="680.0" y="159" font-size="12" fill="#52647e" text-anchor="middle" font-weight="400">4 s</text>
+<rect x="110.0" y="182" width="285.0" height="35" rx="5" fill="#eaf1ff" stroke="#2459ce"/>
+<text x="252.5" y="204" font-size="15" fill="#2459ce" text-anchor="middle" font-weight="650">left</text>
+<rect x="110.0" y="234" width="427.5" height="35" rx="5" fill="#e2f5f2" stroke="#14685f"/>
+<text x="323.75" y="256" font-size="15" fill="#14685f" text-anchor="middle" font-weight="650">right</text>
+<rect x="537.5" y="182" width="142.5" height="35" rx="5" fill="#f1ecff" stroke="#694aa0"/>
+<text x="608.75" y="204" font-size="15" fill="#694aa0" text-anchor="middle" font-weight="650">combine</text>
+<text x="350.0" y="312" font-size="16" fill="#52647e" text-anchor="middle" font-weight="400">Combine starts only after both inputs finish.</text>
+</g></svg>

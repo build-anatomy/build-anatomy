@@ -100,3 +100,11 @@
 .md-typeset .manual-routes h3 { margin-top: .35rem; }
 .manual-routes p { font-size: .78rem; }
 @media (max-width: 59.984375em) { .manual-routes { grid-template-columns: 1fr; gap: .5rem; } }
+
+/* The diagrams keep a stable light canvas in both themes. Alternate layouts
+   retain readable labels on narrow screens instead of shrinking a wide chart. */
+.manual-figure .diagram-narrow { display: none; }
+@media (max-width: 44.984375em) {
+  .manual-figure .diagram-wide { display: none; }
+  .manual-figure .diagram-narrow { display: block; max-width: 22rem; margin-inline: auto; }
+}

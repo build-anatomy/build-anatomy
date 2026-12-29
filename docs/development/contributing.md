@@ -122,3 +122,12 @@ example reports produce warnings; missing manual pages or assets fail. Docs
 are built from the trusted checkout, never from retained reports or PR artifacts.
 Reassemble a fresh catalog before installing an updated manual.
 
+### Updating diagrams
+
+Run `pixi run python -m tools.docs_diagrams` to regenerate the checked-in SVGs.
+The generator uses only the Python standard library. Wide and narrow variants
+share labels and colors, use selectable SVG text, and keep a light canvas in
+both themes. Include a plain-text explanation and a full-size link with every
+figure. Distinguish illustrative command durations from observed timings and CPU
+measurements. The quickstart's teaching schedule is 2 s + 3 s + 1 s of work,
+with 4 s elapsed on two workers; it is not a benchmark of the shipped example.

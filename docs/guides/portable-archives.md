@@ -3,6 +3,13 @@
 Save observations while the build outputs, compiler records and dependency
 information are still available.
 
+
+<figure class="manual-figure">
+  <object class="diagram-wide" data="../../assets/diagrams/archives.svg" type="image/svg+xml" aria-label="What survives cleanup and what an archive cannot restore"><a href="../assets/diagrams/archives.svg">What survives cleanup and what an archive cannot restore</a></object>
+  <object class="diagram-narrow" data="../../assets/diagrams/archives-narrow.svg" type="image/svg+xml" aria-label="What survives cleanup and what an archive cannot restore"><a href="../assets/diagrams/archives-narrow.svg">What survives cleanup and what an archive cannot restore</a></object>
+  <figcaption>Save observations before deleting outputs. Replay needs no compiler; it cannot recover binaries or measurements that were never recorded. <a href="../assets/diagrams/archives.svg">Open full-size diagram</a>.</figcaption>
+</figure>
+
 ```bash
 build-anatomy save --build-dir build --output saved-run
 # Optional inputs: --resources resources --wheel dist/package.whl

@@ -4,6 +4,13 @@ Use the [quickstart's file-generation example](quickstart.md#no-build-directory-
 to explore a real report with three measured commands. Exact times vary with
 your machine. The example's `build.ninja` and `work.py` are its complete provenance.
 
+
+<figure class="manual-figure">
+  <object class="diagram-wide" data="../../assets/diagrams/quickstart.svg" type="image/svg+xml" aria-label="Quickstart dependencies beside a two-worker schedule"><a href="../assets/diagrams/quickstart.svg">Quickstart dependencies beside a two-worker schedule</a></object>
+  <object class="diagram-narrow" data="../../assets/diagrams/quickstart-narrow.svg" type="image/svg+xml" aria-label="Quickstart dependencies beside a two-worker schedule"><a href="../assets/diagrams/quickstart-narrow.svg">Quickstart dependencies beside a two-worker schedule</a></object>
+  <figcaption>Teaching values, not measurements: left takes 2 s, right 3 s, and combine 1 s. The shipped example has these dependencies; your measured durations will differ. <a href="../assets/diagrams/quickstart.svg">Open full-size diagram</a>.</figcaption>
+</figure>
+
 ## Start with a question
 
 1. Open **Command timings**. There are two file-generation commands and one

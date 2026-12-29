@@ -7,6 +7,13 @@ without compiling the projects again.
 Adding reports to a different project's existing build? Use
 [Add to your CI](../guides/continuous-integration.md) instead.
 
+
+<figure class="manual-figure">
+  <object class="diagram-wide" data="../../assets/diagrams/publication.svg" type="image/svg+xml" aria-label="How report uploads and main CI feed one publication"><a href="../assets/diagrams/publication.svg">How report uploads and main CI feed one publication</a></object>
+  <object class="diagram-narrow" data="../../assets/diagrams/publication-narrow.svg" type="image/svg+xml" aria-label="How report uploads and main CI feed one publication"><a href="../assets/diagrams/publication-narrow.svg">How report uploads and main CI feed one publication</a></object>
+  <figcaption>A refresh supplies retained reports to the next assembly. Publishing an already assembled site reuses its previous contents. <a href="../assets/diagrams/publication.svg">Open full-size diagram</a>.</figcaption>
+</figure>
+
 ## Choose the action
 
 | What do you need? | Action | Result |

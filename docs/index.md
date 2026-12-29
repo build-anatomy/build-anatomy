@@ -58,6 +58,13 @@ Analyze the build your job already performs, then upload a report before cleanup
 </div>
 </div>
 
+
+<figure class="manual-figure">
+  <object class="diagram-wide" data="assets/diagrams/quickstart.svg" type="image/svg+xml" aria-label="A small build with two independent inputs"><a href="assets/diagrams/quickstart.svg">A small build with two independent inputs</a></object>
+  <object class="diagram-narrow" data="assets/diagrams/quickstart-narrow.svg" type="image/svg+xml" aria-label="A small build with two independent inputs"><a href="assets/diagrams/quickstart-narrow.svg">A small build with two independent inputs</a></object>
+  <figcaption>Two workers can prepare independent inputs at once. The combine step waits for both. Timings are illustrative; try the quickstart to measure your own run. <a href="assets/diagrams/quickstart.svg">Open full-size diagram</a>.</figcaption>
+</figure>
+
 ## Explore a real build
 
 Compare native executables and libraries in the [Ninja report]({{native_example}}),

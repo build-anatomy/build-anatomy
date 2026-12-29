@@ -1,5 +1,12 @@
 # Timing and parallelism
 
+
+<figure class="manual-figure">
+  <object class="diagram-wide" data="../../assets/diagrams/critical-path.svg" type="image/svg+xml" aria-label="Illustrative critical path and elapsed time"><a href="../assets/diagrams/critical-path.svg">Illustrative critical path and elapsed time</a></object>
+  <object class="diagram-narrow" data="../../assets/diagrams/critical-path-narrow.svg" type="image/svg+xml" aria-label="Illustrative critical path and elapsed time"><a href="../assets/diagrams/critical-path-narrow.svg">Illustrative critical path and elapsed time</a></object>
+  <figcaption>Illustrative two-worker schedule: the dashed outline identifies right → combine. Elapsed time is 4 s; summed command work is 6 s. These values are not compiler CPU measurements. <a href="../assets/diagrams/critical-path.svg">Open full-size diagram</a>.</figcaption>
+</figure>
+
 The **Critical path & parallelism** page combines two distinct analyses:
 
 - **Observed scheduling:** elapsed time, total command-seconds, average/peak

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="660" viewBox="0 0 360 660" role="img" aria-labelledby="title description">
+<title id="title">What survives build cleanup</title><desc id="description">Saved observations support replayed reports. The portable archive does not contain original binaries or a compiler toolchain, and cannot recover CPU or memory measurements that were never captured.</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8" fill="#8095b2"/></marker></defs>
+<rect width="360" height="660" rx="12" fill="#fff"/>
+<g font-family="Inter, system-ui, sans-serif">
+<rect x="20" y="20" width="320" height="66" rx="8" fill="#f1ecff" stroke="#694aa0" stroke-opacity=".35"/>
+<text x="180.0" y="49" font-size="16" fill="#694aa0" text-anchor="middle" font-weight="650">Save before cleaning</text>
+<text x="180.0" y="69" font-size="13" fill="#52647e" text-anchor="middle" font-weight="400">build-anatomy save</text>
+<rect x="20" y="125" width="320" height="40" rx="8" fill="#e2f5f2" stroke="#14685f" stroke-opacity=".35"/>
+<text x="180.0" y="150.0" font-size="16" fill="#14685f" text-anchor="middle" font-weight="650">Retained observations</text>
+<text x="180.0" y="195" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Commands and durations</text>
+<text x="180.0" y="220" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Valid dependency observations</text>
+<text x="180.0" y="245" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Captured CPU/RSS and file sizes</text>
+<rect x="20" y="295" width="320" height="40" rx="8" fill="#eaf1ff" stroke="#2459ce" stroke-opacity=".35"/>
+<text x="180.0" y="320.0" font-size="16" fill="#2459ce" text-anchor="middle" font-weight="650">Replayable results</text>
+<text x="180.0" y="365" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Reports and dependency analysis</text>
+<text x="180.0" y="390" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Comparisons from saved context</text>
+<text x="180.0" y="415" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">No compiler invocation</text>
+<rect x="20" y="465" width="320" height="40" rx="8" fill="#f3f5f8" stroke="#52647e" stroke-opacity=".35"/>
+<text x="180.0" y="490.0" font-size="16" fill="#52647e" text-anchor="middle" font-weight="650">Not in the archive</text>
+<text x="180.0" y="535" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Original binaries and sources</text>
+<text x="180.0" y="560" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Compilers or native libraries</text>
+<text x="180.0" y="585" font-size="14" fill="#52647e" text-anchor="middle" font-weight="400">Measurements never captured</text>
+</g></svg>
