@@ -62,6 +62,13 @@ def validate_document(name: str, document: dict) -> None:
     except ValidationError as exc:
         field = "/".join(str(p) for p in exc.absolute_path)
         raise ValueError(f"{name}: {field or '/'}: {exc.message}") from exc
+    if name == "artifact" and any(
+        key in document["extensions"]
+        for key in ("build-anatomy.bloaty.sections/1", "build-anatomy.bloaty.symbols/1")
+    ):
+        from ..analyzers.evidence import validate_extensions
+
+        validate_extensions(document["extensions"])
 
 
 def encode_run(run: BuildRun, *, validate: bool = True) -> dict[str, Any]:
