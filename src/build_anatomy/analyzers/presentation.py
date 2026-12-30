@@ -1,4 +1,4 @@
-"""A data-only view model and shared offline component for optional ELF evidence."""
+"""Data-only ELF evidence presentation for native and Python build reports."""
 
 from __future__ import annotations
 
@@ -7,26 +7,6 @@ from importlib.resources import files
 import json
 
 from .bloaty import SECTION_KEY, SYMBOL_KEY
-
-
-def wheel_view(evidence: dict) -> dict:
-    records = []
-    for i, member in enumerate(evidence["members"]):
-        records.append(
-            dict(
-                id=str(i),
-                path=member["path"],
-                stage="Wheel contents",
-                sections=member["extensions"][SECTION_KEY]["data"],
-                symbols=member["extensions"].get(SYMBOL_KEY, {}).get("data"),
-            )
-        )
-    return dict(
-        mode="inspect",
-        groups=[dict(name="Wheel contents", coverage=evidence["coverage"])],
-        records=records,
-        links={record["path"]: record["id"] for record in records},
-    )
 
 
 def terminal_summary(evidence: dict) -> str:
@@ -38,7 +18,7 @@ def terminal_summary(evidence: dict) -> str:
     )
 
 
-def render_panel(model: dict | None, *, embed_script: bool = True) -> str:
+def render_panel(model: dict | None) -> str:
     if model is None:
         return ""
 
@@ -69,16 +49,6 @@ def render_panel(model: dict | None, *, embed_script: bool = True) -> str:
         .replace("&", "\\u0026")
     )
     assets = files("build_anatomy").joinpath("assets")
-    script = (
-        f"<script>{assets.joinpath('bloaty-report.js').read_text()}</script>"
-        if embed_script
-        else ""
-    )
-    view_control = (
-        '<label>Binary view <select data-elf="view"><option value="changes">Section changes</option><option value="inventory">Individual measurements</option></select></label>'
-        if model["mode"] == "compare"
-        else ""
-    )
     notes = []
     for group in model["groups"]:
         c = group["coverage"]
@@ -87,14 +57,13 @@ def render_panel(model: dict | None, *, embed_script: bool = True) -> str:
         )
     return f"""<section id="bloaty-analysis" class="bloaty-panel">
 <style>{assets.joinpath("bloaty-report.css").read_text()}</style>
-<h2>ELF binary size analysis</h2>{"".join(notes)}
-<p>File bytes describe unpacked ELF content. VM bytes describe address-space contributions, not runtime memory use. These are alternative views; neither should be added to ZIP sizes.</p>
-<div class="bloaty-controls"><label>ELF metric <select data-elf="metric"><option value="file_bytes">File size (kB)</option><option value="vm_bytes">VM size (kB)</option></select></label><label>Find binary <input type="search" data-elf="filter"></label>{view_control}</div>
-<div data-elf="overview"></div><div data-elf="binaries"></div>
+<h2>Coverage</h2>{"".join(notes)}
+<p>Bloaty attributes binary content to ELF sections such as code, constants and debug information. File bytes describe ELF content on disk. VM bytes describe address-space contributions, not runtime memory use. These are alternative views and should not be added together.</p>
+<div class="bloaty-controls"><label>ELF metric <select data-elf="metric"><option value="file_bytes">File size (kB)</option><option value="vm_bytes">VM size (kB)</option></select></label><label>Find binary <input type="search" data-elf="filter"></label></div>
+<div data-elf="binaries"></div>
 <h3 data-elf="selected">Section breakdown</h3><p data-elf="note"></p><div data-elf="sections"></div>
 <div data-elf="symbols"></div>
 <script type="application/json" id="bloaty-data">{payload}</script>
-{script}
 </section>"""
 
 
@@ -145,7 +114,6 @@ def build_view(run) -> dict | None:
     if not records:
         return None
     return dict(
-        mode="inspect",
         records=records,
         groups=[
             dict(name=stage, coverage=coverage(items))

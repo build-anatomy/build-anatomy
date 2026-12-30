@@ -192,6 +192,5 @@ def test_managed_build_and_portable_sections(elf_files, tmp_path, monkeypatch, p
     assert replay.binary_sizes == report.binary_sizes
     render(snapshot, replay, tmp_path / "replay", build=False, include_graph=False)
     assert (
-        "ELF binary size analysis"
-        in (tmp_path / "replay/docs/binary_sizes.md").read_text()
+        "ELF section analysis" in (tmp_path / "replay/docs/binary_sizes.md").read_text()
     )

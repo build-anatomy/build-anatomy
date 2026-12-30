@@ -123,18 +123,16 @@ def inspect_command(
             + ((bloaty_out,) if bloaty_out else ()),
         )
         observed = load_wheel(input)
-        evidence, model = None, None
+        evidence = None
         if capture or bloaty_in:
             from .analyzers.capture import capture_wheel
             from .analyzers.evidence import load_wheel_evidence
-            from .analyzers.presentation import wheel_view
 
             if capture:
                 evidence = capture_wheel(input, observed, capture.runner())
             else:
                 assert bloaty_in is not None
                 evidence = load_wheel_evidence(bloaty_in, observed)
-            model = wheel_view(evidence)
         for warning in inspect_wheel(observed)["warnings"]:
             click.echo("Warning: " + warning, err=True)
         document = encode_snapshot(observed)
@@ -142,7 +140,7 @@ def inspect_command(
             from .wheel_report import render_wheel_report
 
             write_html(
-                render_wheel_report(observed, top=top, binary_analysis=model),
+                render_wheel_report(observed, top=top),
                 html_output,
             )
         write_json(document, json_output)
@@ -237,12 +235,12 @@ def compare_command(
             + ((bloaty_out,) if bloaty_out else ()),
         )
         old, new = load_wheel(baseline), load_wheel(candidate)
-        elf_document, model = None, None
+        elf_document = None
         evidence = []
         if capture or supplied:
             from .analyzers.capture import capture_wheel
             from .analyzers.evidence import load_wheel_evidence
-            from .analyzers.comparison import encode_delta, comparison_view
+            from .analyzers.comparison import encode_delta
 
             runner = capture.runner() if capture else None
             for path, observed, sidecar in (
@@ -257,7 +255,6 @@ def compare_command(
                     else None
                 )
             elf_document = encode_delta(old, new, *evidence)
-            model = comparison_view(elf_document)
         document = encode_comparison(old, new)
         for warning in document["analysis"]["warnings"]:
             click.echo("Warning: " + warning, err=True)
@@ -265,7 +262,7 @@ def compare_command(
             from .wheel_report import render_wheel_report
 
             write_html(
-                render_wheel_report(old, new, top=top, binary_analysis=model),
+                render_wheel_report(old, new, top=top),
                 html_output,
             )
         write_json(document, json_output)

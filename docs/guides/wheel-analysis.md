@@ -166,7 +166,9 @@ analyzer. Keep the original wheel separately if you will need those contents.
 Next: [CLI options](../reference/cli.md#wheel) or the
 [wheel-size page in build reports](../analysis/wheel-size.md).
 
-## Look inside native binaries
+## Look inside a native build
 
-Use optional [ELF section and symbol analysis](binary-sizes.md) to explain why an
-extension grew, and compare saved evidence without the original wheels.
+For ELF sections and optional symbol detail, use the
+[ELF section analysis page in a build report](binary-sizes.md). Standalone wheel
+HTML stays focused on package and file sizes. Wheel commands can also export
+portable Bloaty evidence as JSON for programmatic analysis.

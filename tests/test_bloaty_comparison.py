@@ -117,10 +117,23 @@ def test_cli_live_and_replay_identical(tmp_path, monkeypatch):
         snapshots.append(snapshot)
         evidence.append(sidecar)
     live, replay = tmp_path / "live.json", tmp_path / "replay.json"
+    html = tmp_path / "comparison.html"
     result = cli.invoke(
-        wheel, ["compare", *map(str, paths), "--bloaty", "--bloaty-out", str(live)]
+        wheel,
+        [
+            "compare",
+            *map(str, paths),
+            "--bloaty",
+            "--bloaty-out",
+            str(live),
+            "--html",
+            str(html),
+        ],
     )
     assert result.exit_code == 0, result.output
+    from build_anatomy.wheel_report import render_wheel_report
+
+    assert html.read_text() == render_wheel_report(*(load_wheel(p) for p in paths))
     for path in paths:
         path.unlink()
     monkeypatch.setenv("PATH", "")

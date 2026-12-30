@@ -10,7 +10,6 @@ from ..wheel_compare import compare_wheels
 from ..wheel_snapshot import encode_snapshot, decode_snapshot
 from .bloaty import SECTION_KEY
 from .evidence import validate_wheel_evidence
-from .presentation import wheel_view
 
 KIND = "build-anatomy.wheel-bloaty-comparison"
 METRICS = ("file_bytes", "vm_bytes")
@@ -137,42 +136,3 @@ def validate_delta(document: dict) -> None:
     )
     if document["analysis"] != expected:
         raise ValueError("Bloaty comparison contradicts its source observations")
-
-
-def comparison_view(document: dict) -> dict:
-    groups, records, links = [], [], {}
-    analysis = document["analysis"]
-    for side in ("baseline", "candidate"):
-        evidence = document[side]["evidence"]
-        if evidence is None:
-            continue
-        view = wheel_view(evidence)
-        groups.append(dict(name=side.title(), coverage=evidence["coverage"]))
-        for record in view["records"]:
-            record.update(id=f"{side}-{record['id']}", stage=side.title())
-            pair = next(
-                p for p in analysis["pairs"] if p[side + "_path"] == record["path"]
-            )
-            record["comparison_status"] = pair["status"]
-            records.append(record)
-            links[record["path"]] = record["id"]
-    for pair in analysis["pairs"]:
-        if pair["rows"] is None:
-            continue
-        # A delta is a presentation record, never a successful analyzer result.
-        record = next(
-            r.copy()
-            for r in records
-            if r["stage"] == "Candidate" and r["path"] == pair["candidate_path"]
-        )
-        record.update(
-            id=f"delta-{len(records)}",
-            stage="Candidate − baseline",
-            delta=pair["rows"],
-            symbols=None,
-        )
-        records.insert(0, record)
-        links[record["path"]] = record["id"]
-    return dict(
-        mode="compare", groups=groups, records=records, links=links, comparison=analysis
-    )

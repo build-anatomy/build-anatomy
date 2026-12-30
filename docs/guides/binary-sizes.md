@@ -1,10 +1,13 @@
-# Explain growth inside native binaries
+# Explain native binary contents
 
-A wheel inventory identifies which extension or bundled library grew. Optional
-[Bloaty](https://github.com/google/bloaty) analysis takes the next step: identify
-executable code, constants, debug information and other ELF sections responsible
-for that change. It supports Linux ELF executables and shared objects, including
-standalone wheels from any backend. The report works offline after capture.
+Optional [Bloaty](https://github.com/google/bloaty) analysis adds an **ELF section
+analysis** page to build reports. Start from a native target or Python extension
+to inspect its executable code, constants, debug information and other sections.
+This view supports Linux ELF executables and shared objects and remains usable
+after the build directory is removed.
+
+ELF detail is confined to build reports. Standalone wheel HTML focuses on package
+and file sizes; it does not display Bloaty results.
 
 ## Set up the analyzer
 
@@ -13,52 +16,52 @@ workspace in which you run Build Anatomy:
 
 ```bash
 pixi add bloaty
-pixi run build-anatomy wheel inspect example.whl --bloaty --html example.html
+pixi run build-anatomy report build/ --bloaty -o report
 ```
 
 For one-off use, install Bloaty separately and put its directory on `PATH`:
 
 ```bash
-PATH=/path/to/bloaty/bin:$PATH uvx build-anatomy wheel inspect example.whl \
-  --bloaty --json example.json --bloaty-out example.elf.json --html example.html
+PATH=/path/to/bloaty/bin:$PATH uvx build-anatomy report build/ --bloaty -o report
 ```
 
 `--bloaty` captures complete section accounting. Without this option, ordinary
-inventory commands do not run the analyzer or read binary payloads. An explicit
-request requires Bloaty on `PATH`, even if the input turns out to be pure Python.
+commands do not invoke the analyzer. An explicit request requires Bloaty on `PATH`.
 
-## Compare two wheels, then share the evidence
+## Inspect a real build
+
+Open **ELF section analysis**, or follow **View ELF sections** from a target or
+extension page. Select a binary to inspect its sections. The page initially
+selects the largest successfully analyzed input; filtering helps focus on one
+subsystem.
+
+Start with the file-size view: are most bytes code, data or debug information?
+For example, large `.debug_info` and `.debug_line` sections may explain why a
+local debug build is much larger than its stripped release wheel. A large `.text`
+section instead points toward compiled code; optional symbol detail can help
+identify which functions or template instantiations contribute to it.
+
+Check the build's actual compiler settings before drawing conclusions. A
+`debugoptimized` build is not representative of a stripped wheel. Section sizes
+alone do not establish which code is unnecessary or safe to remove.
+
+## Save and replay
 
 ```bash
-build-anatomy wheel inspect old.whl --bloaty \
-  --json old.json --bloaty-out old.elf.json
-build-anatomy wheel inspect new.whl --bloaty \
-  --json new.json --bloaty-out new.elf.json
-build-anatomy wheel compare old.json new.json \
-  --baseline-bloaty old.elf.json --candidate-bloaty new.elf.json \
-  --html changes.html --bloaty-out changes.elf.json
+build-anatomy save --build-dir build/ --wheel dist/example.whl \
+  --bloaty --output saved-run
+build-anatomy report --run saved-run -o replay-report
 ```
 
-The last command needs neither wheels nor Bloaty. Share the self-contained HTML,
-or the snapshots and sidecars for regeneration. Sidecars are bound to the exact
-wheel SHA-256, member paths and sizes. They are never discovered implicitly.
-`--json` retains the ordinary wheel format; `--bloaty-out` is a separate export.
+Omit `--wheel` for native projects. For fresh builds, add `--bloaty` to `build`
+with any supported profile: Meson, CMake, meson-python or scikit-build-core.
+Capture runs after compilation and before the archive is saved. It does not
+contribute to compiler timings or RSS. Build outputs and wheel contents remain
+separate because stripping and repair can change their contents.
 
-For a live comparison, use `wheel compare old.whl new.whl --bloaty --html changes.html`.
-Both inputs must be actual wheels. Live capture cannot be mixed with supplied
-evidence; one-sided saved evidence shows coverage and inventory without deltas.
-
-### Example: stripping debug information
-
-Compare a wheel built with debug information against the same build packaged
-with debug stripping enabled. In **Section changes**, `.debug_info`,
-`.debug_line` and related sections should shrink or disappear. Select a binary
-to inspect its individual changes; switch to VM size to see that debug data
-usually contributes file bytes without a corresponding address-space increase.
-
-A `.bss` increase has the opposite pattern: zero-initialized storage usually has
-VM bytes but no file bytes. A wheel recompressed without changing its members
-can have a different download size while every section delta remains zero.
+Archived replay needs neither Bloaty nor the binaries and rejects fresh capture.
+A cached archive without ELF evidence remains usable but cannot acquire it
+without the original live inputs.
 
 ## Read the measurements
 
@@ -80,23 +83,6 @@ Section deltas require two complete measurements with matching tool identity,
 ELF machine/class and options. A missing section then means zero; missing or
 failed analysis never does. Aggregate deltas cover only comparable paired
 binaries and are suppressed when selection policies differ.
-
-## Capture a build before cleaning it
-
-```bash
-build-anatomy report build/ --bloaty -o report
-build-anatomy save --build-dir build/ --wheel dist/example.whl \
-  --bloaty --output saved-run
-build-anatomy report --run saved-run -o replay-report
-```
-
-For fresh builds, add `--bloaty` to `build` with any supported profile: Meson,
-CMake, meson-python or scikit-build-core. Capture runs after compilation and
-before the archive is saved. It does not contribute to compiler timings or RSS.
-The report's **Binary sizes** page links from target and extension pages.
-Archived replay uses stored results automatically and rejects fresh capture.
-A cached archive without ELF evidence remains usable but cannot acquire it
-without the original live inputs.
 
 ## Optional symbol detail
 
@@ -137,8 +123,7 @@ timeout_seconds = 30           # per tool invocation
 total_timeout_seconds = 300    # overall capture budget
 ```
 
-These are the defaults. All values must be positive integers. A live two-wheel
-comparison shares one budget and one content cache. Unsupported, skipped,
+These are the defaults. All values must be positive integers. A capture operation shares one budget and one content cache. Unsupported, skipped,
 unavailable and failed binaries are shown with reasons; coverage includes both
 candidate counts and bytes. Empty selections succeed. Individual failures
 preserve ordinary results; if every attempted eligible binary fails, the command
@@ -157,4 +142,25 @@ HTML size, so measure these before broad rollout. The project enables sections
 for the Ninja and PyWavelets integration jobs and the two PyZMQ showcase slots;
 other builds remain controls. Public showcases do not collect symbols.
 The existing paired showcase summaries do not yet compare ELF evidence across
-builds; use standalone wheel comparisons for section deltas.
+builds; section deltas can be exported as JSON with the standalone wheel commands.
+
+## Wheel evidence exports
+
+Standalone wheel commands can collect and compare portable JSON evidence for
+programmatic use, without adding ELF detail to their HTML reports:
+
+```bash
+build-anatomy wheel inspect old.whl --bloaty \
+  --json old.json --bloaty-out old.elf.json
+build-anatomy wheel inspect new.whl --bloaty \
+  --json new.json --bloaty-out new.elf.json
+build-anatomy wheel compare old.json new.json \
+  --baseline-bloaty old.elf.json --candidate-bloaty new.elf.json \
+  --bloaty-out changes.elf.json
+```
+
+The comparison needs neither wheels nor Bloaty. Sidecars are bound to exact wheel
+SHA-256 digests, member paths and sizes; they are never discovered implicitly.
+`--json` retains the ordinary wheel format; `--bloaty-out` is a separate export.
+Live comparison with `--bloaty` needs two original wheels and cannot be mixed
+with supplied evidence. One-sided evidence records coverage without deltas.

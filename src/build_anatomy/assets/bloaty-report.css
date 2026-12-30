@@ -74,10 +74,3 @@
 .bloaty-panel [hidden] {
   display: none !important;
 }
-
-.bloaty-panel details {
-  margin: 1rem 0;
-}
-.bloaty-panel summary {
-  cursor: pointer;
-}

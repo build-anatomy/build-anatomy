@@ -1001,13 +1001,18 @@ def generate_all_sections(report: BuildReport) -> dict[str, str]:
 
 @register_section
 class BinarySizeSection:
-    name = "Binary sizes"
+    name = "ELF section analysis"
     filename = "binary_sizes"
 
     def generate_markdown(self, report: BuildReport) -> str:
         from .analyzers.presentation import render_panel
 
-        return (
-            "# Binary sizes\n\nBuild outputs and wheel contents are separate stages; their sizes must not be added.\n\n"
-            + render_panel(report.binary_sizes, embed_script=False)
+        stages = {
+            group["name"] for group in (report.binary_sizes or {}).get("groups", [])
+        }
+        note = (
+            "Build outputs and wheel contents are separate stages; their sizes must not be added.\n\n"
+            if {"Build outputs", "Wheel contents"} <= stages
+            else ""
         )
+        return "# ELF section analysis\n\n" + note + render_panel(report.binary_sizes)

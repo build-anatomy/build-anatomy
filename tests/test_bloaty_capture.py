@@ -106,6 +106,9 @@ def test_capture_cli_replay_and_output_protection(tmp_path, monkeypatch):
     result = CliRunner().invoke(wheel, args)
     assert result.exit_code == 0, result.output
     assert "1/1 binaries" in result.output
+    from build_anatomy.wheel_report import render_wheel_report
+
+    assert html.read_text() == render_wheel_report(load_wheel(path))
     path.unlink()
     monkeypatch.setattr("build_anatomy.analyzers.bloaty.shutil.which", lambda _: None)
     replay = tmp_path / "replay.html"

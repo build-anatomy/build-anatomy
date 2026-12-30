@@ -1071,15 +1071,22 @@ def test_elf_page_survives_instant_navigation(browser, tmp_path):
     from tests.test_bloaty_evidence import extension
     from types import SimpleNamespace
 
+    hostile = "pkg/<img src=x onerror=alert(1)>.so"
+    evidence = extension(8192)
+    from build_anatomy.analyzers.bloaty import SECTION_KEY
+
+    evidence[SECTION_KEY]["data"]["rows"][0]["label"] = (
+        "</script><img src=x onerror=alert(2)>"
+    )
     model = build_view(
         SimpleNamespace(
             artifacts=[
                 Artifact(
                     "one",
-                    "module.so",
+                    hostile,
                     targets=["module"],
                     file_bytes=8192,
-                    extensions=extension(8192),
+                    extensions=evidence,
                 )
             ]
         )
@@ -1092,19 +1099,27 @@ def test_elf_page_survives_instant_navigation(browser, tmp_path):
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     page = browser.new_page()
-    errors = []
+    errors, dialogs = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
     try:
         page.goto(url + "/index.html")
         for _ in range(2):
-            page.get_by_role("link", name="Binary sizes", exact=True).first.click()
-            expect(page.locator('[data-elf="sections"]')).to_contain_text(".text")
+            page.get_by_role(
+                "link", name="ELF section analysis", exact=True
+            ).first.click()
+            expect(page.locator('[data-elf="sections"]')).to_contain_text(
+                "</script><img"
+            )
             page.get_by_label("ELF metric").select_option("vm_bytes")
             expect(page.locator('[data-elf="sections"]')).to_contain_text(".bss")
             page.get_by_role("link", name="Summary", exact=True).first.click()
         page.goto(url + "/binary_sizes.html#binary-0")
-        expect(page.locator('[data-elf="selected"]')).to_contain_text("module.so")
-        assert errors == []
+        expect(page.locator('[data-elf="selected"]')).to_contain_text(hostile)
+        assert page.locator("#bloaty-analysis img").count() == 0
+        page.set_viewport_size({"width": 390, "height": 950})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert errors == [] and dialogs == []
     finally:
         page.close()
         server.shutdown()
