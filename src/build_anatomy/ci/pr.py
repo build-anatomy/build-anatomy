@@ -33,6 +33,17 @@ def git(*args: str, cwd: Path) -> str:
     return subprocess.check_output(["git", *args], cwd=cwd, env=env, text=True).strip()
 
 
+def commit_parents(revision: str, repository: Path) -> list[str]:
+    # rev-list hides parent headers at shallow roots; inspect the object itself.
+    return [
+        line[7:]
+        for line in git("cat-file", "-p", revision, cwd=repository)
+        .split("\n\n", 1)[0]
+        .splitlines()
+        if line.startswith("parent ")
+    ]
+
+
 def resolve(repository: str, number: int, destination: Path) -> dict:
     repository = repository_name(repository)
     if number < 1:
@@ -46,56 +57,120 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
         f"https://github.com/{repository}.git",
         cwd=destination,
     )
-    reason = "Merge ref unavailable"
     for attempt in range(3):
-        # GitHub computes mergeability asynchronously. Refresh *all* provenance
-        # on each attempt rather than combining a new merge with old parent SHAs.
         pr = GitHub(repository).repo_get(f"pulls/{number}")
         if pr["base"]["repo"]["private"]:
             raise ValueError("Only public repositories are supported")
         if pr.get("state") != "open":
             raise ValueError("PR is not open; no merge comparison can be built")
-        if pr.get("mergeable") is False:
-            raise ValueError("PR has merge conflicts; no merge comparison can be built")
-        head, tip = sha(pr["head"]["sha"]), sha(pr["base"]["sha"])
+        head = sha(pr["head"]["sha"])
         target = pr["base"]["ref"]
-        try:
-            # Keep full blobs and parent objects locally: later checkouts must
-            # not depend on a moving ref or lazily fetch from a force-pushed PR.
+        # The PR API's base.sha and synthetic merge ref can both lag behind
+        # the branch. Resolve the real target ref, and pin the PR head alongside
+        # it. A moving head requires fresh metadata, not a mixed revision pair.
+        git("check-ref-format", f"refs/heads/{target}", cwd=destination)
+        git(
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--depth=2",
+            "origin",
+            f"+refs/heads/{target}:refs/build-anatomy/base",
+            f"+refs/pull/{number}/head:refs/build-anatomy/head",
+            cwd=destination,
+        )
+        tip = sha(git("rev-parse", "refs/build-anatomy/base", cwd=destination))
+        fetched_head = sha(git("rev-parse", "refs/build-anatomy/head", cwd=destination))
+        if fetched_head == head:
+            break
+        print(
+            f"PR head changed during resolution (attempt {attempt + 1}/3); retrying",
+            flush=True,
+        )
+        if attempt < 2:
+            time.sleep(1)
+    else:
+        raise ValueError(
+            "PR head kept changing after 3 resolution attempts; no builds started"
+        )
+
+    merge = None
+    try:
+        git(
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--depth=2",
+            "origin",
+            f"+refs/pull/{number}/merge:refs/build-anatomy/github-merge",
+            cwd=destination,
+        )
+        candidate = sha(
+            git("rev-parse", "refs/build-anatomy/github-merge", cwd=destination)
+        )
+        if commit_parents(candidate, destination) == [tip, head]:
+            merge = candidate
+    except subprocess.CalledProcessError:
+        pass  # GitHub need not have generated its synthetic merge yet.
+    merge_source = "github" if merge else "local"
+    if merge is None:
+        print(
+            "GitHub merge ref is stale or unavailable; merging the pinned target tip and PR head locally",
+            flush=True,
+        )
+        # A shallow boundary must not hide a merge base or an additional merge
+        # base in a criss-cross history. Fetch full ancestry for the pinned pair,
+        # not moving branch refs. Retain all blobs for independent checkouts.
+        if git("rev-parse", "--is-shallow-repository", cwd=destination) == "true":
             git(
                 "fetch",
                 "--quiet",
                 "--no-tags",
-                "--depth=2",
+                "--unshallow",
                 "origin",
-                f"+refs/pull/{number}/merge:refs/build-anatomy/merge",
+                tip,
+                head,
                 cwd=destination,
             )
-            merge = sha(git("rev-parse", "refs/build-anatomy/merge", cwd=destination))
-            # Read raw commit headers; rev-list hides parents at shallow roots.
-            parents = [
-                line[7:]
-                for line in git("cat-file", "-p", merge, cwd=destination)
-                .split("\n\n", 1)[0]
-                .splitlines()
-                if line.startswith("parent ")
-            ]
-            if parents == [tip, head] and pr.get("mergeable") is True:
-                for name, revision in (("base", tip), ("head", head), ("merge", merge)):
-                    git(
-                        "update-ref",
-                        f"refs/build-anatomy/{name}",
-                        revision,
-                        cwd=destination,
-                    )
-                break
-            reason = "Merge ref is pending or does not match the current target tip and PR head"
-        except subprocess.CalledProcessError:
-            reason = "GitHub merge ref is unavailable"
-        if attempt < 2:
-            time.sleep(1)
-    else:
-        raise ValueError(f"{reason} after 3 resolution attempts; no builds started")
+        try:
+            # merge-tree computes the tree without checking out PR code, running
+            # hooks, or leaving conflict markers in a working tree. Exit status
+            # 1 indicates conflicts; never turn that tree into a build candidate.
+            tree = sha(
+                git(
+                    "merge-tree", "--write-tree", tip, head, cwd=destination
+                ).splitlines()[0]
+            )
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(
+                "Cannot merge the pinned target tip and PR head; no builds started (check for merge conflicts)"
+            ) from exc
+        merge = sha(
+            git(
+                "-c",
+                "user.name=Build Anatomy",
+                "-c",
+                "user.email=build-anatomy@example.invalid",
+                "-c",
+                "commit.gpgSign=false",
+                "commit-tree",
+                tree,
+                "-p",
+                tip,
+                "-p",
+                head,
+                "-m",
+                f"Build comparison: {repository}#{number} onto {tip}",
+                cwd=destination,
+            )
+        )
+    if commit_parents(merge, destination) != [tip, head]:
+        raise ValueError("Merge parents do not match the pinned revisions")
+    git("update-ref", "refs/build-anatomy/merge", merge, cwd=destination)
+    print(
+        f"Resolved {target}={tip}, PR head={head}, merge={merge} ({merge_source})",
+        flush=True,
+    )
     base = tip
     from ..impact import parse_changed_files
 
@@ -123,6 +198,7 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
         "comparison_mode": "target-tip-merge",
         "target_ref": target,
         "tested_merge_sha": merge,
+        "merge_source": merge_source,
         "diff_base_sha": tip,
         "diff_head_sha": merge,
         "head_sha": head,

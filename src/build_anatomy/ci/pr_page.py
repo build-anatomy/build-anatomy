@@ -135,7 +135,10 @@ def render(metadata, results, model, wheel_html=None):
         revision = result.get("sha")
         body += f"<span><strong>{escape(label)}</strong> "
         if revision:
-            body += f'<a href="https://github.com/{escape(metadata["repository"], quote=True)}/commit/{escape(revision, quote=True)}"><code>{escape(revision[:12])}</code></a>'
+            if side == "head" and metadata.get("merge_source") == "local":
+                body += f"<code>{escape(revision[:12])}</code> (local merge)"
+            else:
+                body += f'<a href="https://github.com/{escape(metadata["repository"], quote=True)}/commit/{escape(revision, quote=True)}"><code>{escape(revision[:12])}</code></a>'
         link = result.get("origin", {}).get("report_url") or (
             f"{side}/index.html" if result.get("report") else None
         )
@@ -269,7 +272,13 @@ def render(metadata, results, model, wheel_html=None):
     body += (
         f"<p>Container: <code>{escape(metadata.get('image', 'Unavailable'))}</code></p>"
     )
-    for key in ("head_sha", "base_tip_sha", "tested_merge_sha", "generated_at"):
+    for key in (
+        "head_sha",
+        "base_tip_sha",
+        "tested_merge_sha",
+        "merge_source",
+        "generated_at",
+    ):
         if metadata.get(key):
             body += f"<p>{key}: <code>{escape(metadata[key])}</code></p>"
     body += '</details><p><a href="comparison.json">Complete measurements and environment metadata (JSON)</a></p></section>'

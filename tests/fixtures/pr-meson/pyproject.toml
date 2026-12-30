@@ -1,0 +1,7 @@
+[build-system]
+requires = ["meson-python==0.20.0", "meson==1.13.1", "ninja==1.13.0"]
+build-backend = "mesonpy"
+
+[project]
+name = "pr-comparison-fixture"
+version = "1.0.0"
