@@ -207,9 +207,11 @@ th[aria-sort] .report-sort-indicator { opacity: 1; }
 .md-typeset .compiler-flags .report-target { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .parallelism-explorer { border: 1px solid var(--report-border); border-radius: .5rem; padding: .6rem; background: #fff; }
 .parallelism-chart { overflow-x: auto; }
-.parallelism-chart svg { display: block; min-width: 650px; width: 100%; }
+.parallelism-canvas { position: relative; min-width: 650px; }
+.parallelism-chart svg { display: block; width: 100%; }
 .parallelism-chart text { font-size: 12px; fill: #344663; }
-.parallelism-chart a:hover rect, .parallelism-chart a:focus-visible rect { stroke: #344663; stroke-width: 2; }
+.parallelism-path-link { position: absolute; background: #d08a2e; border-radius: 2px; }
+.parallelism-path-link:hover, .parallelism-path-link:focus-visible { outline: 2px solid #344663; }
 .parallelism-slider { display: flex; align-items: center; gap: .6rem; font-size: .65rem; }
 .parallelism-slider input { flex: 1; min-width: 0; accent-color: #3854a6; }
 .parallelism-readout { font-size: .65rem; color: #526179; overflow-wrap: anywhere; min-height: 2.8em; }

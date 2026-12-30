@@ -28,7 +28,7 @@
         cursor.setAttribute("x2", x);
         slider.value = time;
       }
-      svg.addEventListener("pointermove", event => {
+      root.querySelector(".parallelism-canvas").addEventListener("pointermove", event => {
         const box = svg.getBoundingClientRect();
         inspect(((event.clientX - box.left) * 920 / box.width - 52) / 848 * data.elapsed_s);
       });
