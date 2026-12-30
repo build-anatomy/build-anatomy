@@ -106,6 +106,22 @@ def test_comparison(page, tmp_path, pytestconfig):
     check(page, "comparison/changes", pytestconfig)
 
 
+def test_fft_comparison(page, tmp_path, pytestconfig):
+    from tests.pr_comparison_fixture import comparison_fixture
+
+    write_comparison(tmp_path, *comparison_fixture())
+    page.goto((tmp_path / "index.html").as_uri())
+    expect(page.locator("#pr-targets")).to_have_attribute("data-sortable-ready", "true")
+    check(page, "comparison/fft", pytestconfig)
+    summary = page.locator("#pr-targets summary").filter(has_text="pyduccfft")
+    summary.focus()
+    summary.press("Enter")
+    check(page, "comparison/expanded", pytestconfig)
+    page.set_viewport_size({"width": 320, "height": 900})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check(page, "comparison/narrow", pytestconfig)
+
+
 @pytest.fixture(scope="module")
 def wheel_pages(tmp_path_factory):
     root = tmp_path_factory.mktemp("accessible-wheels")

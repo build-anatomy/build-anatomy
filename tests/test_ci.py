@@ -179,7 +179,7 @@ def test_comparison_missing_renamed_and_failed_targets(tmp_path):
     assert "(removed)" in html and "(added)" in html
     assert "&lt;script&gt;bad&lt;/script&gt;" in html
     assert "<script>bad</script>" not in html
-    assert "—" in html
+    assert "Unavailable" in html
     assert (tmp_path / "assets/tablesort.js").is_file()
     results["head"]["status"] = "failed"
     write_comparison(tmp_path, manifest(), results)

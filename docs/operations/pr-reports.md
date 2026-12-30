@@ -75,11 +75,15 @@ and other build overhead. RSS is a per-process high-water mark within a command,
 not the sum of overlapping processes. A single pair of builds is useful for
 large changes; small differences need repeated runs. Failed builds retain logs
 and any partial report, but do not produce a misleading performance comparison.
-The Targets table includes targets taking at least **one second in either
-build**, sorted by the larger duration first. Extension modules are sorted by
-their larger cumulative time. Comparisons against cached development reports
-ignore only the CPython version tag when matching paths; hovering shows both
-original paths. All raw targets remain available in the JSON and full reports.
+The summary starts with whole-build measurements and up to three evidence-backed
+findings, ranked by absolute size or duration change before rounding. Timing
+findings below one second are omitted; this is a display threshold, not a
+statistical significance test. The target table defaults to evidence-backed
+rows, with **All targets**, search and sorting by absolute change available.
+Expand a target for both values, full paths and the evidence from each side.
+Positive and negative changes are printed explicitly as well as shown in bars.
+Output identities are used for matching; ambiguous pairs are reported rather
+than joined by basename. All measurements remain in the JSON and full reports.
 
 ### Hosting and downloads
 

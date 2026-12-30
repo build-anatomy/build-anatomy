@@ -181,7 +181,7 @@ def test_parse_git_diff_names_and_renames():
         parse_changed_files(b"R100\0old.h\0")
 
 
-def test_focused_comparison_ranks_cpu_deltas_and_keeps_all_results(tmp_path):
+def test_focused_comparison_keeps_evidence_and_all_results(tmp_path):
     index = fixture_index(tmp_path / "builddata")
 
     def result(a, b, noise):
@@ -208,16 +208,13 @@ def test_focused_comparison_ranks_cpu_deltas_and_keeps_all_results(tmp_path):
     meta = {**manifest(), "changed_files": changes("lib/common.h")}
     write_comparison(tmp_path / "site", meta, data)
     text = (tmp_path / "site/index.html").read_text()
-    focused = text[
-        text.index("<h3>Affected build commands") : text.index("<h2>Whole-build")
-    ]
-    assert focused.index("b.o") < focused.index("a.o")
-    assert "unrelated.o" not in focused
-    assert "Why selected" in focused and "lib/common.h" in focused
-    assert "-30.0 (-60.0%)" in focused
-    assert 'data-sort="30.0"' in focused
-    all_targets = text[text.index('<details id="all-targets"') :]
-    assert "unrelated.o" in all_targets
+    from build_anatomy.ci.comparison_model import make_model
+
+    model = make_model(meta, data)
+    selected = [r for r in model["rows"] if r["affected"]]
+    assert {r["name"] for r in selected} == {"a.o", "b.o"}
+    assert all(r["inputs"] == ["lib/common.h"] for r in selected)
+    assert "unrelated.o" in text and 'data-affected="false"' in text
     assert (
         json.loads((tmp_path / "site/comparison.json").read_text())["results"] == data
     )
