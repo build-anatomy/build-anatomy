@@ -368,9 +368,12 @@ def test_native_comparison_has_no_python_metrics_and_checks_context(tmp_path):
     comparisons = publish_comparisons(tmp_path, reports)
     assert comparisons["native/git"]["flags_enabled"]
     html = (tmp_path / "native/git/compare/index.html").read_text()
-    assert "Wheel" not in html and "Extension modules" not in html
+    assert (
+        "Wheel" not in html.split("</head>")[1]
+        and "Extension modules" not in html.split("</head>")[1]
+    )
     assert 'href="../../../index.html"' in html
-    assert "Measured compiler CPU" in html
+    assert "Measured compiler/linker CPU" in html
     reports[1]["source"]["sha"] = "f" * 40
     assert publish_comparisons(tmp_path, reports) == {}
 

@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from html import escape
 import json
 import math
 from pathlib import Path
 
-from build_anatomy.report import target_label
-from .compare import copy_assets, page, number, table, metric_table, target_table
-from .landing import report_date
+from .comparison_page import write_page
 from ..comparisons import showcase_context as context, match_records
 
 FIELDS = [
@@ -17,18 +14,6 @@ FIELDS = [
     ("cpu_s", "CPU (s)", 1),
     ("peak_process_rss_bytes", "Peak RSS (MiB)", 1024**2),
 ]
-CSS = """
-.change-increase { color: #854206; background: #fff3e1; font-weight: 650; }
-.change-decrease { color: #176650; background: #e9f6f0; font-weight: 650; }
-.revision-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.revision { padding: 18px; border: 1px solid #dce4ec; border-radius: 8px; background: #f7faff; min-width: 0; }
-.revision h2 { margin: 0; font-size: 19px; }.revision p { overflow-wrap: anywhere; }
-.counts { color: #52647e; font-size: 14px; }td:first-child { max-width: 480px; }
-.scroll table { table-layout: fixed; min-width: 1000px; }
-.scroll th:first-child, .scroll td:first-child { width: 25%; min-width: 0; }
-.scroll th { white-space: normal; }.scroll th:not(:first-child) { font-size: 12px; }
-@media (max-width: 640px) { .revision-grid { grid-template-columns: 1fr; } }
-"""
 
 
 def value(record: dict, key: str) -> float | None:
@@ -90,11 +75,11 @@ def target_changes(
         else:
             row["status"] = "Added" if name in right else "Removed"
             unmatched.append(row)
-    # Improvements and regressions both matter. Unknown percentages sort last;
-    # signed percent cells remain sortable independently in the browser.
+    # Start with the largest increases; reversing the sort brings the largest
+    # decreases first. Unknown percentages remain last in either direction.
     matched.sort(
         key=lambda r: (
-            -(abs(r["changes"]["duration"]))
+            -r["changes"]["duration"]
             if r["changes"]["duration"] is not None
             else math.inf,
             r["name"],
@@ -109,34 +94,6 @@ def target_changes(
         )
     )
     return matched, unmatched
-
-
-def review_table(rows: list[dict], *, unmatched: bool = False) -> str:
-    rendered = []
-    for row in rows:
-        status = f" <small>({row['status']})</small>" if unmatched else ""
-        cells = ""
-        for key, _, scale in FIELDS:
-            a, b = value(row["release"], key), value(row["dev"], key)
-            change = row["changes"][key]
-            css = ""
-            if key in row["flags"]:
-                css = (
-                    ' class="change-increase"'
-                    if change > 0
-                    else ' class="change-decrease"'
-                )
-            cells += f"<td>{number(a / scale if a is not None else None, key)}</td><td>{number(b / scale if b is not None else None, key)}</td>"
-            cells += f"<td{css}>{'—' if change is None else f'{change:+.1f}%'}</td>"
-        rendered.append(f"<tr><td>{target_label(row['name'])}{status}</td>{cells}</tr>")
-    return table(
-        [
-            f"{label}: {revision}"
-            for _, label, _ in FIELDS
-            for revision in ("Release", "Dev", "Change")
-        ],
-        rendered,
-    )
 
 
 def write_version_comparison(
@@ -180,79 +137,11 @@ def write_version_comparison(
         "unmatched_targets": len(unmatched),
     }
     title = f"{a[identity]} · Release vs development"
-    home = "../../../index.html" if native else "../../index.html"
-    body = f'<p><a href="{home}">← All projects</a></p><div class="revision-grid">'
-    for label, metadata in (("Release", a), ("Development", b)):
-        origin = metadata["source"]
-        revision = (
-            origin.get("tag", metadata["version"])
-            if label == "Release"
-            else f"{origin['branch']} @ {origin['sha'][:10]}"
-        )
-        channel = metadata["channel"]
-        generated = report_date(metadata.get("generated_at"))
-        date_label = "Report generated"
-        if not generated:
-            generated = report_date(metadata.get("artifact_created_at"))
-            date_label = "Report artifact created"
-        body += (
-            f'<section class="revision"><h2>{label}</h2><p><strong>{escape(revision)}</strong><br>'
-            f"{'Source version' if native else 'Wheel version'}: {escape(metadata['version'])}<br>Run {escape(str(metadata['run_id']))}/{escape(str(metadata['run_attempt']))}"
-            + (f"<br>{date_label}: {generated}" if generated else "")
-            + "</p>"
-            f'<a href="../{channel}/index.html">Full report and trace ↗</a></section>'
-        )
-    body += '</div><p class="note">One build per version. These are attention flags, not statistical significance tests. Repeat a measurement before drawing conclusions from small differences.</p>'
-    for note in notes:
-        body += f'<p class="note warning">{escape(note)}</p>'
-    body += "<h2>Overall measurements</h2>" + metric_table(
-        am,
-        bm,
-        [
-            ("duration", "Ninja elapsed time (s)", 1),
-            ("cpu_s", "Measured compiler CPU (s)", 1),
-            (
-                "peak_process_rss_bytes",
-                "Largest per-command process peak (MiB)",
-                1024**2,
-            ),
-            *(
-                []
-                if native
-                else [("wheel_size_bytes", "Wheel size (MB, before repair)", 1_000_000)]
-            ),
-        ],
-        labels=("Release", "Dev"),
+    from .version_page import render
+
+    write_page(
+        destination, title, render(release, dev, matched, unmatched, summary, notes)
     )
-    body += f"<h2>Targets taking at least {minimum:g} seconds</h2><p>Included when either build takes at least {minimum:g} s. Initially ordered by the largest <strong>absolute percentage change in duration</strong>, so speedups and slowdowns both appear near the top. Click a heading to sort by another metric.</p>"
-    body += f"<p>Orange marks increases and green marks decreases of at least {threshold:g}% in duration, CPU time, or peak RSS when attention flags are enabled. Missing measurements and zero baselines have no percentage or flag.</p>"
-    body += f'<p class="counts">{len(matched)} matched targets · {flagged} flagged for review · {len(unmatched)} added or removed</p>'
-    body += (
-        review_table(matched)
-        if matched
-        else "<p>No matched targets meet the duration cutoff.</p>"
-    )
-    if unmatched:
-        body += (
-            "<h2>Added or removed targets</h2><p>Exact build-relative paths are matched. Renamed or split targets appear here; absent targets are not treated as zero-cost builds.</p>"
-            + review_table(unmatched, unmatched=True)
-        )
-    if not native:
-        body += "<h2>Extension modules</h2><p>File sizes are uncompressed build-tree files. Cumulative durations include shared dependencies; do not sum them across modules.</p>"
-        body += target_table(
-            am.get("extensions", []),
-            bm.get("extensions", []),
-            [
-                ("cumulative_time", "Cumulative time (s)", 1),
-                ("file_size_mb", "File size (MiB)", 1),
-            ],
-            "path",
-            labels=("Release", "Dev"),
-        )
-    body += '<p>CPU time covers measured compiler/linker invocations only. Peak RSS is a per-process high-water mark, not simultaneous memory use.</p><p><a href="comparison.json">Download comparison data and build context (JSON)</a></p>'
-    destination.mkdir(parents=True, exist_ok=True)
-    copy_assets(destination)
-    (destination / "index.html").write_text(page(title, body, extra_css=CSS))
     (destination / "comparison.json").write_text(
         json.dumps(
             {

@@ -246,3 +246,21 @@ def test_elf(page, tmp_path, pytestconfig):
     page.get_by_text("All ELF sections", exact=True).click()
     expect(page.locator('[data-elf="sections"] table')).to_be_visible()
     check(page, "elf/details", pytestconfig)
+
+
+def test_version_comparison(page, tmp_path, pytestconfig):
+    from build_anatomy.ci.version_compare import write_version_comparison
+    from tests.test_version_compare import documents
+
+    write_version_comparison(tmp_path, *documents())
+    page.goto((tmp_path / "index.html").as_uri())
+    table = page.locator("#version-commands")
+    expect(table).to_have_attribute("data-sortable-ready", "true")
+    check(page, "versions/initial", pytestconfig)
+    summary = table.locator("summary").first
+    summary.focus()
+    summary.press("Enter")
+    check(page, "versions/expanded", pytestconfig)
+    page.set_viewport_size({"width": 320, "height": 900})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check(page, "versions/narrow", pytestconfig)

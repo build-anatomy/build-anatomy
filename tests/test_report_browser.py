@@ -360,18 +360,34 @@ def test_version_comparison_initial_order_and_sorting(browser, tmp_path, width):
     page = browser.new_page(viewport={"width": width, "height": 900})
     try:
         page.goto((tmp_path / "index.html").as_uri())
-        table = page.locator("article table").nth(1)
+        table = page.locator("#version-commands")
         expect(table).to_have_attribute("data-sortable-ready", "true")
-        assert row_names(table) == ["increase.o", "decrease.o"]
-        expect(table.locator(".change-increase")).to_have_count(3)
-        expect(table.locator(".change-decrease")).to_have_count(1)
+        summaries = table.locator("tbody summary")
+        assert summaries.all_text_contents() == ["increase.o", "decrease.o"]
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        table.get_by_role(
-            "columnheader", name="Duration (s): Change", exact=False
-        ).click()
-        assert row_names(table) == ["decrease.o", "increase.o"]
-        table.get_by_role("columnheader", name="CPU (s): Dev", exact=False).click()
-        assert row_names(table)[-1] == "decrease.o"  # unknown stays last
+        if width == 1440:
+            assert table.evaluate(
+                "el => el.parentElement.scrollWidth <= el.parentElement.clientWidth"
+            )
+        header = table.get_by_role("columnheader", name="Duration change", exact=False)
+        header.focus()
+        header.press("Enter")
+        expect(header).to_be_focused()
+        assert summaries.all_text_contents() == ["decrease.o", "increase.o"]
+        table.get_by_role("columnheader", name="CPU change", exact=False).click()
+        assert summaries.all_text_contents()[-1] == "decrease.o"  # unknown stays last
+        page.get_by_role("searchbox", name="Search commands").fill("increase")
+        expect(table.locator("tbody tr:visible")).to_have_count(1)
+        summary = table.locator("tbody tr:visible summary")
+        summary.focus()
+        summary.press("Enter")
+        expect(table.locator("tbody tr:visible details")).to_have_attribute("open", "")
+        expect(table.locator("tbody tr:visible dl")).to_contain_text("10.0 s")
+        expect(table.locator("tbody tr:visible dl")).to_contain_text("20.0 s")
+        page.get_by_role("searchbox", name="Search commands").fill("")
+        page.get_by_label("View", exact=True).select_option("unmatched")
+        expect(table.locator("tbody tr:visible")).to_have_count(0)
+        expect(page.locator("[data-comparison-count]")).to_contain_text("0 matching")
     finally:
         page.close()
 
@@ -1074,3 +1090,47 @@ def test_elf_page_survives_instant_navigation(browser, tmp_path):
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+def test_version_aggregate_signed_sorting_and_rss(browser, tmp_path):
+    from build_anatomy.ci.version_compare import write_version_comparison
+    from tests.test_version_compare import documents
+
+    base, dev = documents()
+    for document, durations, peaks in (
+        (base, (10, 100), (100, 400)),
+        (dev, (12, 10), (150, 100)),
+    ):
+        metrics = document["metrics"]
+        metrics["extensions"] = [
+            dict(name=name, path=name + ".so", cumulative_time=duration, file_size_mb=1)
+            for name, duration in zip(("increase", "decrease"), durations)
+        ]
+        metrics["native_targets"] = [
+            dict(
+                name=name,
+                outputs=[name + ".so"],
+                inclusive=dict(
+                    peak_process_rss_bytes=peak * 1024**2, rss_measured=1, commands=1
+                ),
+            )
+            for name, peak in zip(("increase", "decrease"), peaks)
+        ]
+    write_version_comparison(tmp_path, base, dev)
+    page = browser.new_page()
+    try:
+        page.goto((tmp_path / "index.html").as_uri())
+        table = page.locator("#version-aggregates")
+        expect(table).to_have_attribute("data-sortable-ready", "true")
+        names = table.locator("tbody summary")
+        assert names.all_text_contents() == ["increase", "decrease"]
+        rss = table.locator("tbody tr").first.locator("td").nth(2)
+        expect(rss.locator(".delta-text")).to_have_text("150 MiB (+50.0%)")
+        expect(rss).not_to_contain_text("+50 MiB")
+        header = table.get_by_role("columnheader", name="Peak RSS", exact=False)
+        header.click()
+        assert names.all_text_contents() == ["decrease", "increase"]
+        header.click()
+        assert names.all_text_contents() == ["increase", "decrease"]
+    finally:
+        page.close()
