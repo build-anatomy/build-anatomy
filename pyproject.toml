@@ -5,7 +5,7 @@ build-backend = "flit_core.buildapi"
 [project]
 name = "build-anatomy"
 # Keep in sync with src/build_anatomy/__init__.py and workspace.version in pixi.toml.
-version = "0.3.0"
+version = "0.4.0.dev0"
 description = "Analyze build time, resource use and artifact sizes for Meson and CMake projects using Ninja."
 readme = "README.md"
 requires-python = ">=3.11"
