@@ -12,7 +12,15 @@ h2 { font-size: 1.2rem; margin-top: 1.6rem; } h3 { font-size: .9rem; }
 .metric-card > strong { font-size: 1.45rem; }.metric-card p { margin: .4rem 0; font-size: .85rem; }
 small, .fine-print { font-size: .8rem; line-height: 1.5; color: #465a73; }
 .findings-panel { padding: .2rem .8rem; border-radius: .4rem; }
-.findings { padding-left: 1.4rem; }.findings li { margin: .7rem 0; line-height: 1.6; }
+.findings { padding: 0; list-style: none; }.findings > li { margin: .8rem 0; }
+.findings > li + li { border-top: 1px solid #dce4ec; padding-top: .8rem; }
+.findings h3 { margin: 0; overflow-wrap: anywhere; }
+.finding-metrics { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin: .6rem 0; }
+.finding-metrics > div { border-left: 3px solid rgb(var(--metric-color)); padding-left: .6rem; }
+.finding-metrics dt { font-size: .75rem; color: #465a73; }
+.finding-metrics dd { margin: .15rem 0 0; font-size: .95rem; font-weight: 600; }
+.finding-evidence { font-size: .8rem; color: #465a73; }
+.finding-evidence p { margin: .4rem 0; }
 .comparison-controls { display: flex; gap: 1rem; flex-wrap: wrap; }
 .comparison-controls label { display: flex; flex-direction: column; gap: .35rem; font-size: .85rem; }
 input, select { font: inherit; max-width: 100%; padding: .45rem; border: 1px solid #8494a9; border-radius: 5px; }
@@ -29,6 +37,18 @@ input, select { font: inherit; max-width: 100%; padding: .45rem; border: 1px sol
 .comparison-targets dl { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; font-size: .8rem; }
 .comparison-targets dd { margin: 0; text-align: right; }
 .metric-current { display: block; margin-bottom: .35rem; }
+#pr-targets .target-details[open] { padding: .5rem; background: #f3f6fa; }
+#pr-targets .target-details[open] > summary { margin-bottom: .75rem; }
+#pr-targets .target-details dl { max-width: 36rem; }
+#pr-targets .target-details > ul { font-size: .8rem; }
+#pr-targets .target-evidence { margin-top: 1rem; }
+#pr-targets .command-breakdown { table-layout: fixed; font-size: .8rem; background: white; }
+#pr-targets .command-breakdown th:first-child { width: 46%; }
+#pr-targets .command-breakdown td:first-child { font-size: .75rem; }
+#pr-targets .command-breakdown th:not(:first-child) { border-top: 3px solid rgb(var(--report-time)); }
+#pr-targets .command-breakdown tfoot { font-weight: 600; background: #eaf1f8; }
+#pr-targets .command-breakdown tfoot th { cursor: default; }
+.comparison-metric.report-metric--memory .delta-text { white-space: nowrap; }
 .coverage-note { display: block; font-size: .75rem; }
 .delta-text { display: block; font-variant-numeric: tabular-nums; }
 .delta-track { display: block; position: relative; height: 7px; background: #e4e9f1; margin: .5rem 0; }

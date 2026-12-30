@@ -175,17 +175,17 @@ def test_default_site_url():
     assert baseline.default_site_url(None) == ""
 
 
-def test_all_targets_remain_available_sorted_by_absolute_duration_change(tmp_path):
+def test_all_targets_remain_available_sorted_by_absolute_cpu_change(tmp_path):
     base = [
-        {"name": "slow.o", "duration": 10},
-        {"name": "tiny.o", "duration": 0.99},
-        {"name": "removed.o", "duration": 5},
+        {"name": "slow.o", "cpu_s": 10},
+        {"name": "tiny.o", "cpu_s": 0.99},
+        {"name": "removed.o", "cpu_s": 5},
     ]
     head = [
-        {"name": "slow.o", "duration": 0.5},
-        {"name": "tiny.o", "duration": 0.1},
-        {"name": "added.o", "duration": 20},
-        {"name": "boundary.o", "duration": 1},
+        {"name": "slow.o", "cpu_s": 0.5},
+        {"name": "tiny.o", "cpu_s": 0.1},
+        {"name": "added.o", "cpu_s": 20},
+        {"name": "boundary.o", "cpu_s": 1},
     ]
     results = {
         label: {"sha": "a" * 40, "status": "success", "metrics": {"targets": rows}}
@@ -193,7 +193,6 @@ def test_all_targets_remain_available_sorted_by_absolute_duration_change(tmp_pat
     }
     write_comparison(tmp_path, manifest(), results)
     html = (tmp_path / "index.html").read_text()
-    assert "all rows remain available" in html
     assert "tiny.o" in html
     names = ["added.o", "slow.o", "removed.o", "boundary.o"]
     assert [html.index(name) for name in names] == sorted(

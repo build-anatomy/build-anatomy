@@ -30,13 +30,23 @@ def delta(metric, scale=1, unit="", *, precision=None):
     text = value(metric["delta"], scale, unit, True, precision=precision)
     if metric["percent"] is not None:
         text += f" ({metric['percent']:+.1f}%)"
+    elif metric["delta"] is not None and metric["base"] == 0:
+        text += " (new)" if metric["head"] else " (unchanged)"
     return text
 
 
 def metric_bar(
-    metric, maximum, scale, unit, *, precision=None, percent_only=False, label=None
+    metric,
+    maximum,
+    scale,
+    unit,
+    *,
+    precision=None,
+    percent_only=False,
+    label=None,
+    percentage=False,
 ):
-    d = metric["delta"]
+    d = metric["percent" if percentage else "delta"]
     width = 0 if d is None or not maximum else min(50, abs(d) / maximum * 50)
     start = 50 - width if d is not None and d < 0 else 50
     color = "decrease" if d is not None and d < 0 else "increase"
@@ -53,7 +63,7 @@ def metric_bar(
             else delta(metric, scale, unit, precision=precision)
         )
     )
-    return f'<span class="delta-text">{label}</span><span class="delta-track" aria-hidden="true"><i class="{color}" style="left:{start:.3f}%;width:{width:.3f}%"></i></span>'
+    return f'<span class="delta-text">{escape(label)}</span><span class="delta-track" aria-hidden="true"><i class="{color}" style="left:{start:.3f}%;width:{width:.3f}%"></i></span>'
 
 
 def metric_cards(cards, baseline_label):
@@ -67,7 +77,13 @@ def metric_cards(cards, baseline_label):
             else "time"
         )
         digits = 0 if metric == "memory" else 1
-        body += f'<div class="report-card report-card--{metric} metric-card"><h3>{escape(card["title"])}</h3><strong>{value(card["head"], card["scale"], card["unit"], precision=digits)}</strong><p>{delta(card, card["scale"], card["unit"], precision=digits)}</p><small>{escape(baseline_label)}: {value(card["base"], card["scale"], card["unit"], precision=digits)}</small></div>'
+        body += f'<div class="report-card report-card--{metric} metric-card"><h3>{escape(card["title"])}</h3><strong>{value(card["head"], card["scale"], card["unit"], precision=digits)}</strong><p>{delta(card, card["scale"], card["unit"], precision=digits)}</p><small>{escape(baseline_label)}: {value(card["base"], card["scale"], card["unit"], precision=digits)}</small>'
+        if card.get("coverage") and any(
+            c["measured"] is None or c["measured"] < c["commands"]
+            for c in card["coverage"].values()
+        ):
+            body += '<small class="coverage-note">Partial measurement coverage</small>'
+        body += "</div>"
     return body
 
 

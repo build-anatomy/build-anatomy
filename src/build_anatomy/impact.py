@@ -65,7 +65,18 @@ def build_impact_index(
     active = [
         s
         for s in statements
-        if s.rule != "REGENERATE_BUILD" and "build.ninja" not in s.outputs
+        if s.rule != "REGENERATE_BUILD"
+        and "build.ninja" not in s.outputs
+        # Meson/CMake emit empty phony edges for configuration input files so
+        # deleting one won't make Ninja fail before reconfiguration. They do
+        # not generate those files. Keeping them as producers hides real source
+        # inputs and joins unrelated tools/configuration files into one node.
+        and not (
+            s.rule == "phony"
+            and not (
+                s.inputs or s.implicit_deps or s.order_only_deps or s.discovered_deps
+            )
+        )
     ]
     owners = defaultdict(set)
     for i, stmt in enumerate(active):
@@ -220,6 +231,14 @@ def select_affected(index: dict | None, changes: list[dict], side: str) -> dict:
             notes=["Build impact index unavailable for this revision."],
         )
     commands = index["commands"]
+    source_inputs = {p: set(nodes) for p, nodes in index["source_inputs"].items()}
+    # Older saved indices let empty phony placeholders claim source files.
+    # Their typed input keys still identify the real inputs, so recover direct
+    # consumers without rewriting the saved evidence or guessing absolute roots.
+    for i, command in enumerate(commands):
+        for key in command.get("inputs", []):
+            if key.startswith("source:"):
+                source_inputs.setdefault(key.removeprefix("source:"), set()).add(i)
     consumers = defaultdict(set)
     for i, command in enumerate(commands):
         for parent in command["dependencies"]:
@@ -233,10 +252,10 @@ def select_affected(index: dict | None, changes: list[dict], side: str) -> dict:
         path = change.get("old_path" if side == "base" else "new_path")
         if path is None:
             continue
-        seeds = set(index["source_inputs"].get(path, []))
+        seeds = set(source_inputs.get(path, []))
         # Gitlink/submodule updates name a directory, while the recorded inputs
         # name files inside it. Include that subtree without basename matching.
-        for source_path, nodes in index["source_inputs"].items():
+        for source_path, nodes in source_inputs.items():
             if source_path.startswith(path.rstrip("/") + "/"):
                 seeds.update(nodes)
         reason = "inputs"
@@ -353,6 +372,15 @@ def observed_changes(base, head):
     for index in (base, head):
         owners = defaultdict(list)
         for command in index["commands"]:
+            # Also handle published indices made before placeholder removal.
+            # An empty phony node has no producer action or dependency content;
+            # relocated paths in its output list aren't changes made by a PR.
+            if (
+                command["rule"] == "phony"
+                and not command["dependencies"]
+                and not command.get("inputs")
+            ):
+                continue
             for output in command["outputs"]:
                 owners[output].append(command)
         maps.append(owners)

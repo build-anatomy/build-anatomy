@@ -157,6 +157,10 @@ def comparison_values(report: BuildReport) -> dict:
                     "subproject",
                     "direct",
                     "inclusive",
+                    # Indices into this payload's targets list, not Ninja graph
+                    # nodes. Retain exact membership so comparisons can explain
+                    # inclusive CPU totals, including order-only prerequisites.
+                    "inclusive_commands",
                     "size_bytes",
                 )
             }

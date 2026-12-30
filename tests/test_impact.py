@@ -364,3 +364,62 @@ def test_missing_depfiles_do_not_manufacture_graph_changes(tmp_path):
     )
     assert not result["sides"]["head"]["outputs"]
     assert any("Incomplete discovered" in note for note in result["notes"])
+
+
+def test_configuration_placeholders_are_not_generators(tmp_path):
+    from build_anatomy.impact import observed_changes
+
+    indices = []
+    for side in ("base", "head"):
+        text = f"""build ../source/generate.py /env/{side}/bin/pythran: phony
+build generated.cpp: CUSTOM_COMMAND ../source/generate.py | /env/{side}/bin/pythran
+build generated.o: cpp_COMPILER generated.cpp
+build module.so: cpp_LINKER generated.o
+build all: phony module.so
+"""
+        index = fixture_index(tmp_path / side, text, {"generated.o": ["generated.cpp"]})
+        indices.append(index)
+        affected = select_affected(index, changes("generate.py"), side)
+        assert set(affected["outputs"]) == {"generated.cpp", "generated.o", "module.so"}
+        assert all("/env/" not in o for c in index["commands"] for o in c["outputs"])
+    found, _ = observed_changes(*indices)
+    assert not found["base"] and not found["head"]
+    # Genuine generator changes must still reach the compiled extension.
+    indices[1]["commands"][0]["explicit_inputs"].append("source:new-template.in")
+    found, _ = observed_changes(*indices)
+    assert set(found["head"]) == {"generated.cpp", "generated.o", "module.so"}
+
+
+def test_legacy_placeholders_do_not_select_unrelated_generated_targets(tmp_path):
+    from build_anatomy.impact import observed_changes
+
+    indices = []
+    for side in ("base", "head"):
+        index = fixture_index(tmp_path / side)
+        # Reproduce older saved indices: a configuration-input placeholder
+        # claims generate.py and loses its direct source-input association.
+        producer = index["source_inputs"].pop("generate.py")[0]
+        index["commands"][producer]["dependencies"].append(len(index["commands"]))
+        index["commands"].append(
+            dict(
+                rule="phony",
+                outputs=[f"private:{side}-generate.py", f"private:{side}-tool"],
+                dependencies=[],
+                inputs=[],
+                explicit_inputs=[],
+                settings=None,
+            )
+        )
+        indices.append(index)
+        affected = select_affected(index, changes("generate.py"), side)
+        assert "generated.h" in affected["outputs"]
+        assert "module.so" in affected["outputs"]
+        assert "unrelated.so" not in affected["outputs"]
+    found, _ = observed_changes(*indices)
+    assert not found["base"] and not found["head"]
+    report = comparison_impact(
+        {"changed_files": changes("meson.build")},
+        {"impact_index": indices[0]},
+        {"impact_index": indices[1]},
+    )
+    assert not report["sides"]["head"]["outputs"]
