@@ -767,7 +767,12 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
                         "duration": a_duration,
                         "cpu_s": a_cpu,
                     },
-                    {"name": "b.o", "outputs": ["b.o"], "duration": 2, "cpu_s": b_cpu},
+                    {
+                        "name": "b.o",
+                        "outputs": ["b.o"],
+                        "duration": b_cpu / 10,
+                        "cpu_s": b_cpu,
+                    },
                     {
                         "name": "unrelated.o",
                         "outputs": ["unrelated.o"],
@@ -790,21 +795,21 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
     page = browser.new_page()
     try:
         page.goto((tmp_path / "site/index.html").as_uri())
-        table = page.locator("#affected-commands table")
-        expect(table.locator("tbody tr")).to_have_count(2)
-        expect(table.locator("tbody tr").first).to_contain_text("b.o")
-        change = table.get_by_role("columnheader", name="Duration (s): Change")
+        table = page.locator("#pr-targets")
+        rows = table.locator("tbody tr:visible")
+        expect(rows).to_have_count(2)
+        expect(rows.first).to_contain_text("a.o")
+        change = table.get_by_role("columnheader", name="Duration change (s)")
         change.click()
-        if change.get_attribute("aria-sort") != "descending":
-            change.click()
-        expect(table.locator("tbody tr").first).to_contain_text("a.o")
-        why = table.locator("tbody tr").first.locator("summary")
-        why.click()
-        expect(table.locator("tbody tr").first).to_contain_text("lib/common.h")
-        expect(page.locator("#all-targets table").first).not_to_be_visible()
-        page.locator("#all-targets > summary").click()
-        expect(page.locator("#all-targets table").first).to_be_visible()
-        expect(page.locator("#all-targets")).to_contain_text("unrelated.o")
+        expect(rows.first).to_contain_text("b.o")
+        change.click()
+        expect(rows.first).to_contain_text("a.o")
+        rows.first.locator("summary").click()
+        expect(rows.first).to_contain_text("lib/common.h")
+        expect(rows.last).to_contain_text("-3.0 s (-60.0%)")
+        page.get_by_label("View", exact=True).select_option("all")
+        expect(rows).to_have_count(3)
+        expect(rows.first).to_contain_text("unrelated.o")
     finally:
         page.close()
 

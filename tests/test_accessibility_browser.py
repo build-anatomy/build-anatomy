@@ -122,6 +122,32 @@ def test_fft_comparison(page, tmp_path, pytestconfig):
     check(page, "comparison/narrow", pytestconfig)
 
 
+def test_pr_wheel_details(page, tmp_path, pytestconfig):
+    from tests.pr_comparison_fixture import comparison_fixture
+    from tests.test_pr_wheels import observations
+    from build_anatomy.wheel_snapshot import encode_snapshot
+
+    wheels, evidence = observations(tmp_path)
+    metadata, results = comparison_fixture()
+    for side, wheel, elf in zip(("base", "head"), wheels, evidence):
+        results[side]["wheel_observation"] = encode_snapshot(wheel)
+        results[side]["wheel_evidence"] = elf
+        results[side]["metrics"]["wheel_size_bytes"] = wheel.archive_bytes
+    destination = tmp_path / "site"
+    write_comparison(destination, metadata, results)
+    page.goto((destination / "index.html").as_uri())
+    page.get_by_text("What grew?", exact=True).click()
+    check(page, "comparison/wheel", pytestconfig)
+    page.get_by_role("link", name="Detailed ELF section changes").click()
+    expect(
+        page.get_by_role("heading", name="Wheel ELF section changes", exact=True)
+    ).to_be_visible()
+    check(page, "comparison/sections", pytestconfig)
+    page.get_by_role("link", name="Back to PR comparison").click()
+    page.get_by_role("link", name="Explore the full offline wheel comparison").click()
+    expect(page.locator("#table-count")).to_contain_text("matching entries")
+
+
 @pytest.fixture(scope="module")
 def wheel_pages(tmp_path_factory):
     root = tmp_path_factory.mktemp("accessible-wheels")

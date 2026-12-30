@@ -150,3 +150,29 @@ dependency capture is reported as unknown, not proof that nothing changed.
 Arguments are compared in order after normalizing recorded source/build roots;
 unresolved response files and differing external paths limit that comparison.
 Public evidence contains fingerprints, not raw commands or private flag values.
+
+
+### Wheel contents and optional ELF attribution
+
+Before cleaning each build, the controller retains a fingerprinted inventory of
+the single final wheel used for the size metric. Paired inventories produce a
+linked, self-contained wheel comparison. The PR page lists a few large unpacked
+member changes; the detail page also provides compressed sizes and directory
+and category views. Missing or ambiguous wheels, differing repair stages and
+older reports without inventories are explicitly identified.
+
+The manual workflow uses the existing Bloaty Pixi environment to capture ELF
+sections once per wheel, after compilation and linking measurements finish.
+Local runs opt in with `--bloaty`; ordinary reporting and replay need no Bloaty
+installation. Missing tools, partial coverage and incompatible evidence leave
+the wheel inventory comparison usable. No binaries are copied into the browsable
+site, and publication does not run analyzers.
+
+Expand **What grew?** under a changed native member for up to three grouped
+section contributions, with a remainder when needed. These are unpacked ELF
+file bytes, not compressed download bytes or runtime memory use. Code/data
+categories use conventional section names. The detailed ELF page retains raw
+section names and both file and VM changes, including decreases. Added/removed
+or unmeasured binaries do not receive invented section deltas. The saved
+`comparison.json` includes the validated wheel observations and optional
+evidence so the pages can be regenerated after deleting the original wheels.

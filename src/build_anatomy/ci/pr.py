@@ -211,16 +211,17 @@ def container_command(
 from .artifacts import collect_data  # noqa: E402,F401
 
 
-def analyze(output: Path, report_dir: Path, title: str, *, site_url=None) -> dict:
+def analyze(
+    output: Path, report_dir: Path, title: str, *, site_url=None, wheel=None
+) -> dict:
     from .analysis import analyze_run
 
-    wheels = list((output / "wheels").glob("*.whl"))
     return analyze_run(
         output,
         report_dir,
         title,
         site_url=site_url,
-        wheel=wheels[0] if wheels else None,
+        wheel=wheel,
     )
 
 
@@ -232,6 +233,7 @@ def run(
     output: Path,
     *,
     reports_url: str | None = None,
+    bloaty: bool = False,
 ) -> int:
     from .compare import write_comparison
 
@@ -315,17 +317,24 @@ def run(
                     status="failed",
                     error=f"Container exited with status {status}; see container.log",
                 )
+            from .wheel_comparison import select_wheel, retain
+
+            wheel = select_wheel(work)
             if (work / "build/.ninja_log").exists():
                 print(f"{label}: generating report", flush=True)
                 result["metrics"] = analyze(
                     work,
                     output / f"report-{label}",
-                    f"{metadata['repository']} #{number}: {label}",
+                    f"{metadata['repository']} #{number}: {metadata.get('target_ref', 'main')}"
+                    + (" + PR" if label == "head" else ""),
+                    wheel=wheel,
                 )
                 shutil.copytree(
                     output / f"report-{label}/site", output / f"site/{label}"
                 )
                 result["report"] = True
+            if result.get("status") == "success":
+                retain(wheel, result, bloaty=bloaty)
             if (work / "dependencies.txt").exists():
                 result["dependencies"] = (
                     (work / "dependencies.txt").read_text().splitlines()
@@ -368,6 +377,11 @@ def main():
         default=os.environ.get("REPORT_SITE_URL"),
         help="Published report site (defaults to this repository's GitHub Pages URL)",
     )
+    parser.add_argument(
+        "--bloaty",
+        action="store_true",
+        help="Capture optional final-wheel ELF section evidence after building",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     raise SystemExit(
@@ -378,6 +392,7 @@ def main():
             not args.no_baseline,
             args.output,
             reports_url=args.reports_url,
+            bloaty=args.bloaty,
         )
     )
 

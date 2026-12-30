@@ -251,6 +251,7 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
     from importlib.resources import files
     from .comparison_model import make_model
     from .pr_page import render
+    from .wheel_comparison import render_wheels
 
     destination.mkdir(parents=True, exist_ok=True)
     copy_assets(destination)
@@ -261,7 +262,12 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
     # PR renderer owns its header and styles without changing those callers.
     html = page(
         title,
-        render(metadata, results, model),
+        render(
+            metadata,
+            results,
+            model,
+            render_wheels(destination, results, comparable=model["wheel_comparable"]),
+        ),
         extra_css=assets.joinpath("pr-comparison.css").read_text(),
     )
     html = html.replace(f"<h1>{escape(title)}</h1>", "", 1)

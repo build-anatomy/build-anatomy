@@ -103,7 +103,7 @@ def make_model(metadata, results):
     ]
     wheel_comparable = (
         paired
-        and (not reused or all(v is not None for v in repaired))
+        and all(isinstance(v, bool) for v in repaired)
         and repaired[0] == repaired[1]
     )
     warnings = []
@@ -114,6 +114,10 @@ def make_model(metadata, results):
     if not attribution:
         warnings.append(
             "PR attribution is unavailable: the captured diff does not describe the cached baseline and candidate pair."
+        )
+    if impact["status"] == "unavailable" and attribution and paired:
+        warnings.append(
+            "Target-level attribution is unavailable for this report; all targets are shown without a claim that the PR affected them."
         )
     if not paired:
         warnings.append(
@@ -214,7 +218,7 @@ def make_model(metadata, results):
     rows.sort(key=lambda r: (-abs(r["duration"]["delta"] or 0), r["outputs"]))
     findings = []
     candidates = [r for r in rows if r["affected"] and paired]
-    modules = [r for r in candidates if r["kind"] == "Extension"]
+    modules = [r for r in candidates if r["kind"] in {"Extension", "Native target"}]
     if modules:
         candidates = modules
     # Rank independently in physical units. Do not invent a combined risk score.

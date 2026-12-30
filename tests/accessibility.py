@@ -13,6 +13,8 @@ REQUIRED_STATES = {
     "comparison/fft",
     "comparison/expanded",
     "comparison/narrow",
+    "comparison/wheel",
+    "comparison/sections",
     "elf/details",
     "wheel/light/initial",
     "wheel/light/directory",
