@@ -497,7 +497,7 @@ function openInPerfetto() {{
             "View the build timeline in Perfetto UI for interactive analysis:",
             "",
             '<button onclick="openInPerfetto()" style="padding: 10px 20px; '
-            "font-size: 16px; cursor: pointer; background-color: #4285f4; "
+            "font-size: 16px; cursor: pointer; background-color: #2459ce; "
             'color: white; border: none; border-radius: 4px;">'
             "🔍 Open in Perfetto</button>",
             "",
