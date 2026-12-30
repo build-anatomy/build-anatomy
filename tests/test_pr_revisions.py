@@ -33,6 +33,8 @@ def upstream(tmp_path, monkeypatch):
     git("merge", "--no-ff", "-qm", "test merge", "topic")
     merge = git("rev-parse", "HEAD")
     git("update-ref", "refs/pull/12/merge", merge)
+    git("update-ref", "refs/pull/12/head", head)
+    git("reset", "--hard", base)
     payload = dict(
         state="open",
         mergeable=True,
@@ -58,6 +60,7 @@ def test_exact_merge_pair_survives_force_push(tmp_path, upstream):
     pinned = tmp_path / "pinned"
     result = pr.resolve("numpy", 12, pinned)
     assert result["target_ref"] == "maintenance"
+    assert result["merge_source"] == "github"
     assert result["baseline_sha"] == payload["base"]["sha"]
     assert result["head_sha"] == payload["head"]["sha"]
     assert result["tested_merge_sha"] == merge
@@ -78,27 +81,62 @@ def test_exact_merge_pair_survives_force_push(tmp_path, upstream):
     assert not (tmp_path / "head/delete.h").exists()
 
 
-def test_retry_refreshes_parent_metadata(tmp_path, upstream, monkeypatch):
+def test_retry_refreshes_head_metadata(tmp_path, upstream, monkeypatch):
     _, payload, merge = upstream
-    responses = iter([payload | {"base": payload["base"] | {"sha": "a" * 40}}, payload])
+    responses = iter([payload | {"head": {"sha": "a" * 40}}, payload])
     monkeypatch.setattr(pr.GitHub, "repo_get", lambda *_: next(responses))
     assert pr.resolve("numpy", 12, tmp_path / "pinned")["tested_merge_sha"] == merge
 
 
-@pytest.mark.parametrize(
-    "case", ["closed", "conflict", "pending", "wrong-parents", "missing"]
-)
+@pytest.mark.parametrize("case", ["stale-base", "pending", "wrong-parents", "missing"])
+def test_local_merge_when_github_metadata_lags(tmp_path, upstream, case):
+    root, payload, old_merge = upstream
+    # Advance the actual branch without updating either the API's base.sha or
+    # GitHub's synthetic merge ref, as observed on scipy/scipy#26979.
+    (root / "latest.txt").write_text("new target branch tip\n")
+    pr.git("add", ".", cwd=root)
+    pr.git("commit", "-qm", "advance again", cwd=root)
+    tip = pr.git("rev-parse", "HEAD", cwd=root)
+    if case == "pending":
+        payload["mergeable"] = None
+    elif case == "wrong-parents":
+        pr.git("update-ref", "refs/pull/12/merge", payload["head"]["sha"], cwd=root)
+    elif case == "missing":
+        pr.git("update-ref", "-d", "refs/pull/12/merge", cwd=root)
+    pinned = tmp_path / "pinned"
+    result = pr.resolve("numpy", 12, pinned)
+    assert result["baseline_sha"] == tip != payload["base"]["sha"]
+    assert result["tested_merge_sha"] != old_merge
+    assert result["merge_source"] == "local"
+    assert pr.commit_parents(result["tested_merge_sha"], pinned) == [
+        tip,
+        payload["head"]["sha"],
+    ]
+    path = tmp_path / "checkout"
+    pr.checkout("numpy/numpy", result["tested_merge_sha"], path, pinned)
+    assert (path / "latest.txt").is_file() and (path / "new name.h").is_file()
+    assert not any(
+        "latest.txt" in (r["old_path"], r["new_path"]) for r in result["changed_files"]
+    )
+
+
+@pytest.mark.parametrize("case", ["closed", "conflict"])
 def test_unusable_merge_stops_before_build(tmp_path, upstream, case):
     root, payload, _ = upstream
     if case == "closed":
         payload["state"] = "closed"
-    elif case == "conflict":
-        payload["mergeable"] = False
-    elif case == "pending":
-        payload["mergeable"] = None
-    elif case == "wrong-parents":
-        pr.git("update-ref", "refs/pull/12/merge", payload["head"]["sha"], cwd=root)
     else:
-        pr.git("update-ref", "-d", "refs/pull/12/merge", cwd=root)
+        # Modify a file deleted by the PR, making the local merge conflict.
+        (root / "delete.h").write_text("changed upstream\n")
+        pr.git("add", ".", cwd=root)
+        pr.git("commit", "-qm", "conflict", cwd=root)
+        payload["mergeable"] = False
     with pytest.raises(ValueError, match="merge|Merge"):
+        pr.resolve("numpy", 12, tmp_path / "pinned")
+
+
+def test_head_keeps_moving(tmp_path, upstream):
+    _, payload, _ = upstream
+    payload["head"]["sha"] = "a" * 40
+    with pytest.raises(ValueError, match="head kept changing"):
         pr.resolve("numpy", 12, tmp_path / "pinned")

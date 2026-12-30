@@ -28,12 +28,14 @@ requirements. Extra system dependencies or special wheel preparation need an
 adapter in `src/build_anatomy/ci/wheel.py`; project CI hooks are not run.
 The SciPy/NumPy profiles require their modern dependency-group configuration.
 
-The controller resolves the target branch tip and GitHub's tested merge commit
-before building. It verifies that the merge's two parents are that target tip and
-the original PR head, retrying pending or stale merge refs up to three times.
-Closed, conflicted or inconsistent PRs stop before building. The exact target-tip
-to merge diff drives attribution. Both revisions are retained locally and checked
-out independently, so a later force push cannot change the comparison.
+The controller fetches the target branch tip and PR head directly from Git.
+It uses GitHub's synthetic merge only when its two parents match those pinned
+revisions. GitHub's PR API and merge ref can lag behind the target branch;
+otherwise the controller creates a local merge, labelled in the report. Closed
+PRs and merge conflicts stop before building. A head that moves during resolution
+is retried up to three times. The exact target-tip to merge diff drives attribution.
+Both revisions are retained locally and checked out independently, so a later
+force push cannot change the comparison.
 It builds the target tip, then target + PR, on the same runner in separate, fresh containers using
 pinned manylinux_2_28 images and CPython 3.13. Meson receives `buildtype=release`,
 `optimization=3`, and `debug=false`; inherited optimization/debug flags and
