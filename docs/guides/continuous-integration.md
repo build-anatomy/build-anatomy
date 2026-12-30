@@ -9,7 +9,7 @@ CMake/Ninja project, builds it once and runs these additional steps:
 
 ```yaml
 - name: Install report tool
-  run: python -m pip install build-anatomy==0.2.0
+  run: python -m pip install build-anatomy==0.3.0
 - name: Report existing build
   run: build-anatomy report build -o build-report --no-graph
 - uses: actions/upload-artifact@v7.0.2
