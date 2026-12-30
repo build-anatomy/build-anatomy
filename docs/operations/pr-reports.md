@@ -69,20 +69,33 @@ container limits, release-flag checks, raw resource records, and Ninja/Meson
 metadata. A dependency difference is highlighted in the comparison. Deliberate
 per-target optimization overrides are recorded in the metadata.
 
-The landing page links complete reports and Perfetto traces, and compares
-per-target **duration, CPU time, and peak process RSS**, extension cumulative
-times and sizes, and repaired wheel size. Added/removed targets remain distinct;
-missing measurements are not zero. Compiler CPU excludes unmeasured generators
-and other build overhead. RSS is a per-process high-water mark within a command,
-not the sum of overlapping processes. A single pair of builds is useful for
-large changes; small differences need repeated runs. Failed builds retain logs
-and any partial report, but do not produce a misleading performance comparison.
+The comparison links complete reports and Perfetto traces. Findings and target
+tables consistently use **measured compiler/linker CPU time**, alongside peak
+process RSS and output size. Overall build elapsed time has a separate summary
+card: it measures how long the build took, while CPU measures compilation work.
+Missing CPU measurements stay unavailable; partial totals are labelled and
+never filled in with command elapsed times. Coverage counts compiler/linker
+commands; generators and archive tools are outside the launcher's scope and
+labelled **Not instrumented**, rather than missing compiler measurements.
+Unfamiliar command types retain unknown coverage. Compiler CPU excludes
+generators and other build overhead. RSS is a per-process high-water mark within
+a command, not the sum of overlapping processes. A single pair of builds is
+useful for large changes; small differences need repeated runs. Failed builds
+retain logs and any partial report, but do not produce a misleading performance
+comparison.
 The summary starts with whole-build measurements and up to three evidence-backed
-findings, ranked by absolute size or duration change before rounding. Timing
-findings below one second are omitted; this is a display threshold, not a
-statistical significance test. The target table defaults to evidence-backed
+findings, ranked by absolute size, CPU or RSS change before rounding. Findings
+omit CPU changes below one second, size changes below 1 KiB and RSS changes below
+1 MiB; these are display thresholds, not statistical significance tests.
+The target table defaults to evidence-backed
 rows, with **All targets**, search and sorting by absolute change available.
-Expand a target for both values, full paths and the evidence from each side.
+Expand a target for both values and a sortable breakdown of its contributing
+commands. Those commands are already included in the target total, so they do
+not appear as independent top-level contributions. Shared prerequisites may
+appear under several targets; do not sum target totals. Commands without a
+recorded parent remain separate rows. Older reports with incomplete membership
+data explicitly label partial or unavailable breakdowns. Full paths and
+dependency evidence are available inside each target's details.
 Positive and negative changes are printed explicitly as well as shown in bars.
 Output identities are used for matching; ambiguous pairs are reported rather
 than joined by basename. Cached development comparisons ignore only the CPython

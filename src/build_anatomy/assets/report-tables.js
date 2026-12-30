@@ -69,7 +69,9 @@
         if (numericHeaders.has(label)) {
           header.dataset.sortMethod = "report-number";
         }
-        const metric = metricHeaders.get(label);
+        // Comparison tables render their own signed change bars. Do not layer
+        // the regular report's value shading behind those cells as well.
+        const metric = table.dataset.cellBars === "false" ? undefined : metricHeaders.get(label);
         if (metric) {
           hasBars = true;
           const cells = rows.map(row => row.cells[index]).filter(Boolean);

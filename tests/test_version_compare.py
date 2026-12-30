@@ -233,11 +233,15 @@ def test_aggregate_memory_matching_missing_and_ambiguous_outputs(native):
 
     _, results = comparison_fixture()
     base, dev = (results[side]["metrics"] for side in ("base", "head"))
-    if native:
-        for metrics in (base, dev):
+    for metrics, duration in zip((base, dev), (30, 45)):
+        if native:
             metrics["extensions"] = []
+            metrics["native_targets"][0]["inclusive"]["duration_s"] = duration
+        else:
+            metrics["extensions"][0]["cumulative_time"] = duration
     rows, ambiguous = aggregate_rows(base, dev, native)
     assert len(rows) == 1 and not ambiguous
+    assert rows[0]["metrics"]["duration"]["delta"] == 15
     assert rows[0]["metrics"]["rss"]["delta"] == 1244 * 1024**2
     assert rows[0]["coverage"]["Development"]["measured"] == 2
     # A renamed output is not paired by its label and has no invented zero RSS.

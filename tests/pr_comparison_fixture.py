@@ -72,6 +72,8 @@ def comparison_fixture():
                     inclusive=dict(
                         peak_process_rss_bytes=1556 * 1024**2,
                         rss_measured=2,
+                        cpu_s=114,
+                        cpu_measured=2,
                         commands=2,
                     ),
                 )
@@ -83,7 +85,8 @@ def comparison_fixture():
                     duration=110,
                     cpu_s=110,
                     peak_process_rss_bytes=1556 * 1024**2,
-                )
+                ),
+                dict(name=module, outputs=[module], duration=4, cpu_s=4),
             ]
             + [
                 dict(
@@ -107,5 +110,6 @@ def comparison_fixture():
     head["metrics"]["native_targets"][0]["inclusive"]["peak_process_rss_bytes"] = (
         2800 * 1024**2
     )
-    head["metrics"]["targets"][2].update(duration=20, cpu_s=20)
+    head["metrics"]["native_targets"][0]["inclusive"]["cpu_s"] = 196.1
+    head["metrics"]["targets"][3].update(duration=20, cpu_s=20)
     return metadata, dict(base=base, head=head)
