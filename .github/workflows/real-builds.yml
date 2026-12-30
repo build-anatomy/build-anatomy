@@ -72,3 +72,31 @@ jobs:
           path: ${{ runner.temp }}/smoke/diagnostics/
           if-no-files-found: ignore
           retention-days: 7
+
+  pr-comparison:
+    name: PR comparison (tiny Meson-Python wheel)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.87.0
+          environments: bloaty
+          cache-write: false
+      # Use local Git/PR fixtures but real manylinux containers, just as the
+      # manual controller does. No mutable external PR or GitHub token needed.
+      - name: Build and compare both revisions
+        run: pixi run -e bloaty pr-build-smoke --basetemp "$RUNNER_TEMP/pr-smoke"
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: smoke-pr-comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/pr-smoke/**/comparison/data/
+            ${{ runner.temp }}/pr-smoke/**/comparison/site/
+          if-no-files-found: ignore
+          retention-days: 7

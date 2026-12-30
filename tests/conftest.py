@@ -9,6 +9,11 @@ pytest_plugins = ["tests.browser_fixtures"]
 
 def pytest_addoption(parser):
     parser.addoption(
+        "--run-pr-build",
+        action="store_true",
+        help="Build a complete PR comparison using Docker and the pinned manylinux image",
+    )
+    parser.addoption(
         "--run-accessibility",
         action="store_true",
         help="Require the generated-report accessibility scans",

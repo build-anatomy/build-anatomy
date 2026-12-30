@@ -29,6 +29,19 @@ pixi run -e native-build cmake-smoke       # Test a native CMake build
 pixi run -e wheel-smoke scikit-build-smoke  # Test Python wheel builds
 ```
 
+The **Real Builds** workflow also checks the manual PR comparison controller on
+PRs and pushes to `main`. It builds both sides of a tiny Meson-Python fixture,
+including wheel repair, resource capture, ELF analysis and report rendering.
+The Git history and PR metadata are local fixtures, so no external PR needs to
+stay open. Run it on Linux with Docker and network access to the pinned manylinux
+image and PyPI dependencies:
+
+```bash
+pixi run -e bloaty pr-build-smoke
+```
+
+These smoke reports are diagnostic artifacts, never published showcase reports.
+
 Browser tests can use an existing Chromium installation by setting
 `BUILD_ANATOMY_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
 

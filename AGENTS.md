@@ -108,6 +108,9 @@ Release preparation and maintainer-only publishing steps are documented in
 - `real-builds.yml` runs four pinned real upstream builds on PRs/main and manual
   dispatch. `tools/real-builds.toml` is core test data; its helper uses generic
   drivers/pipeline and must remain usable without the showcase catalog.
+  It also runs `pr-build-smoke`: a tiny local Git/PR fixture through the real
+  manylinux comparison controller. This requires Docker and network access;
+  ordinary unit tests skip it unless `--run-pr-build` is supplied.
 - `build-reports.yml` builds showcase artifacts weekly or manually;
   `pr-reports.yml` builds manual PR comparison artifacts. Neither deploys.
 - Main-push `ci.yml` is the sole Pages publisher after core checks pass. It builds
