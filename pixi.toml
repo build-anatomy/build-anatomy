@@ -101,6 +101,7 @@ re2c = ">=4.4,<5"
 
 [feature.browser-tests.tasks]
 prepare-accessibility = "python -m tools.accessibility_assets"
+test-accessibility = { cmd = "pytest tests/test_accessibility_browser.py --run-accessibility -q", depends-on = ["build", "prepare-accessibility"] }
 install-browser = "python -m playwright install chromium"
 test-browser = { cmd = "pytest tests/test_report_browser.py tests/test_wheel_browser.py", depends-on = ["build"] }
 
