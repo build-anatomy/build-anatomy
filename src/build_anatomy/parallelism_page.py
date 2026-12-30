@@ -21,7 +21,7 @@ def activity_chart(data: dict) -> str:
         return bottom - (bottom - top) * n / maximum
 
     parts = [
-        '<div class="parallelism-chart">',
+        '<div class="parallelism-chart"><div class="parallelism-canvas">',
         f'<svg viewBox="0 0 {width} 270" role="img" '
         'aria-label="Concurrent Ninja jobs plotted against elapsed build time in '
         "seconds. The highlighted series and bars below the chart mark a selected "
@@ -65,19 +65,29 @@ def activity_chart(data: dict) -> str:
     parts.append(
         '<text x="52" y="222">Selected model path · observed execution times</text>'
     )
+    # Use ordinary HTML links over the chart, not SVG <a> elements. Zensical's
+    # instant navigation rewrites href properties while loading a page, but
+    # SVGAnimatedString href properties are read-only and abort that navigation.
+    # Percentages use the SVG viewBox so the links scale with the chart.
+    links = []
     for command in data["commands"]:
         if not command["selected_path"]:
             continue
         start = x(command["start_ms"] / 1000)
         size = x(command["end_ms"] / 1000) - start
         label = f"{command['name']}: {command['duration_ms'] / 1000:.1f}s"
-        parts.append(
-            f'<a href="#parallel-command-{command["id"]}" aria-label="{escape(label, quote=True)}"><title>{escape(label)}</title><rect x="{start:.3f}" y="231" width="{size:.3f}" height="15" rx="2" fill="#d08a2e"/></a>'
+        links.append(
+            f'<a class="parallelism-path-link" href="#parallel-command-{command["id"]}" '
+            f'aria-label="{escape(label, quote=True)}" title="{escape(label, quote=True)}" '
+            f'style="left: {100 * start / width:.5f}%; width: {100 * size / width:.5f}%; '
+            f'top: {100 * 231 / 270:.5f}%; height: {100 * 15 / 270:.5f}%"></a>'
         )
     parts.extend(
         [
             '<line class="parallelism-cursor" x1="52" x2="52" y1="24" y2="246" stroke="#344663" stroke-width="1"/>',
-            "</svg></div>",
+            "</svg>",
+            *links,
+            "</div></div>",
         ]
     )
     # Embed data rather than fetching it: downloaded file:// reports must work.

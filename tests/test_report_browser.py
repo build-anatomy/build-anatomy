@@ -470,7 +470,7 @@ def test_package_size_distribution_sorting_and_navigation(
 
 
 @pytest.fixture(scope="module")
-def parallelism_site(tmp_path_factory):
+def parallelism_report(tmp_path_factory):
     from build_anatomy.parallelism import analyze_parallelism
     from tests.test_parallelism import log, manifest
 
@@ -486,8 +486,60 @@ def parallelism_site(tmp_path_factory):
         ("link", 50, 60),
         ("independent", 0, 50),
     )
-    report = BuildReport(parallelism=analyze_parallelism(frame, build, jobs=4))
-    return generate_site(report, root / "report")
+    return BuildReport(parallelism=analyze_parallelism(frame, build, jobs=4))
+
+
+@pytest.fixture(scope="module")
+def parallelism_site(parallelism_report, tmp_path_factory):
+    return generate_site(
+        parallelism_report, tmp_path_factory.mktemp("parallelism-site")
+    )
+
+
+def test_parallelism_survives_instant_navigation(browser, parallelism_report, tmp_path):
+    from dataclasses import replace
+
+    root = tmp_path / "report"
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=root / "site")
+    )
+    url = f"http://127.0.0.1:{server.server_port}"
+    generate_site(replace(parallelism_report, site_url=url + "/"), root)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(url + "/index.html")
+        page.evaluate("window.navigationTestToken = 123")
+        sidebar = page.locator(".md-sidebar--primary")
+        for _ in range(2):
+            sidebar.get_by_role(
+                "link", name="Critical path & parallelism", exact=True
+            ).click()
+            expect(page.locator(".parallelism-explorer")).to_be_visible()
+            slider = page.get_by_role("slider", name="Inspect build time")
+            slider.focus()
+            slider.press("End")
+            expect(page.locator(".parallelism-readout")).to_contain_text(
+                "0 active jobs"
+            )
+            link = page.locator('.parallelism-chart a[href$="#parallel-command-1"]')
+            link.focus()
+            link.press("Enter")
+            expect(page.locator("tr:target")).to_have_attribute(
+                "id", "parallel-command-1"
+            )
+            sidebar.get_by_role("link", name="Command timings", exact=True).click()
+            expect(page.locator("article h1")).to_have_text("Command timings")
+            assert page.evaluate("window.navigationTestToken") == 123
+        assert not errors
+    finally:
+        page.close()
+        server.shutdown()
+        server.server_close()
+        thread.join()
 
 
 @pytest.fixture(scope="module")
@@ -664,7 +716,11 @@ def test_parallelism_inspection_and_critical_path_links(
         slider.focus()
         slider.press("End")
         expect(page.locator(".parallelism-readout")).to_contain_text("0 active jobs")
-        link = page.locator('svg a[href="#parallel-command-1"]')
+        link = page.locator('.parallelism-chart a[href="#parallel-command-1"]')
+        link.hover()
+        expect(page.locator(".parallelism-readout")).to_contain_text(
+            "Selected path: slow"
+        )
         link.focus()
         link.press("Enter")
         expect(page.locator("tr:target")).to_have_attribute("id", "parallel-command-1")
