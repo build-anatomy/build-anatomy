@@ -23,6 +23,7 @@ pixi run dist          # Build and validate wheel/sdist and clean installs on Py
 pixi run -e workflow-lint lint-workflows  # Check workflow syntax and security locally
 pixi run -e browser-tests install-browser  # Download Chromium once
 pixi run -e browser-tests test-browser     # Test sorting and instant navigation
+pixi run -e browser-tests test-accessibility  # Scan representative report states
 pixi run -e native-build native-smoke      # Test a native Meson build
 pixi run -e native-build cmake-smoke       # Test a native CMake build
 pixi run -e wheel-smoke scikit-build-smoke  # Test Python wheel builds
@@ -30,6 +31,10 @@ pixi run -e wheel-smoke scikit-build-smoke  # Test Python wheel builds
 
 Browser tests can use an existing Chromium installation by setting
 `BUILD_ANATOMY_CHROMIUM=/absolute/path/to/chromium` instead of downloading one.
+
+See [report accessibility](accessibility.md) for scan coverage, asset updates and
+manual checks. The accessibility task downloads its pinned scanner during setup;
+the scans themselves run offline. Ordinary browser tests do not require it.
 
 See [type checking](typechecking.md) for coverage and excluded modules.
 The distribution task exports exactly one wheel and one sdist to a fresh `dist/`

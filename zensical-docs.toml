@@ -45,6 +45,7 @@ nav = [
   ]},
   {"Development" = [
     {"Contributing" = "development/contributing.md"},
+    {"Report accessibility" = "development/accessibility.md"},
     {"Architecture" = "development/architecture.md"},
     {"Integration tests" = "development/integration-tests.md"},
     {"Type checking" = "development/typechecking.md"},
