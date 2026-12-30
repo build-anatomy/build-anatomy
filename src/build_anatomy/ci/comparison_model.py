@@ -19,11 +19,85 @@ def change(before, after):
     )
 
 
+def target_memory(metrics):
+    """Resolve target RSS without confusing linker memory with compilation peaks.
+
+    Current reports have native target aggregates. Older reports can recover a
+    measured maximum through the saved dependency graph; absent/ambiguous graph
+    ownership stays unknown. Multi-output commands contribute only once.
+    """
+    native = {}
+    for target in metrics.get("native_targets", []):
+        for output in target["outputs"]:
+            native.setdefault(output, []).append(target)
+    index = metrics.get("impact_index") or {}
+    commands = index.get("commands", [])
+    owners = {}
+    for i, command in enumerate(commands):
+        for output in command["outputs"]:
+            owners.setdefault(output, []).append(i)
+    measurements = metrics.get("targets", [])
+    measured_owners = {}
+    for i, record in enumerate(measurements):
+        for output in record.get("outputs") or [record["name"]]:
+            measured_owners.setdefault(output, set()).add(i)
+
+    def aggregate(total, scope):
+        return total.get("peak_process_rss_bytes"), dict(
+            measured=total.get("rss_measured"),
+            commands=total.get("commands"),
+            scope=scope,
+        )
+
+    def resolve(output):
+        matches = native.get(output, [])
+        if len(matches) == 1:
+            return aggregate(
+                matches[0].get("inclusive", {}), "Target and prerequisites"
+            )
+        unknown = (None, dict(measured=None, commands=None, scope="Unavailable"))
+        if matches or len(owners.get(output, [])) != 1:
+            return unknown
+        todo = list(owners[output])
+        visited, records = set(), set()
+        count = 0
+        while todo:
+            node = todo.pop()
+            if node in visited:
+                continue
+            visited.add(node)
+            command = commands[node]
+            todo.extend(command["dependencies"])
+            if command["rule"] == "phony":
+                continue
+            count += 1
+            candidates = {
+                i for o in command["outputs"] for i in measured_owners.get(o, [])
+            }
+            if len(candidates) > 1 or any(
+                len(owners[o]) != 1 for o in command["outputs"]
+            ):
+                return unknown
+            records.update(candidates)
+        values = [
+            measurements[i]["peak_process_rss_bytes"]
+            for i in records
+            if measurements[i].get("peak_process_rss_bytes") is not None
+        ]
+        return max(values, default=None), dict(
+            measured=len(values), commands=count, scope="Recorded dependency commands"
+        )
+
+    return resolve
+
+
 def records(metrics: dict) -> list[dict[str, Any]]:
     """Keep whole-output identities; labels and backend IDs are never keys."""
     result: list[dict[str, Any]] = []
+    memory = target_memory(metrics)
     extensions = {r["path"] for r in metrics.get("extensions", [])}
     for r in metrics.get("extensions", []):
+        rss, coverage = memory(r["path"])
         result.append(
             dict(
                 outputs=[r["path"]],
@@ -32,6 +106,8 @@ def records(metrics: dict) -> list[dict[str, Any]]:
                 size=r.get("file_size_mb") * 1024**2
                 if r.get("file_size_mb") is not None
                 else None,
+                rss=rss,
+                rss_coverage=coverage,
                 kind="Extension",
                 timing="Cumulative command duration",
             )
@@ -45,6 +121,12 @@ def records(metrics: dict) -> list[dict[str, Any]]:
                 name=r["name"],
                 duration=r.get("inclusive", {}).get("duration_s"),
                 size=r.get("size_bytes"),
+                rss=r.get("inclusive", {}).get("peak_process_rss_bytes"),
+                rss_coverage=dict(
+                    measured=r.get("inclusive", {}).get("rss_measured"),
+                    commands=r.get("inclusive", {}).get("commands"),
+                    scope="Target and prerequisites",
+                ),
                 kind="Native target",
                 timing="Cumulative command duration",
             )
@@ -60,6 +142,12 @@ def records(metrics: dict) -> list[dict[str, Any]]:
                 name=r["name"],
                 duration=r.get("duration"),
                 size=r.get("size_bytes"),
+                rss=r.get("peak_process_rss_bytes"),
+                rss_coverage=dict(
+                    measured=int(r.get("peak_process_rss_bytes") is not None),
+                    commands=1,
+                    scope="Single command",
+                ),
                 kind="Command",
                 timing="Command duration",
             )
@@ -207,9 +295,14 @@ def make_model(metadata, results):
             reasons.insert(0, "Changed inputs feed this target")
         status = "added" if a is None else "removed" if b is None else "matched"
         values = {}
-        for field in ("duration", "size"):
+        for field in ("duration", "rss", "size"):
             before, after = (
-                r.get(field) if r is not None else 0 if paired else None for r in (a, b)
+                r.get(field)
+                if r is not None
+                else 0
+                if paired and field != "rss"
+                else None
+                for r in (a, b)
             )
             values[field] = change(before, after)
             if not paired:
@@ -225,6 +318,10 @@ def make_model(metadata, results):
                 reasons=reasons,
                 inputs=inputs,
                 evidence=evidence,
+                rss_coverage={
+                    side: (r or {}).get("rss_coverage")
+                    for side, r in (("base", a), ("head", b))
+                },
                 **values,
             )
         )
@@ -235,12 +332,12 @@ def make_model(metadata, results):
     if modules:
         candidates = modules
     # Rank independently in physical units. Do not invent a combined risk score.
-    for field in ("size", "duration", "size", "duration"):
+    for field in ("size", "rss", "duration", "size", "rss", "duration"):
         choices = [
             r
             for r in candidates
             if r not in findings
-            and abs(r[field]["delta"] or 0) >= (1 if field == "size" else 1)
+            and abs(r[field]["delta"] or 0) >= (1024**2 if field == "rss" else 1)
         ]
         if choices and len(findings) < 3:
             findings.append(max(choices, key=lambda r: abs(r[field]["delta"])))

@@ -30,12 +30,21 @@ details > summary { cursor: pointer; }
 """
 
 
-def page(title: str, body: str, *, extra_css: str = "") -> str:
+def page(
+    title: str,
+    body: str,
+    *,
+    extra_css: str = "",
+    article_class: str = "",
+    show_title: bool = True,
+) -> str:
     return (
         f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{escape(title)}</title><style>{STYLE}{extra_css}</style></head>"
-        f"<body><article><h1>{escape(title)}</h1>{body}</article>"
+        f'<body><article class="{escape(article_class, quote=True)}">'
+        + (f"<h1>{escape(title)}</h1>" if show_title else "")
+        + f"{body}</article>"
         '<script src="assets/tablesort.js"></script>'
         '<script src="assets/report-tables.js"></script></body></html>'
     )
@@ -268,11 +277,16 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             model,
             render_wheels(destination, results, comparable=model["wheel_comparable"]),
         ),
-        extra_css=assets.joinpath("pr-comparison.css").read_text(),
+        extra_css=assets.joinpath("report.css").read_text()
+        + assets.joinpath("pr-comparison.css").read_text(),
+        article_class="md-typeset pr-comparison",
+        show_title=False,
     )
-    html = html.replace(f"<h1>{escape(title)}</h1>", "", 1)
     html = html.replace(
         "</body>", '<script src="assets/pr-comparison.js"></script></body>'
+    )
+    (destination / "assets/logo.svg").write_bytes(
+        assets.joinpath("logo.svg").read_bytes()
     )
     (destination / "assets/pr-comparison.js").write_text(
         assets.joinpath("pr-comparison.js").read_text()

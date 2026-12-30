@@ -65,7 +65,26 @@ def comparison_fixture():
                     file_size_mb=2.258,
                 )
             ],
-            targets=[dict(name="fft.o", outputs=["fft.o"], duration=110, cpu_s=110)]
+            native_targets=[
+                dict(
+                    name="pyduccfft",
+                    outputs=[module],
+                    inclusive=dict(
+                        peak_process_rss_bytes=1556 * 1024**2,
+                        rss_measured=2,
+                        commands=2,
+                    ),
+                )
+            ],
+            targets=[
+                dict(
+                    name="fft.o",
+                    outputs=["fft.o"],
+                    duration=110,
+                    cpu_s=110,
+                    peak_process_rss_bytes=1556 * 1024**2,
+                )
+            ]
             + [
                 dict(
                     name=f"unrelated-{i}.o",
@@ -82,5 +101,11 @@ def comparison_fixture():
     head["metrics"].update(duration=645, cpu_s=2084, wheel_size_bytes=40800000)
     head["metrics"]["extensions"][0].update(cumulative_time=196.1, file_size_mb=3.658)
     head["metrics"]["targets"][0].update(duration=192.1, cpu_s=192.1)
+    # Illustrative memory values exercise a substantial compiler-memory change.
+    head["metrics"]["peak_process_rss_bytes"] = 2800 * 1024**2
+    head["metrics"]["targets"][0]["peak_process_rss_bytes"] = 2800 * 1024**2
+    head["metrics"]["native_targets"][0]["inclusive"]["peak_process_rss_bytes"] = (
+        2800 * 1024**2
+    )
     head["metrics"]["targets"][2].update(duration=20, cpu_s=20)
     return metadata, dict(base=base, head=head)

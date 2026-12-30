@@ -5,13 +5,14 @@ import json
 from pathlib import Path
 
 
-def value(number, scale=1, unit="", signed=False):
+def value(number, scale=1, unit="", signed=False, *, precision=None):
     if number is None:
         return "Unavailable"
     n = number / scale
-    precision = 0 if unit == "MiB" and scale == 1024**2 and abs(n) >= 100 else 1
-    if n and abs(n) < 0.1:
-        precision = min(4, max(2, len(str(int(1 / abs(n)))) + 1))
+    if precision is None:
+        precision = 0 if unit == "MiB" and scale == 1024**2 and abs(n) >= 100 else 1
+        if n and abs(n) < 0.1:
+            precision = min(4, max(2, len(str(int(1 / abs(n)))) + 1))
     return (
         f"{n:+.{precision}f}" + (f" {unit}" if unit else "")
         if signed
@@ -19,8 +20,8 @@ def value(number, scale=1, unit="", signed=False):
     )
 
 
-def delta(metric, scale=1, unit=""):
-    text = value(metric["delta"], scale, unit, True)
+def delta(metric, scale=1, unit="", *, precision=None):
+    text = value(metric["delta"], scale, unit, True, precision=precision)
     if metric["percent"] is not None:
         text += f" ({metric['percent']:+.1f}%)"
     elif metric["delta"] is not None and metric["base"] == 0:
@@ -28,12 +29,12 @@ def delta(metric, scale=1, unit=""):
     return text
 
 
-def metric_bar(metric, maximum, scale, unit):
+def metric_bar(metric, maximum, scale, unit, *, precision=None):
     d = metric["delta"]
     width = 0 if d is None or not maximum else min(50, abs(d) / maximum * 50)
     start = 50 - width if d is not None and d < 0 else 50
     color = "decrease" if d is not None and d < 0 else "increase"
-    return f'<span class="delta-text">{delta(metric, scale, unit)}</span><span class="delta-track" aria-hidden="true"><i class="{color}" style="left:{start:.3f}%;width:{width:.3f}%"></i></span>'
+    return f'<span class="delta-text">{delta(metric, scale, unit, precision=precision)}</span><span class="delta-track" aria-hidden="true"><i class="{color}" style="left:{start:.3f}%;width:{width:.3f}%"></i></span>'
 
 
 def row_html(row, maxima, labels, focused):
@@ -48,12 +49,26 @@ def row_html(row, maxima, labels, focused):
     detail += f"</summary><p>{escape(row['timing'])}; extension totals overlap through shared dependencies and must not be summed.</p><dl>"
     for key, title, scale, unit in (
         ("duration", "Duration", 1, "s"),
+        ("rss", "Measured peak RSS", 1024**2, "MiB"),
         ("size", "Build-tree size", 1024**2, "MiB"),
     ):
         for side, label in zip(("base", "head"), labels):
-            detail += f"<dt>{escape(label)} · {title}</dt><dd>{value(row[key][side], scale, unit)}</dd>"
+            detail += f"<dt>{escape(label)} · {title}</dt><dd>{value(row[key][side], scale, unit, precision=0 if key == 'rss' else None)}</dd>"
+    detail += "</dl><p>RSS is the largest measured process peak, not the sum or simultaneous memory use.</p><ul>"
+    for side, label in zip(("base", "head"), labels):
+        coverage = row["rss_coverage"].get(side)
+        if coverage is not None:
+            measured, count = coverage["measured"], coverage["commands"]
+            counts = (
+                f"{measured} of {count} commands measured"
+                if measured is not None and count is not None
+                else "measurement coverage unavailable"
+            )
+            detail += (
+                f"<li>{escape(label)}: {escape(coverage['scope'])}; {counts}.</li>"
+            )
     detail += (
-        "</dl><p>Output paths</p><ul>"
+        "</ul><p>Output paths</p><ul>"
         + "".join(f"<li><code>{escape(p)}</code></li>" for p in outputs)
         + "</ul>"
     )
@@ -76,13 +91,35 @@ def row_html(row, maxima, labels, focused):
     detail += "</details>"
     reasons = "; ".join(row["reasons"]) or "No recorded PR link"
     hidden = " hidden" if focused and not row["affected"] else ""
+    cells = []
+    for key, scale, unit, metric in (
+        ("duration", 1, "s", "time"),
+        ("rss", 1024**2, "MiB", "memory"),
+        ("size", 1024**2, "MiB", "size"),
+    ):
+        sort = abs(row[key]["delta"]) if row[key]["delta"] is not None else ""
+        content = metric_bar(
+            row[key], maxima[key], scale, unit, precision=0 if key == "rss" else None
+        )
+        if key == "rss":
+            current = value(row[key]["head"], scale, unit, precision=0)
+            coverage = [c for c in row["rss_coverage"].values() if c is not None]
+            partial = any(
+                c["measured"] is None
+                or c["commands"] is None
+                or c["measured"] < c["commands"]
+                for c in coverage
+            )
+            content = f'<strong class="metric-current">{current}</strong>' + content
+            if partial and any(row[key][side] is not None for side in ("base", "head")):
+                content += '<small class="coverage-note">Partial coverage</small>'
+        cells.append(
+            f'<td class="comparison-metric report-metric--{metric}" data-sort="{sort}">{content}</td>'
+        )
     return (
         f'<tr data-affected="{str(row["affected"]).lower()}" data-search="{escape(" ".join(outputs + [row["name"]]), quote=True)}"{hidden}>'
         f'<td data-sort="{escape(row["name"], quote=True)}">{detail}<small>{escape(reasons)}</small></td>'
-        + "".join(
-            f'<td data-sort="{abs(row[key]["delta"]) if row[key]["delta"] is not None else ""}">{metric_bar(row[key], maxima[key], scale, unit)}</td>'
-            for key, scale, unit in (("duration", 1, "s"), ("size", 1024**2, "MiB"))
-        )
+        + "".join(cells)
         + "</tr>"
     )
 
@@ -90,7 +127,7 @@ def row_html(row, maxima, labels, focused):
 def render(metadata, results, model, wheel_html=None):
     labels = model["labels"]
     title = metadata["title"]
-    body = '<header class="comparison-header"><p class="eyebrow">Build Anatomy · PR comparison</p>'
+    body = '<header class="comparison-header"><p class="eyebrow"><img src="assets/logo.svg" alt="" width="30" height="30">Build Anatomy · PR comparison</p>'
     body += f'<h1><a href="{escape(metadata["pr_url"], quote=True)}">{escape(metadata["repository"])} #{metadata["pr"]}</a> · {escape(title)}</h1>'
     body += f'<p>{escape(metadata["architecture"])} · {"Complete" if model["paired"] else "Partial / single build"}</p><nav aria-label="Compared revisions">'
     for side, label in zip(("base", "head"), labels):
@@ -116,33 +153,43 @@ def render(metadata, results, model, wheel_html=None):
         body += '<p class="fine-print">Legacy revision model: merge-base versus raw PR head.</p>'
     body += '<section aria-labelledby="whole-build"><h2 id="whole-build">Whole-build summary</h2><div class="metric-cards">'
     for card in model["cards"]:
-        body += f'<div class="metric-card"><h3>{card["title"]}</h3><strong>{value(card["head"], card["scale"], card["unit"])}</strong><p>{delta(card, card["scale"], card["unit"])}</p><small>{escape(labels[0])}: {value(card["base"], card["scale"], card["unit"])}</small></div>'
+        metric = (
+            "memory"
+            if card["key"] == "peak_process_rss_bytes"
+            else "size"
+            if card["key"] == "wheel_size_bytes"
+            else "time"
+        )
+        digits = 0 if metric == "memory" else None
+        body += f'<div class="report-card report-card--{metric} metric-card"><h3>{card["title"]}</h3><strong>{value(card["head"], card["scale"], card["unit"], precision=digits)}</strong><p>{delta(card, card["scale"], card["unit"], precision=digits)}</p><small>{escape(labels[0])}: {value(card["base"], card["scale"], card["unit"], precision=digits)}</small></div>'
     body += '</div><p class="fine-print">One measurement per revision: small timing differences may be noise. Positive changes mean an increase. CPU covers measured compiler/linker invocations; RSS is the largest per-command process peak, not simultaneous memory use.</p></section>'
     body += '<section aria-labelledby="findings"><h2 id="findings">Key findings</h2>'
     if model["findings"]:
-        body += '<ul class="findings">'
+        body += '<div class="findings-panel admonition info"><ul class="findings">'
         for row in model["findings"]:
             body += f"<li><strong>{escape(row['name'])}</strong>"
             if row["size"]["delta"]:
                 body += f" · Build-tree size: <strong>{delta(row['size'], 1024**2, 'MiB')}</strong>."
             if abs(row["duration"]["delta"] or 0) >= 1:
                 body += f" Observed {row['timing'].lower()}: <strong>{delta(row['duration'], 1, 's')}</strong>."
+            if abs(row["rss"]["delta"] or 0) >= 1024**2:
+                body += f" Observed peak RSS: <strong>{delta(row['rss'], 1024**2, 'MiB', precision=0)}</strong>."
             body += " " + escape("; ".join(row["reasons"])) + ".</li>"
-        body += "</ul>"
+        body += "</ul></div>"
     else:
-        body += "<p>No evidence-backed size or timing finding is available for this pair. Whole-build changes may still exist; inspect coverage below.</p>"
+        body += "<p>No evidence-backed size, timing or memory finding is available for this pair. Whole-build changes may still exist; inspect coverage below.</p>"
     body += '</section><section aria-labelledby="affected-targets"><h2 id="affected-targets">Affected targets</h2>'
     focused = model["impact"]["status"] != "unavailable"
-    body += '<p class="fine-print">Sort by absolute change to see increases and decreases together. Each metric has its own bar scale and common zero. Findings omit timing changes below 1 second; all rows remain available here and in the JSON.</p>'
+    body += '<p class="fine-print">Sort by absolute change to see increases and decreases together. Each metric has its own bar scale and common zero. RSS shows the candidate value and the change in measured peak; coverage can differ between revisions. Findings omit timing changes below 1 second; all rows remain available here and in the JSON.</p>'
     body += '<div class="comparison-controls"><label>Search targets <input id="target-search" type="search"></label><div><label for="target-view">View</label><select id="target-view">'
     if focused:
         body += '<option value="affected">Evidence-backed targets</option>'
     body += '<option value="all">All targets</option></select></div></div><p id="target-count" role="status" aria-live="polite"></p>'
     maxima = {
         key: max((abs(r[key]["delta"] or 0) for r in model["rows"]), default=0)
-        for key in ("duration", "size")
+        for key in ("duration", "rss", "size")
     }
-    body += '<div class="scroll" tabindex="0" role="region" aria-label="Target changes"><table id="pr-targets"><thead><tr><th scope="col">Target and evidence</th><th scope="col" data-sort-method="report-number">Duration change (s)</th><th scope="col" data-sort-method="report-number">Build-tree size change (MiB)</th></tr></thead><tbody>'
+    body += '<div class="scroll" tabindex="0" role="region" aria-label="Target changes"><table id="pr-targets"><thead><tr><th scope="col">Target and evidence</th><th scope="col" class="report-metric--time" data-sort-method="report-number">Duration change (s)</th><th scope="col" class="report-metric--memory" data-sort-method="report-number">Peak RSS / change (MiB)</th><th scope="col" class="report-metric--size" data-sort-method="report-number">Build-tree size change (MiB)</th></tr></thead><tbody>'
     body += "".join(row_html(row, maxima, labels, focused) for row in model["rows"])
     body += "</tbody></table></div></section>"
     body += (
