@@ -76,8 +76,7 @@ p {
   font-size: 0.75rem;
 }
 .digest {
-  white-space: nowrap;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
 }
 .size-summary {
   font-size: 0.9rem;

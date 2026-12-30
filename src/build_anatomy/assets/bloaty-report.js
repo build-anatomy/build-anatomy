@@ -120,6 +120,8 @@
         grid.dataset.sortableReady = "true";
         wrapper.className = "bloaty-scroll";
         wrapper.tabIndex = 0;
+        wrapper.setAttribute("role", "region");
+        wrapper.setAttribute("aria-label", `${columns[0][1]} table`);
         for (const [key, label] of columns) {
           const th = element("th"),
             button = element("button", label);
@@ -139,6 +141,8 @@
             sort = key;
             page = 0;
             draw();
+            // Sorting replaces the header. Preserve its keyboard position.
+            container.querySelector("th[aria-sort] button").focus();
           };
           th.append(button);
           heading.append(th);

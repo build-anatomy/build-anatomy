@@ -119,6 +119,8 @@
       prefix = row.components;
       page = 0;
       render();
+      // The activating button was replaced; move focus into the new directory.
+      $("breadcrumbs").querySelector('[aria-current="location"]').focus();
     };
     return button;
   }
@@ -181,6 +183,11 @@
         sortKey = key;
         page = 0;
         table();
+        $("table-head")
+          .querySelector(
+            'th[aria-sort="ascending"] button, th[aria-sort="descending"] button',
+          )
+          .focus();
       };
       th.append(button);
       head.append(th);
@@ -323,6 +330,7 @@
         prefix = prefix.slice(0, i);
         page = 0;
         render();
+        $("breadcrumbs").querySelector('[aria-current="location"]').focus();
       };
       crumbs.push(button);
     }

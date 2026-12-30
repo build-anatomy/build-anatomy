@@ -90,6 +90,9 @@ jobs:
       - name: Install browser
         run: pixi run -e browser-tests python -m playwright install --with-deps chromium
 
+      - name: Accessibility checks for generated reports
+        run: pixi run -e browser-tests test-accessibility
+
       - name: Test interactive report
         run: pixi run -e browser-tests test-browser
 

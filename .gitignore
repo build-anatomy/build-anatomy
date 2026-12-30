@@ -35,3 +35,6 @@ htmlcov/
 
 # OS
 .DS_Store
+
+# Downloaded test-only assets
+.cache/

@@ -183,7 +183,11 @@ def generate_timeline_image(
     add(
         root,
         "desc",
-        "Elapsed time by execution lane. Hover over a bar for its full target and duration. Download trace.json for Perfetto.",
+        "Build commands plotted against elapsed time in seconds, with one row per "
+        "execution lane. Bar widths show command durations; bars that overlap "
+        "horizontally ran concurrently. Colors group commands by project component. "
+        "Each bar has a title containing its full target name and duration. "
+        "The trace.json download provides the underlying timing data for Perfetto.",
         id="timeline-description",
     )
     add(root, "rect", x=0, y=0, width="100%", height="100%", fill="#ffffff", rx=6)

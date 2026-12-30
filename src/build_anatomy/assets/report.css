@@ -18,7 +18,7 @@
 .md-grid { max-width: 90rem; }
 
 .md-main {
-  background: linear-gradient(#f8faff, #fff 30rem);
+  background: #f8faff;
 }
 
 .md-typeset h1 { color: #23375c; }
@@ -279,3 +279,9 @@ th[aria-sort] .report-sort-indicator { opacity: 1; }
    bounded table those margins create overflow even when all columns fit. */
 .native-target-scroll .md-typeset__scrollwrap { margin: .75rem 0; }
 .native-target-scroll .md-typeset__table { display: block; padding: 0; }
+
+/* A fixed report palette has no user-facing radio choice. Keep its hidden
+   theme state out of keyboard navigation as well as the accessibility tree. */
+.md-header__option .md-option[aria-hidden="true"] { display: none; }
+/* The theme's active indigo is too pale against its tinted navigation pill. */
+.md-nav.md-nav--primary .md-nav__item .md-nav__link--active { color: var(--report-accent); }
