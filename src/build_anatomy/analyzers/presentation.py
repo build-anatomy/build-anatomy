@@ -49,19 +49,33 @@ def render_panel(model: dict | None) -> str:
         .replace("&", "\\u0026")
     )
     assets = files("build_anatomy").joinpath("assets")
-    notes = []
+    cards = []
     for group in model["groups"]:
         c = group["coverage"]
-        notes.append(
-            f"<p>{escape(group['name'])}: {c['analyzed_files']}/{c['candidate_files']} binaries analyzed · {c['analyzed_bytes'] / 1e6:.1f}/{c['candidate_bytes'] / 1e6:.1f} MB of candidate inputs · {c['failed_files']} failed · {c['skipped_files']} skipped · {c['unavailable_files']} unavailable.</p>"
+        problems = " · ".join(
+            f"{c[key + '_files']} {key}"
+            for key in ("failed", "skipped", "unavailable")
+            if c[key + "_files"]
+        )
+        cards.append(
+            f'<div class="report-card report-card--size">'
+            f'<span class="report-card-label">{escape(group["name"])}</span>'
+            f'<strong class="report-card-value">{c["analyzed_files"]} / {c["candidate_files"]} binaries analyzed</strong>'
+            f'<span class="report-card-context">{c["analyzed_bytes"] / 1e6:.1f} / {c["candidate_bytes"] / 1e6:.1f} MB of candidate inputs</span>'
+            + (
+                f'<span class="report-card-context">{problems}</span>'
+                if problems
+                else ""
+            )
+            + "</div>"
         )
     return f"""<section id="bloaty-analysis" class="bloaty-panel">
 <style>{assets.joinpath("bloaty-report.css").read_text()}</style>
-<h2>Coverage</h2>{"".join(notes)}
+<h2>Coverage</h2><div class="bloaty-coverage">{"".join(cards)}</div>
 <p>Bloaty attributes binary content to ELF sections such as code, constants and debug information. File bytes describe ELF content on disk. VM bytes describe address-space contributions, not runtime memory use. These are alternative views and should not be added together.</p>
-<div class="bloaty-controls"><label>ELF metric <select data-elf="metric"><option value="file_bytes">File size (kB)</option><option value="vm_bytes">VM size (kB)</option></select></label><label>Find binary <input type="search" data-elf="filter"></label></div>
+<div class="bloaty-controls"><label>Find binary <input type="search" data-elf="filter"></label></div>
 <div data-elf="binaries"></div>
-<h3 data-elf="selected">Section breakdown</h3><p data-elf="note"></p><div data-elf="sections"></div>
+<h3 data-elf="selected">Section breakdown</h3><p class="bloaty-path"><code data-elf="path"></code></p><p class="bloaty-note" data-elf="note"></p><div data-elf="sections"></div>
 <div data-elf="symbols"></div>
 <script type="application/json" id="bloaty-data">{payload}</script>
 </section>"""

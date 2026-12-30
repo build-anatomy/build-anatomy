@@ -30,21 +30,22 @@
             : a.path.localeCompare(b.path);
       })[0]?.id;
     }
-    let metric = "file_bytes",
-      selected =
-        largest(data.records.filter((r) => r.sections.status === "ok")) ??
-        data.records[0]?.id;
+    let selected =
+      largest(data.records.filter((r) => r.sections.status === "ok")) ??
+      data.records[0]?.id;
     function table(container, rows, columns, selectRow) {
       const pageSize = selectRow ? 12 : 20;
       let page = 0,
-        sort = columns[1]?.[0] || "label",
+        sort = selectRow ? "file_bytes" : columns[1]?.[0] || "label",
         descending = true;
       function draw() {
         const sorted = [...rows].sort((a, b) => {
-          const x =
-            sort === "label" || sort === "status" ? a[sort] : B(a[sort]);
-          const y =
-            sort === "label" || sort === "status" ? b[sort] : B(b[sort]);
+          const x = ["label", "status", "stage"].includes(sort)
+            ? a[sort]
+            : B(a[sort]);
+          const y = ["label", "status", "stage"].includes(sort)
+            ? b[sort]
+            : B(b[sort]);
           return (
             (descending ? -1 : 1) * (x < y ? -1 : x > y ? 1 : 0) ||
             a.label.localeCompare(b.label)
@@ -55,16 +56,21 @@
           head = element("thead"),
           heading = element("tr"),
           body = element("tbody");
+        // Reuse report table styling, but keep sorting here: pagination and
+        // exact byte values must be sorted together, not just the visible rows.
+        grid.dataset.reportTable = "true";
+        grid.dataset.sortableReady = "true";
         wrapper.className = "bloaty-scroll";
         wrapper.tabIndex = 0;
         for (const [key, label] of columns) {
           const th = element("th"),
             button = element("button", label);
           th.scope = "col";
-          th.setAttribute(
-            "aria-sort",
-            key === sort ? (descending ? "descending" : "ascending") : "none",
-          );
+          if (key === sort)
+            th.setAttribute(
+              "aria-sort",
+              descending ? "descending" : "ascending",
+            );
           button.onclick = () => {
             descending = sort === key ? !descending : key !== "label";
             sort = key;
@@ -83,9 +89,11 @@
             const td = element("td");
             if (key === "label" && selectRow) {
               const button = element("button", row.label);
+              button.className = "bloaty-binary";
+              button.title = row.label;
               button.onclick = () => selectRow(row.id);
               td.append(button);
-            } else if (key === "label" || key === "status")
+            } else if (["label", "status", "stage"].includes(key))
               td.textContent = row[key];
             else {
               td.textContent = row[key] === null ? "—" : number(row[key]);
@@ -134,20 +142,21 @@
       $("symbols").replaceChildren();
       if (!record) {
         $("selected").textContent = "No selected binaries";
+        $("path").textContent = "";
         $("note").textContent = "No supported candidates were selected.";
         return;
       }
       const result = record.sections;
-      $("selected").textContent = `${record.stage}: ${record.path}`;
+      $("selected").textContent = "Section breakdown";
+      $("path").textContent = record.path;
       $("note").textContent =
+        (data.groups.length > 1 ? `${record.stage} · ` : "") +
         `${result.status}${result.reason ? ": " + result.reason : ""} · Bloaty ${result.tool.version || "unknown version"}`;
       if (result.status === "ok")
         table($("sections"), result.rows, [
           ["label", "Section"],
-          [
-            metric,
-            `${metric === "file_bytes" ? "File size (kB)" : "VM size (kB)"}`,
-          ],
+          ["file_bytes", "File size (kB)"],
+          ["vm_bytes", "VM size (kB)"],
         ]);
       if (record.symbols) {
         $("symbols").append(
@@ -162,10 +171,8 @@
         if (record.symbols.status === "ok")
           table(target, record.symbols.rows, [
             ["label", "Symbol / bucket"],
-            [
-              metric,
-              `${metric === "file_bytes" ? "File size (kB)" : "VM size (kB)"}`,
-            ],
+            ["file_bytes", "File size (kB)"],
+            ["vm_bytes", "VM size (kB)"],
           ]);
         else
           target.textContent = `${record.symbols.status}: ${record.symbols.reason}`;
@@ -184,7 +191,8 @@
         )
         .map((r) => ({
           id: r.id,
-          label: r.path + " · " + r.stage,
+          label: r.path,
+          stage: r.stage,
           status:
             r.sections.status +
             (r.sections.reason ? ": " + r.sections.reason : ""),
@@ -199,6 +207,7 @@
         rows,
         [
           ["label", "Binary"],
+          ...(data.groups.length > 1 ? [["stage", "Stage"]] : []),
           ["file_bytes", "Input (kB)"],
           ["vm_bytes", "VM (kB)"],
           ["status", "Status"],
@@ -206,10 +215,6 @@
         choose,
       );
     }
-    $("metric").onchange = () => {
-      metric = $("metric").value;
-      details();
-    };
     $("filter").oninput = inventory;
     const hashId = window.location.hash.match(/^#binary-(\d+)$/)?.[1];
     if (hashId && data.records.some((r) => r.id === hashId)) selected = hashId;

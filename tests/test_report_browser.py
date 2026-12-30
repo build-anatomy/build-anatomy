@@ -1111,11 +1111,13 @@ def test_elf_page_survives_instant_navigation(browser, tmp_path):
             expect(page.locator('[data-elf="sections"]')).to_contain_text(
                 "</script><img"
             )
-            page.get_by_label("ELF metric").select_option("vm_bytes")
+            page.locator('[data-elf="sections"]').get_by_role(
+                "button", name="VM size (kB)", exact=True
+            ).click()
             expect(page.locator('[data-elf="sections"]')).to_contain_text(".bss")
             page.get_by_role("link", name="Summary", exact=True).first.click()
         page.goto(url + "/binary_sizes.html#binary-0")
-        expect(page.locator('[data-elf="selected"]')).to_contain_text(hostile)
+        expect(page.locator('[data-elf="path"]')).to_have_text(hostile)
         assert page.locator("#bloaty-analysis img").count() == 0
         page.set_viewport_size({"width": 390, "height": 950})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
