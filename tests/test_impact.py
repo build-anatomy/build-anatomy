@@ -262,3 +262,93 @@ def test_focused_matching_across_python_tags_preserves_evidence(tmp_path):
     assert "+1.0 (+33.3%)" in text
     assert "lib/common.h" in text
     assert old in impact["sides"]["base"]["outputs"]
+
+
+def test_configuration_candidates_do_not_swamp_dependency_evidence(tmp_path):
+    index = fixture_index(tmp_path)
+    diff = (
+        changes("meson.build")
+        + changes("subprojects/meson.build")
+        + changes("lib/common.h")
+    )
+    result = comparison_impact(
+        {"changed_files": diff}, {"impact_index": index}, {"impact_index": index}
+    )
+    side = result["sides"]["head"]
+    assert set(side["outputs"]) == {"a.o", "b.o", "lib.a", "module.so"}
+    assert "unrelated.o" in side["candidates"]
+    assert side["outputs"]["a.o"]["direct_inputs"] == ["lib/common.h"]
+    assert side["outputs"]["module.so"]["direct_inputs"] == []
+    only = comparison_impact(
+        {"changed_files": changes("meson.build")},
+        {"impact_index": index},
+        {"impact_index": index},
+    )
+    assert not only["sides"]["head"]["outputs"]
+
+
+def test_observed_global_flags_order_roots_and_missing_arguments(tmp_path):
+    from build_anatomy.buildsystems import read_metadata
+    from build_anatomy.impact_signatures import action_settings
+    from build_anatomy.impact import observed_changes
+
+    indices = []
+    for side in ("base", "head"):
+        root = tmp_path / side
+        index = fixture_index(root)
+        metadata = read_metadata(root / "build")
+        records = [
+            dict(
+                output=f"{stem}.o",
+                directory=str(root / "build"),
+                arguments=[
+                    "g++",
+                    "-Ifirst",
+                    "-Isecond",
+                    "-DVALUE=1",
+                    "-c",
+                    str(root / "source/lib/a.cpp"),
+                    "-o",
+                    f"{stem}.o",
+                ],
+            )
+            for stem in ("a", "b", "unrelated")
+        ]
+        settings = action_settings(
+            root / "build", metadata, {"compile_commands": records}
+        )
+        for cmd in index["commands"]:
+            cmd["settings"] = settings.get(cmd["outputs"][0])
+        indices.append(index)
+    assert indices[0] == indices[1]
+    result, _ = observed_changes(*indices)
+    assert not result["head"]
+    for cmd in indices[1]["commands"]:
+        if cmd["settings"]:
+            cmd["settings"] = cmd["settings"] | {"arguments": "changed"}
+    result, _ = observed_changes(*indices)
+    assert {"a.o", "b.o", "unrelated.o", "module.so", "unrelated.so"} <= result[
+        "head"
+    ].keys()
+    records[0]["arguments"][1:3] = ["-Isecond", "-Ifirst"]
+    reordered = action_settings(root / "build", metadata, {"compile_commands": records})
+    assert reordered["a.o"] != settings["a.o"]
+    records[0]["arguments"] = ["g++", "@unavailable.rsp"]
+    assert (
+        action_settings(root / "build", metadata, {"compile_commands": records})["a.o"]
+        is None
+    )
+
+
+def test_removed_producer_and_ambiguous_outputs(tmp_path):
+    from build_anatomy.impact import observed_changes
+
+    old = fixture_index(tmp_path)
+    new = deepcopy(old)
+    new["commands"][0]["outputs"] = ["replacement.h"]
+    found, _ = observed_changes(old, new)
+    assert "Removed build output" in found["base"]["generated.h"]
+    assert "Changed build producer feeds this target" in found["head"]["module.so"]
+    new["commands"].append(deepcopy(new["commands"][1]))
+    _, notes = observed_changes(old, new)
+    assert any("Ambiguous" in note for note in notes)

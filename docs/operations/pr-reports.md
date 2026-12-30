@@ -129,3 +129,20 @@ pixi run python -m build_anatomy.ci.pr --repository numpy --pr NUMBER \
 An optional `GH_TOKEN` avoids the anonymous GitHub API rate limit. It is used by
 the host resolver and is not passed into the build containers. Build stdout is
 saved in each revision's `container.log`; the raw artifact preserves it on failure.
+
+### Interpreting affected targets
+
+The default selection uses changed source/header dependencies and observed
+changes to build outputs, inputs or comparable compiler/linker arguments.
+Generated outputs connect their producers to downstream consumers. Immediate
+recorded inputs are distinguished from transitive consumers; order-only and
+regeneration edges do not establish content influence. A compiler's header
+list is transitive include evidence, not an include-tree hierarchy.
+
+Build-definition changes without that evidence remain conservative candidates
+under **Possible configuration effects only**. A root `meson.build` edit alone
+does not put every compilation in the headline selection. Missing argument or
+dependency capture is reported as unknown, not proof that nothing changed.
+Arguments are compared in order after normalizing recorded source/build roots;
+unresolved response files and differing external paths limit that comparison.
+Public evidence contains fingerprints, not raw commands or private flag values.

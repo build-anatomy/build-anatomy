@@ -222,6 +222,6 @@ def analyze_observations(
         from .impact import build_impact_index
 
         report.impact_index = build_impact_index(
-            build_dir, ninja_build, report.extension_modules, metadata
+            build_dir, ninja_build, report.extension_modules, metadata, observations
         )
     return report

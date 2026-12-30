@@ -35,16 +35,41 @@ def render_impact(
         )
         for row in selected[side] + selected_extensions[side]:
             name = row["path"] if "path" in row else row["name"]
-            found = reasons.setdefault(name, {"inputs": set(), "configuration": set()})
+            found = reasons.setdefault(
+                name,
+                {
+                    "inputs": set(),
+                    "configuration": set(),
+                    "observed": set(),
+                    "direct_inputs": set(),
+                },
+            )
             for output in row.get("outputs", [name]):
                 for kind, paths in outputs.get(output, {}).items():
                     found[kind].update(paths)
-    body += "<p>Targets reachable from changed inputs in either revision, plus possible effects of changed build definitions. This is recorded native-build influence, not proof of performance causality or test coverage. Files without a recorded consumer are listed below.</p>"
+    body += "<p>Targets reachable from changed inputs in either revision, plus observed build input or argument changes. Configuration-only candidates are kept separately. This is recorded native-build influence, not proof of performance causality or test coverage. Files without a recorded consumer are listed below.</p>"
     body += f"<p><strong>{len(selected['base'])} base commands · {len(selected['head'])} head commands</strong> selected. A command with multiple outputs counts once. Removed generators and targets are retained.</p>"
     if impact["notes"]:
         body += '<details class="note warning"><summary>Coverage and configuration limits</summary><ul>'
         body += "".join(f"<li>{escape(note)}</li>" for note in impact["notes"])
         body += "</ul></details>"
+    possible = {
+        side: {
+            key: value
+            for key, value in result.get("candidates", {}).items()
+            if key not in result["outputs"]
+        }
+        for side, result in impact["sides"].items()
+    }
+    if any(possible.values()):
+        body += "<details><summary>Possible configuration effects only</summary><p>These candidates have no recorded input or observed build change connecting them to the PR.</p>"
+        for side, outputs in possible.items():
+            body += f"<details><summary>{escape(labels[0 if side == 'base' else 1])}: {len(outputs)} output candidates</summary><ul>"
+            body += (
+                "".join(f"<li>{target_label(path)}</li>" for path in sorted(outputs))
+                + "</ul></details>"
+            )
+        body += "</details>"
     if not any(selected.values()):
         body += '<p class="note">No measured commands were connected to this diff by the available index. This does not establish that the PR has no runtime or test impact.</p>'
     summary = {}

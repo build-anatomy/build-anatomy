@@ -204,11 +204,16 @@ def target_table(
                     set(evidence.get(a, {}).get(kind, []))
                     | set(evidence.get(b, {}).get(kind, []))
                 )
-                for kind in ("inputs", "configuration")
+                for kind in ("inputs", "configuration", "observed", "direct_inputs")
             }
             why = '<details class="impact-evidence"><summary>Why selected</summary>'
             for kind, description in (
-                ("inputs", "Changed input dependencies"),
+                (
+                    "inputs",
+                    "Changed input dependencies (including transitive consumers)",
+                ),
+                ("direct_inputs", "Inputs recorded on this command"),
+                ("observed", "Observed build changes"),
                 ("configuration", "Possible build-configuration effects"),
             ):
                 if grouped[kind]:
