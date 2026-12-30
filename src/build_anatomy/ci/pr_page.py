@@ -5,36 +5,7 @@ import json
 from pathlib import Path
 
 
-def value(number, scale=1, unit="", signed=False, *, precision=None):
-    if number is None:
-        return "Unavailable"
-    n = number / scale
-    if precision is None:
-        precision = 0 if unit == "MiB" and scale == 1024**2 and abs(n) >= 100 else 1
-        if n and abs(n) < 0.1:
-            precision = min(4, max(2, len(str(int(1 / abs(n)))) + 1))
-    return (
-        f"{n:+.{precision}f}" + (f" {unit}" if unit else "")
-        if signed
-        else f"{n:.{precision}f}" + (f" {unit}" if unit else "")
-    )
-
-
-def delta(metric, scale=1, unit="", *, precision=None):
-    text = value(metric["delta"], scale, unit, True, precision=precision)
-    if metric["percent"] is not None:
-        text += f" ({metric['percent']:+.1f}%)"
-    elif metric["delta"] is not None and metric["base"] == 0:
-        text += " (new)" if metric["head"] else " (unchanged)"
-    return text
-
-
-def metric_bar(metric, maximum, scale, unit, *, precision=None):
-    d = metric["delta"]
-    width = 0 if d is None or not maximum else min(50, abs(d) / maximum * 50)
-    start = 50 - width if d is not None and d < 0 else 50
-    color = "decrease" if d is not None and d < 0 else "increase"
-    return f'<span class="delta-text">{delta(metric, scale, unit, precision=precision)}</span><span class="delta-track" aria-hidden="true"><i class="{color}" style="left:{start:.3f}%;width:{width:.3f}%"></i></span>'
+from .comparison_page import value, delta, metric_bar, metric_cards
 
 
 def row_html(row, maxima, labels, focused):
@@ -155,16 +126,7 @@ def render(metadata, results, model, wheel_html=None):
     if not model["merged"]:
         body += '<p class="fine-print">Legacy revision model: merge-base versus raw PR head.</p>'
     body += '<section aria-labelledby="whole-build"><h2 id="whole-build">Whole-build summary</h2><div class="metric-cards">'
-    for card in model["cards"]:
-        metric = (
-            "memory"
-            if card["key"] == "peak_process_rss_bytes"
-            else "size"
-            if card["key"] == "wheel_size_bytes"
-            else "time"
-        )
-        digits = 0 if metric == "memory" else None
-        body += f'<div class="report-card report-card--{metric} metric-card"><h3>{card["title"]}</h3><strong>{value(card["head"], card["scale"], card["unit"], precision=digits)}</strong><p>{delta(card, card["scale"], card["unit"], precision=digits)}</p><small>{escape(labels[0])}: {value(card["base"], card["scale"], card["unit"], precision=digits)}</small></div>'
+    body += metric_cards(model["cards"], labels[0])
     body += '</div><p class="fine-print">One measurement per revision: small timing differences may be noise. Positive changes mean an increase. CPU covers measured compiler/linker invocations; RSS is the largest per-command process peak, not simultaneous memory use.</p></section>'
     body += '<section aria-labelledby="findings"><h2 id="findings">Key findings</h2>'
     if model["findings"]:
@@ -181,18 +143,18 @@ def render(metadata, results, model, wheel_html=None):
         body += "</ul></div>"
     else:
         body += "<p>No evidence-backed size, timing or memory finding is available for this pair. Whole-build changes may still exist; inspect coverage below.</p>"
-    body += '</section><section aria-labelledby="affected-targets"><h2 id="affected-targets">Affected targets</h2>'
+    body += '</section><section aria-labelledby="affected-targets" data-comparison-panel><h2 id="affected-targets">Affected targets</h2>'
     focused = model["impact"]["status"] != "unavailable"
     body += '<p class="fine-print">Sort by absolute change to see increases and decreases together. Each metric has its own bar scale and common zero. RSS shows the candidate value and the change in measured peak; coverage can differ between revisions. Findings omit timing changes below 1 second; all rows remain available here and in the JSON.</p>'
-    body += '<div class="comparison-controls"><label>Search targets <input id="target-search" type="search"></label><div><label for="target-view">View</label><select id="target-view">'
+    body += '<div class="comparison-controls"><label>Search targets <input id="target-search" data-comparison-search type="search"></label><div><label for="target-view">View</label><select id="target-view" data-comparison-view>'
     if focused:
         body += '<option value="affected">Evidence-backed targets</option>'
-    body += '<option value="all">All targets</option></select></div></div><p id="target-count" role="status" aria-live="polite"></p>'
+    body += '<option value="all">All targets</option></select></div></div><p id="target-count" data-comparison-count role="status" aria-live="polite"></p>'
     maxima = {
         key: max((abs(r[key]["delta"] or 0) for r in model["rows"]), default=0)
         for key in ("duration", "rss", "size")
     }
-    body += '<div class="scroll" tabindex="0" role="region" aria-label="Target changes"><table id="pr-targets"><thead><tr><th scope="col">Target and evidence</th><th scope="col" class="report-metric--time" data-sort-method="report-number">Duration change (s)</th><th scope="col" class="report-metric--memory" data-sort-method="report-number">Peak RSS / change (MiB)</th><th scope="col" class="report-metric--size" data-sort-method="report-number">Build-tree size change (MiB)</th></tr></thead><tbody>'
+    body += '<div class="scroll" tabindex="0" role="region" aria-label="Target changes"><table id="pr-targets" class="comparison-targets"><thead><tr><th scope="col">Target and evidence</th><th scope="col" class="report-metric--time" data-sort-method="report-number">Duration change (s)</th><th scope="col" class="report-metric--memory" data-sort-method="report-number">Peak RSS / change (MiB)</th><th scope="col" class="report-metric--size" data-sort-method="report-number">Build-tree size change (MiB)</th></tr></thead><tbody>'
     body += "".join(row_html(row, maxima, labels, focused) for row in model["rows"])
     body += "</tbody></table></div></section>"
     body += (

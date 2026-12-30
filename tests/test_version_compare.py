@@ -77,7 +77,7 @@ def documents():
     return base, dev
 
 
-def test_filter_either_build_and_sort_by_relative_magnitude():
+def test_filter_either_build_and_sort_by_signed_percentage():
     base = [
         target("slow.o", 500),
         target("increase.o", 10),
@@ -98,13 +98,13 @@ def test_filter_either_build_and_sort_by_relative_magnitude():
     assert [r["name"] for r in rows] == [
         "crosses.o",
         "increase.o",
-        "decrease.o",
         "slow.o",
         "boundary.o",
+        "decrease.o",
     ]
     assert unmatched == []
-    assert rows[2]["changes"]["duration"] == -80
-    assert rows[3]["flags"] == []
+    assert rows[4]["changes"]["duration"] == -80
+    assert rows[2]["flags"] == []
 
 
 def test_missing_values_zero_baselines_and_cpu_rss_flags():
@@ -165,15 +165,16 @@ def test_flags_require_matching_context_but_dependencies_are_explained():
 def test_comparison_has_labeled_versions_flags_and_no_small_targets(tmp_path):
     base, dev = documents()
     base["metadata"]["generated_at"] = "2026-12-26T14:00:00Z"
+    base["metadata"]["source"]["released_at"] = "2026-08-21T23:23:44Z"
     dev["metadata"]["artifact_created_at"] = "2026-12-27T15:00:00Z"
     summary = write_version_comparison(tmp_path, base, dev)
     assert summary["matched_targets"] == 2
     assert summary["flagged_targets"] == 2
     html = (tmp_path / "index.html").read_text()
+    assert 'Release date: <time datetime="2026-08-21"' in html
     assert 'Report generated: <time datetime="2026-12-26"' in html
     assert 'Report artifact created: <time datetime="2026-12-27"' in html
     assert "short.o" not in html
-    assert "change-increase" in html and "change-decrease" in html
     assert 'href="../release/index.html"' in html and 'href="../dev/index.html"' in html
     data = json.loads((tmp_path / "comparison.json").read_text())
     assert data["summary"] == summary
@@ -223,3 +224,32 @@ def test_backend_profiles_and_external_dependencies():
     _, notes = context(release, dev)
     assert any("External native dependencies differ" in n for n in notes)
     assert any("Pre-generated Cython" in n for n in notes)
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_aggregate_memory_matching_missing_and_ambiguous_outputs(native):
+    from build_anatomy.ci.version_page import aggregate_rows
+    from tests.pr_comparison_fixture import comparison_fixture
+
+    _, results = comparison_fixture()
+    base, dev = (results[side]["metrics"] for side in ("base", "head"))
+    if native:
+        for metrics in (base, dev):
+            metrics["extensions"] = []
+    rows, ambiguous = aggregate_rows(base, dev, native)
+    assert len(rows) == 1 and not ambiguous
+    assert rows[0]["metrics"]["rss"]["delta"] == 1244 * 1024**2
+    assert rows[0]["coverage"]["Development"]["measured"] == 2
+    # A renamed output is not paired by its label and has no invented zero RSS.
+    collection = "native_targets" if native else "extensions"
+    if native:
+        dev[collection][0]["outputs"] = ["renamed.so"]
+    else:
+        dev[collection][0]["path"] = "renamed.so"
+    rows, _ = aggregate_rows(base, dev, native)
+    assert {r["status"] for r in rows} == {"Added", "Removed"}
+    assert all(r["metrics"]["rss"]["delta"] is None for r in rows)
+    dev[collection].append(deepcopy(dev[collection][0]))
+    rows, ambiguous = aggregate_rows(base, dev, native)
+    assert ambiguous
+    assert all(r["status"] == "Removed" for r in rows)

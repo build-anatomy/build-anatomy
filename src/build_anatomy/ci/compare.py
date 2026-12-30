@@ -257,19 +257,16 @@ def copy_assets(destination: Path) -> None:
 
 
 def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
-    from importlib.resources import files
+    from .comparison_page import write_page
     from .comparison_model import make_model
     from .pr_page import render
     from .wheel_comparison import render_wheels
 
     destination.mkdir(parents=True, exist_ok=True)
-    copy_assets(destination)
     model = make_model(metadata, results)
-    assets = files("build_anatomy").joinpath("assets")
     title = f"{metadata['repository']} #{metadata['pr']} · {metadata['architecture']}"
-    # The shared page/table helpers still serve release/dev comparisons. The
-    # PR renderer owns its header and styles without changing those callers.
-    html = page(
+    write_page(
+        destination,
         title,
         render(
             metadata,
@@ -277,21 +274,7 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             model,
             render_wheels(destination, results, comparable=model["wheel_comparable"]),
         ),
-        extra_css=assets.joinpath("report.css").read_text()
-        + assets.joinpath("pr-comparison.css").read_text(),
-        article_class="md-typeset pr-comparison",
-        show_title=False,
     )
-    html = html.replace(
-        "</body>", '<script src="assets/pr-comparison.js"></script></body>'
-    )
-    (destination / "assets/logo.svg").write_bytes(
-        assets.joinpath("logo.svg").read_bytes()
-    )
-    (destination / "assets/pr-comparison.js").write_text(
-        assets.joinpath("pr-comparison.js").read_text()
-    )
-    (destination / "index.html").write_text(html)
     (destination / "impact.json").write_text(
         json.dumps(model["impact"], indent=2) + "\n"
     )

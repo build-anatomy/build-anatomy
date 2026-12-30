@@ -11,14 +11,27 @@ code, then repeat important measurements. One pair of runs has no error bars.
 
 When both versioned reports contain measurements, the publisher adds a
 **Compare release & dev** link to the project card. The comparison puts versions,
-source revisions and overall measurements side by side, with extension sizes
-included for meson-python reports.
+source revisions and overall measurements side by side. Summary cards show
+development values and changes from release; targets to review highlight the
+largest qualifying duration, CPU and RSS changes.
 
-The target table includes targets taking **at least 5 seconds in either build**,
-initially ordered by the **largest absolute percentage change in duration**.
-Both speedups and slowdowns therefore appear near the top. Added, removed, and
-renamed targets are listed separately, with no invented zero baseline. Missing
-measurements and zero baselines have no percentage change.
+The **Build commands** table includes commands taking **at least 5 seconds in either build**,
+initially ordered by the **largest percentage increase in duration**.
+Sorting retains the sign: descending puts increases first; ascending puts the
+largest decreases first. Search by full path,
+filter to flagged or added/removed commands, and expand a target for both
+versions’ values. Metric headings sort by signed percentage change. Added,
+removed and renamed targets remain distinct, with no invented zero baseline.
+Missing measurements and zero baselines have no percentage change.
+
+**Extension modules** (Python packages) or **Build targets** (native projects)
+show cumulative duration, peak RSS and output-size changes. These tables include
+all targets and also sort by signed percentage change. RSS cells show the
+development peak and its percentage change, without the absolute increase.
+RSS is the largest measured process
+peak across each target’s commands and prerequisites; expanded details include
+measurement coverage. Cumulative durations overlap across targets and must not
+be summed. Each metric’s bars use their own scale and a common zero.
 
 Changes of **20% or more** in duration, compiler CPU, or peak RSS are highlighted
 for review. These are attention flags, not statistical significance tests: each
