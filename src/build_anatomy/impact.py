@@ -111,6 +111,22 @@ def build_impact_index(
                 dependencies=sorted(deps),
                 rule=stmt.rule,
                 inputs=sorted({input_key(p, paths) for p in all_inputs}),
+                dependencies_complete=(
+                    not build.missing_dyndeps
+                    and (
+                        not (
+                            stmt.deps
+                            or stmt.depfile
+                            or any(
+                                Path(o).suffix in {".o", ".obj"} for o in stmt.outputs
+                            )
+                        )
+                        or all(
+                            captured.get("statuses", {}).get(o) == "VALID"
+                            for o in stmt.outputs
+                        )
+                    )
+                ),
                 explicit_inputs=[
                     input_key(p, paths) for p in stmt.inputs + stmt.implicit_deps
                 ],
@@ -361,6 +377,13 @@ def observed_changes(base, head):
                 ("inputs", "Recorded dependencies changed"),
                 ("explicit_inputs", "Compile/link inputs changed"),
             ):
+                if key == "inputs" and not (
+                    a.get("dependencies_complete") and b.get("dependencies_complete")
+                ):
+                    notes.append(
+                        "Incomplete discovered dependencies prevent comparing some header input sets."
+                    )
+                    continue
                 if [p for p in a[key] if not p.startswith("external:")] != [
                     p for p in b[key] if not p.startswith("external:")
                 ]:

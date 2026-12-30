@@ -330,11 +330,14 @@ def test_observed_global_flags_order_roots_and_missing_arguments(tmp_path):
     records[0]["arguments"][1:3] = ["-Isecond", "-Ifirst"]
     reordered = action_settings(root / "build", metadata, {"compile_commands": records})
     assert reordered["a.o"] != settings["a.o"]
-    records[0]["arguments"] = ["g++", "@unavailable.rsp"]
-    assert (
-        action_settings(root / "build", metadata, {"compile_commands": records})["a.o"]
-        is None
-    )
+    for response in ("@unavailable.rsp", "-Wl,@unavailable.rsp"):
+        records[0]["arguments"] = ["g++", response]
+        assert (
+            action_settings(root / "build", metadata, {"compile_commands": records})[
+                "a.o"
+            ]
+            is None
+        )
 
 
 def test_removed_producer_and_ambiguous_outputs(tmp_path):
@@ -349,3 +352,15 @@ def test_removed_producer_and_ambiguous_outputs(tmp_path):
     new["commands"].append(deepcopy(new["commands"][1]))
     _, notes = observed_changes(old, new)
     assert any("Ambiguous" in note for note in notes)
+
+
+def test_missing_depfiles_do_not_manufacture_graph_changes(tmp_path):
+    before = fixture_index(tmp_path / "before", records={})
+    after = fixture_index(tmp_path / "after")
+    result = comparison_impact(
+        {"changed_files": changes("meson.build")},
+        {"impact_index": before},
+        {"impact_index": after},
+    )
+    assert not result["sides"]["head"]["outputs"]
+    assert any("Incomplete discovered" in note for note in result["notes"])

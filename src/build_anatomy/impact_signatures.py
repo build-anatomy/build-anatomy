@@ -26,7 +26,11 @@ def action_settings(build_dir, metadata, observations=None):
         external = []
         normalized = []
         for argument in arguments:
-            if argument.startswith("@") or ";" in argument or "&&" in argument:
+            if (
+                re.search(r"(?:^|,)@", argument) is not None
+                or ";" in argument
+                or "&&" in argument
+            ):
                 return None  # Response files/shell composition need richer capture.
             value = argument
             # Keep argument order, macro values and include precedence. Only
@@ -53,7 +57,7 @@ def action_settings(build_dir, metadata, observations=None):
             if value.startswith("/") or re.search(r"[=,]/", value):
                 external.append(value)
             normalized.append(prefix + value)
-        return dict(arguments=digest(normalized), context=digest(external))
+        return dict(arguments=digest(normalized), context=digest(sorted(set(external))))
 
     records = observations.get("compile_commands") if observations is not None else None
     if observations is None:

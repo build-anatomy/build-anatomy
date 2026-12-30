@@ -104,6 +104,9 @@
                     }
                   }
                 ]
+              },
+              "dependencies_complete": {
+                "type": "boolean"
               }
             }
           }
