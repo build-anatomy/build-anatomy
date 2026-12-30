@@ -11,7 +11,7 @@ import pytest
 
 from build_anatomy.ci.compare import write_comparison
 from build_anatomy.ci.github import repository_name, sha, GitHub
-from build_anatomy.ci.pr import container_command, collect_data, resolve
+from build_anatomy.ci.pr import container_command, collect_data
 from build_anatomy.ci.publish import extract, trusted_run, report_path, publish
 from build_anatomy.ci.wheel import group_requirements, recipe, verify_release
 
@@ -129,49 +129,6 @@ def test_container_boundary(tmp_path):
     assert "--no-new-privileges" not in cmd  # It is a security-opt, not a Docker flag.
     assert "--security-opt=no-new-privileges" in cmd
     assert "PYTHONUNBUFFERED=1" in cmd
-
-
-def test_resolve_uses_immutable_shas_and_merge_base(tmp_path, monkeypatch):
-    import build_anatomy.ci.pr as controller
-
-    head, tip, base = "a" * 40, "b" * 40, "c" * 40
-    monkeypatch.setattr(
-        GitHub,
-        "repo_get",
-        lambda *_: {
-            "head": {"sha": head},
-            "base": {"sha": tip, "repo": {"private": False}},
-            "title": "Test",
-        },
-    )
-    calls = []
-
-    def git(*args, cwd):
-        calls.append(args)
-        return base if args[0] == "merge-base" else ""
-
-    monkeypatch.setattr(controller, "git", git)
-
-    def diff(command, **kwargs):
-        assert command == [
-            "git",
-            "diff",
-            "--name-status",
-            "-z",
-            "--find-renames",
-            "--no-ext-diff",
-            base,
-            head,
-            "--",
-        ]
-        return b"M\0source.cpp\0R100\0old name.h\0new name.h\0"
-
-    monkeypatch.setattr(controller.subprocess, "check_output", diff)
-    result = resolve("numpy", 12, tmp_path / "resolution")
-    assert result["baseline_sha"] == base
-    assert result["changed_files"][1]["old_path"] == "old name.h"
-    assert ("merge-base", head, tip) in calls
-    assert calls[-2][-2:] == (head, tip)
 
 
 def test_data_collection_excludes_objects_and_venv(tmp_path):

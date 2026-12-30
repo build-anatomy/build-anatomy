@@ -20,7 +20,7 @@ on:
           - x86_64
         default: aarch64
       baseline:
-        description: Build the merge-base (otherwise reuse a recent published dev build)
+        description: Build the target tip (otherwise compare approximately with a recent dev build)
         type: boolean
         default: true
 

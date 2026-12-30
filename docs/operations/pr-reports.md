@@ -10,7 +10,7 @@ Use **Actions → PR Build Report → Run workflow** on the default branch. Inpu
 | `repository` | `scipy/scipy` | `scipy`, `numpy`, or a public `owner/repository` |
 | `pr` | required | Pull request number in that repository |
 | `architecture` | `aarch64` | Native `aarch64` or `x86_64` runner |
-| `baseline` | enabled | Build the merge-base; when disabled, reuse a recent published development build |
+| `baseline` | enabled | Build the target branch tip; when disabled, reuse a recent published development build |
 
 For example, from an authenticated GitHub CLI:
 
@@ -28,8 +28,13 @@ requirements. Extra system dependencies or special wheel preparation need an
 adapter in `src/build_anatomy/ci/wheel.py`; project CI hooks are not run.
 The SciPy/NumPy profiles require their modern dependency-group configuration.
 
-The controller resolves immutable head and merge-base commits before building.
-It builds base, then head, on the same runner in separate, fresh containers using
+The controller resolves the target branch tip and GitHub's tested merge commit
+before building. It verifies that the merge's two parents are that target tip and
+the original PR head, retrying pending or stale merge refs up to three times.
+Closed, conflicted or inconsistent PRs stop before building. The exact target-tip
+to merge diff drives attribution. Both revisions are retained locally and checked
+out independently, so a later force push cannot change the comparison.
+It builds the target tip, then target + PR, on the same runner in separate, fresh containers using
 pinned manylinux_2_28 images and CPython 3.13. Meson receives `buildtype=release`,
 `optimization=3`, and `debug=false`; inherited optimization/debug flags and
 compiler caches are disabled. Ninja keeps its default parallelism. Submodules
@@ -38,17 +43,20 @@ with auditwheel, so the wheel metric measures the resulting distributable file.
 This reproduces the release compilation profile, not every detail of each
 project's release CI (for example, its frozen dependency lock or post-build hooks).
 
-With `baseline=false`, only the PR head is built. The controller snapshots the
+With `baseline=false`, only the tested PR merge is built. The controller snapshots the
 latest published development report for that repository and architecture if it
 was resolved within the preceding **seven days**. The report identifies the
 branch (usually `main`), commit, date, and build environments: this is an
-approximate comparison against a separate run, not the PR's merge-base. The
+approximate comparison against a separate run, not a fresh target-tip comparison. The
 regular development reports currently use conda-forge Python/compilers, while
 PR reports use manylinux, so differences cannot be attributed solely to the PR.
 Wheel sizes are shown without a percentage change when one is repaired and the
 other is not. The snapshot is retained in `comparison.json`; subsequent `main`
-builds do not change it. If no suitable baseline exists, the page explains why
-and shows head measurements only, without starting an extra build.
+builds do not change it. The cached branch must match the PR target branch.
+Target-level PR attribution is suppressed unless the captured diff describes
+exactly the cached and candidate revisions. Older reports remain explicitly
+labelled as merge-base versus raw head comparisons. If no suitable baseline exists, the page explains why
+and shows candidate measurements only, without starting an extra build.
 Locally or for custom domains, use `--reports-url` (or `REPORT_SITE_URL`) to
 override the default GitHub Pages site URL.
 

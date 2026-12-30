@@ -249,15 +249,24 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
     title = f"{metadata['repository']} #{metadata['pr']} · {metadata['architecture']}"
     origin = results.get("base", {}).get("origin", {})
     reused = origin.get("kind") == "published-dev"
-    labels = (f"{origin['branch']} (cached)", "Head") if reused else ("Base", "Head")
+    target = metadata.get("target_ref", "main")
+    merged = bool(metadata.get("tested_merge_sha"))
+    labels = (
+        (f"{origin['branch']} (cached)", f"{target} + PR" if merged else "Head")
+        if reused
+        else (target, f"{target} + PR")
+        if merged
+        else ("Merge-base", "Head")
+    )
     body = f'<p>{escape(metadata["title"])}</p><p><a href="{escape(metadata["pr_url"], quote=True)}">Pull request</a>'
     if metadata.get("run_url"):
         body += f' · <a href="{escape(metadata["run_url"], quote=True)}">Workflow and downloadable artifacts</a>'
     body += "</p><p>PR build: CPython 3.13 · manylinux_2_28 · release (-O3, no debug) · default Ninja parallelism</p>"
     body += "<ul>"
     for label, result in results.items():
-        display_label = labels[0] if label == "base" else "Head"
-        body += f"<li>{escape(display_label)}: <code>{escape(result['sha'])}</code> — {escape(result['status'])}"
+        display_label = labels[0] if label == "base" else labels[1]
+        revision = escape(result["sha"], quote=True)
+        body += f'<li>{escape(display_label)}: <a href="https://github.com/{escape(metadata["repository"], quote=True)}/commit/{revision}"><code>{revision[:12]}</code></a> — {escape(result["status"])}'
         if label == "base" and reused:
             body += f' · <a href="{escape(origin["report_url"], quote=True)}">Latest development report</a>'
         elif result.get("report"):
@@ -274,10 +283,12 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
             .astimezone(timezone.utc)
             .strftime("%Y-%m-%d %H:%M UTC")
         )
-        body += f'<p class="note warning">Baseline reuses the published <strong>{escape(origin["branch"])}</strong> build resolved at {resolved_at}; it is not the PR merge-base. '
+        body += f'<p class="note warning">Baseline reuses the published <strong>{escape(origin["branch"])}</strong> build resolved at {resolved_at}; it was not rebuilt at the PR target tip. '
         body += "No baseline was rebuilt. This is an approximate comparison: separate runs can differ in Python/compiler versions, dependencies, runner hardware, and intervening branch changes (recorded environments below). The baseline snapshot is preserved in the JSON.</p>"
+    elif "base" in results and merged:
+        body += '<p class="note">Comparison of the target branch tip with the verified PR merge. Both builds run sequentially on the same runner.</p>'
     elif "base" in results:
-        body += '<p class="note">Base is the merge-base with the PR target branch. Both builds run sequentially on the same runner.</p>'
+        body += '<p class="note">Legacy comparison: base is the merge-base with the PR target branch; candidate is the raw PR head. Both builds run sequentially on the same runner.</p>'
     else:
         message = metadata.get(
             "baseline_note",
@@ -300,7 +311,14 @@ def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
         )
         from ..impact_page import render_impact
 
-        focused, impact = render_impact(metadata, base, head, labels, reused)
+        impact_metadata = dict(metadata)
+        if reused and not (
+            metadata.get("diff_base_sha") == results["base"]["sha"]
+            and metadata.get("diff_head_sha") == results.get("head", {}).get("sha")
+        ):
+            impact_metadata.pop("changed_files", None)
+            body += '<p class="note warning">PR attribution is unavailable: the captured diff does not describe the cached baseline and candidate pair.</p>'
+        focused, impact = render_impact(impact_metadata, base, head, labels, reused)
         body += focused
         (destination / "impact.json").write_text(json.dumps(impact, indent=2) + "\n")
         body += '<p><a href="impact.json">Changed-file impact evidence (JSON)</a></p>'

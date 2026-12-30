@@ -67,7 +67,7 @@ def test_snapshot_and_disclaimer(document, tmp_path):
     }
     write_comparison(tmp_path, manifest(), {"base": cached, "head": head})
     html = (tmp_path / "index.html").read_text()
-    assert "main (cached)" in html and "not the PR merge-base" in html
+    assert "main (cached)" in html and "not rebuilt at the PR target tip" in html
     assert "2026-12-26" in html and "approximate comparison" in html
     assert 'href="base/index.html"' not in html
     assert "sequentially on the same runner" not in html
@@ -121,7 +121,15 @@ def test_head_only_run_reuses_snapshot_without_building_base(
     cached = load()
     calls = []
     monkeypatch.setattr(pr.platform, "machine", lambda: "aarch64")
-    monkeypatch.setattr(pr, "resolve", lambda *a: manifest())
+    resolved = manifest() | dict(
+        comparison_mode="target-tip-merge",
+        target_ref="main",
+        base_tip_sha="b" * 40,
+        tested_merge_sha="d" * 40,
+        diff_base_sha="b" * 40,
+        diff_head_sha="d" * 40,
+    )
+    monkeypatch.setattr(pr, "resolve", lambda *a: resolved.copy())
     monkeypatch.setattr(pr, "checkout", lambda *a: None)
 
     def fetch(*args, **kwargs):
@@ -151,7 +159,8 @@ def test_head_only_run_reuses_snapshot_without_building_base(
     if available:
         assert saved["results"]["base"] == cached
         assert saved["metadata"]["baseline_sha"] == cached["sha"]
-        assert saved["metadata"]["merge_base_sha"] == manifest()["baseline_sha"]
+        assert saved["metadata"]["base_tip_sha"] == resolved["base_tip_sha"]
+        assert saved["results"]["head"]["sha"] == resolved["tested_merge_sha"]
     else:
         assert "Published report not found" in saved["metadata"]["baseline_note"]
 
