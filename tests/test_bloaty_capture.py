@@ -25,6 +25,7 @@ def elf_bytes():
 class FakeRunner(Runner):
     def __init__(self, config=Config(), symbols=0):
         self.config, self.symbols = config, symbols
+        self.debug_roots = None
         self.deadline = time.monotonic() + 300
         self.expanded_bytes = self.candidates = 0
         self.cache = {}

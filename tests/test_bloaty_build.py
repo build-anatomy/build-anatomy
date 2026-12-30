@@ -35,7 +35,7 @@ def test_aliases_missing_intermediates_and_escaping_symlinks(tmp_path):
     ]
     run = SimpleNamespace(artifacts=artifacts, targets=targets)
     runner = FakeRunner()
-    enrich_run(run, metadata, None, SimpleNamespace(runner=lambda: runner))
+    enrich_run(run, metadata, None, SimpleNamespace(runner=lambda **kwargs: runner))
     assert len(runner.paths) == 1
     assert not artifacts[-1].extensions and not artifacts[-2].extensions
     view = build_view(run)

@@ -15,6 +15,7 @@ from build_anatomy.analyzers.bloaty import (
     Runner,
     SECTION_KEY,
     SYMBOL_KEY,
+    COMPILEUNIT_KEY,
     elf_header,
 )
 
@@ -32,7 +33,8 @@ def elf_files(tmp_path, request):
         tmp_path / name for name in ("probe", "probe.so", "stripped.so")
     )
     subprocess.run(
-        [*compiler, "-O0", "-g", str(source), "-o", str(executable)], check=True
+        [*compiler, "-O0", "-g", "-gdwarf-4", str(source), "-o", str(executable)],
+        check=True,
     )
     subprocess.run(
         [*compiler, "-O0", "-g", "-shared", "-fPIC", str(source), "-o", str(library)],
@@ -47,6 +49,7 @@ def elf_files(tmp_path, request):
 
 def test_real_adapter(elf_files):
     runner = Runner(Config(), symbols=20)
+    runner.debug_roots = {"source": str(Path(__file__).parent)}
     for path in elf_files:
         content = path.read_bytes()
         elf = elf_header(content[:64])
@@ -58,6 +61,20 @@ def test_real_adapter(elf_files):
             record = result[key]["data"]
             assert record["status"] == "ok", record
             assert sum(r["file_bytes"] for r in record["rows"]) == len(content)
+        from build_anatomy.analyzers.evidence import validate_extensions
+
+        validate_extensions(result)
+        units = result[COMPILEUNIT_KEY]["data"]
+        if path == elf_files[0]:
+            assert units["status"] == "ok", units
+            assert any(
+                r["label"] == "source/fixtures/bloaty/probe.cc" for r in units["rows"]
+            )
+        elif path == elf_files[2]:
+            assert (
+                units["status"] == "unavailable" and units["reason"] == "no_debug_info"
+            )
+        assert result[SYMBOL_KEY]["data"]["options"]["sort"] == "vm"
         rows = result[SECTION_KEY]["data"]["rows"]
         assert any(r["label"] == ".text" and r["file_bytes"] > 0 for r in rows)
         assert any(

@@ -1073,8 +1073,20 @@ def test_elf_page_survives_instant_navigation(browser, tmp_path):
 
     hostile = "pkg/<img src=x onerror=alert(1)>.so"
     evidence = extension(8192)
-    from build_anatomy.analyzers.bloaty import SECTION_KEY
+    from copy import deepcopy
+    from build_anatomy.analyzers.bloaty import SECTION_KEY, COMPILEUNIT_KEY
 
+    units = deepcopy(evidence[SECTION_KEY])
+    units["data"]["options"].update(source="compileunits", limit=20, sort="vm")
+    units["data"]["rows"] = [
+        dict(
+            label="source/<img src=x onerror=alert(3)>.cc",
+            kind="compileunit",
+            file_bytes=8192,
+            vm_bytes=8192,
+        )
+    ]
+    evidence[COMPILEUNIT_KEY] = units
     evidence[SECTION_KEY]["data"]["rows"][0]["label"] = (
         "</script><img src=x onerror=alert(2)>"
     )
@@ -1111,6 +1123,11 @@ def test_elf_page_survives_instant_navigation(browser, tmp_path):
             expect(page.locator('[data-elf="sections"]')).to_contain_text(
                 "</script><img"
             )
+            expect(page.locator('[data-elf="sources"]')).to_contain_text("source/<img")
+            expect(page.locator('[data-elf="composition"]')).to_contain_text(
+                "Writable data"
+            )
+            page.get_by_text("All ELF sections", exact=True).click()
             page.locator('[data-elf="sections"]').get_by_role(
                 "button", name="VM size (kB)", exact=True
             ).click()

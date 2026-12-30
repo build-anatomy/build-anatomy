@@ -6,7 +6,8 @@ from html import escape
 from importlib.resources import files
 import json
 
-from .bloaty import SECTION_KEY, SYMBOL_KEY
+from .bloaty import SECTION_KEY, SYMBOL_KEY, COMPILEUNIT_KEY
+from .composition import composition
 
 
 def terminal_summary(evidence: dict) -> str:
@@ -73,10 +74,15 @@ def render_panel(model: dict | None) -> str:
 <style>{assets.joinpath("bloaty-report.css").read_text()}</style>
 <h2>Coverage</h2><div class="bloaty-coverage">{"".join(cards)}</div>
 <p>Bloaty attributes binary content to ELF sections such as code, constants and debug information. File bytes describe ELF content on disk. VM bytes describe address-space contributions, not runtime memory use. These are alternative views and should not be added together.</p>
+<h2>Binary contents</h2>
+<p>File-size composition groups conventional ELF section names. Other includes symbol tables, unwind information, headers, gaps and unrecognized sections. The table starts with the largest VM sizes, so debug-only bytes do not dominate the ranking.</p>
+<div data-elf="overview"></div>
 <div class="bloaty-controls"><label>Find binary <input type="search" data-elf="filter"></label></div>
 <div data-elf="binaries"></div>
-<h3 data-elf="selected">Section breakdown</h3><p class="bloaty-path"><code data-elf="path"></code></p><p class="bloaty-note" data-elf="note"></p><div data-elf="sections"></div>
+<h3 data-elf="selected">Section breakdown</h3><p class="bloaty-path"><code data-elf="path"></code></p><p class="bloaty-note" data-elf="note"></p><div data-elf="composition"></div>
 <div data-elf="symbols"></div>
+<div data-elf="sources"></div>
+<details class="bloaty-sections"><summary>All ELF sections</summary><div data-elf="sections"></div></details>
 <script type="application/json" id="bloaty-data">{payload}</script>
 </section>"""
 
@@ -114,6 +120,12 @@ def build_view(run) -> dict | None:
                     stage=stage,
                     sections=artifact.extensions[SECTION_KEY]["data"],
                     symbols=artifact.extensions.get(SYMBOL_KEY, {}).get("data"),
+                    compileunits=artifact.extensions.get(COMPILEUNIT_KEY, {}).get(
+                        "data"
+                    ),
+                    composition=composition(
+                        artifact.extensions[SECTION_KEY]["data"]["rows"]
+                    ),
                 )
             )
             members.setdefault(stage, []).append(
@@ -130,7 +142,18 @@ def build_view(run) -> dict | None:
     return dict(
         records=records,
         groups=[
-            dict(name=stage, coverage=coverage(items))
+            dict(
+                name=stage,
+                coverage=coverage(items),
+                composition=composition(
+                    [
+                        row
+                        for record in records
+                        if record["stage"] == stage
+                        for row in record["sections"]["rows"]
+                    ]
+                ),
+            )
             for stage, items in sorted(members.items())
         ],
         target_links=target_links,

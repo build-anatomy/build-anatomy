@@ -25,17 +25,24 @@ For one-off use, install Bloaty separately and put its directory on `PATH`:
 PATH=/path/to/bloaty/bin:$PATH uvx build-anatomy report build/ --bloaty -o report
 ```
 
-`--bloaty` captures complete section accounting. Without this option, ordinary
-commands do not invoke the analyzer. An explicit request requires Bloaty on `PATH`.
+`--bloaty` captures complete section accounting. Build outputs with embedded
+debug information also get a bounded source-file breakdown when Bloaty can read
+the debug format. Without this option, ordinary commands do not invoke the analyzer. An explicit request requires Bloaty on `PATH`.
 
 ## Inspect a real build
 
 Open **ELF section analysis**, or follow **View ELF sections** from a target or
-extension page. Select a binary to inspect its sections. The page initially
-selects the largest successfully analyzed input; filtering helps focus on one
-subsystem.
+extension page. The overview groups file bytes into code, constants, writable
+data, debug information and other content. Each binary has the same composition
+bar; the inventory and initial selection prioritize VM size so debug-only bytes
+do not dominate. Filtering helps focus on one subsystem.
 
-Start with the file-size view: are most bytes code, data or debug information?
+Select a binary for both file and VM sizes by category. Expand **All ELF sections**
+for the underlying names. Categories use conventional section names, not inferred
+permissions; unrecognized sections stay in Other alongside metadata, headers and
+gaps. The category totals account for all measured bytes.
+
+Start with the file composition: are most bytes code, data or debug information?
 For example, large `.debug_info` and `.debug_line` sections may explain why a
 local debug build is much larger than its stripped release wheel. A large `.text`
 section instead points toward compiled code; optional symbol detail can help
@@ -74,7 +81,7 @@ without the original live inputs.
 | Compiler peak RSS | Separately captured peak memory of the compiler process |
 
 Section rows reconcile to each measured input's byte length. Never add file and
-VM totals, sections and symbols, or build outputs and wheel contents. Packaging
+VM totals, sections/symbols/source-file views, or build outputs and wheel contents. Packaging
 may strip or repair a build output, so those two stages are kept separate.
 
 Comparisons match the [wheel inventory's paths](wheel-analysis.md), not basenames.
@@ -88,7 +95,8 @@ binaries and are suppressed when selection policies differ.
 
 Use `--bloaty-symbols 20` instead of `--bloaty` to include up to 20 tool-reported
 symbol groups per binary (maximum 100). Sections are always included. Names are
-fully demangled and ranked by file size; `[Other]` and synthetic buckets account
+fully demangled and selected by VM size, keeping debug-only buckets from crowding
+out loaded code and data; `[Other]` and synthetic buckets account
 for remaining bytes. Stripped binaries may have only such buckets. Symbol query
 failure does not discard successful sections.
 
@@ -96,8 +104,33 @@ failure does not discard successful sections.
 
     Symbol names can expose implementation details. Review reports before sharing
     them. A name missing from a top-N list does not establish removal. Symbol
-    regression ranking, separate debug files and source-line attribution are not
-    supported.
+    regression ranking and source-line attribution are not supported.
+
+## Source-file attribution
+
+For build outputs, capture also asks Bloaty for up to 20 compilation units ranked
+by VM size when `.debug_info` or `.zdebug_info` is present. This associates binary
+bytes with translation units; it is **not** a measurement of compiler time or the
+cost of parsing a header. Templates and inlined code may be attributed to the
+including translation unit. Other and synthetic buckets preserve unattributed
+bytes and units outside the shortlist.
+
+No debug information is required for section composition or symbol-table analysis.
+Stripped binaries can still expose exported names, but missing internal symbols
+cannot be reconstructed. Source attribution reports its availability separately:
+missing debug information or an unsupported DWARF format leaves other results
+intact. Some Bloaty builds reject newer DWARF formats; a compatible analyzer or a
+build using a supported format (for example GCC's `-gdwarf-4`) is needed for source
+attribution. Build Anatomy does not change compiler flags or rebuild inputs.
+
+Source and build roots are replaced with relative labels before saving. Unknown
+absolute paths use opaque directory tokens to distinguish same-named external
+files without publishing machine roots. Relative source names can still reveal
+project structure, so review them before publishing.
+
+Separate debug-file discovery and `--debug-file` inputs are not supported yet.
+Source attribution is collected for build outputs, not standalone wheel exports.
+All detail is saved in the run archive and remains available during offline replay.
 
 ## Coverage and resource limits
 

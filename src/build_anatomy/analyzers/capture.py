@@ -192,7 +192,7 @@ def enrich_run(run, metadata, wheel_path: Path | None, request) -> None:
     from .evidence import validate_extensions
     from ..wheel_observations import read_wheel
 
-    runner = request.runner()
+    runner = request.runner(build_paths=metadata.paths)
     final = {
         t.id
         for t in run.targets
@@ -243,6 +243,7 @@ def enrich_run(run, metadata, wheel_path: Path | None, request) -> None:
             artifact.extensions.update(result)
             aliases[physical] = result
     if wheel_path is not None:
+        runner.debug_roots = None
         observation = read_wheel(wheel_path, fingerprint=True)
         evidence = capture_wheel(wheel_path, observation, runner)
         by_path = {

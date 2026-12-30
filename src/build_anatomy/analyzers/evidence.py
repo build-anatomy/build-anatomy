@@ -10,7 +10,7 @@ from .. import __version__
 from ..storage import validate_document
 from ..wheel_observations import WheelObservation, validate_member_path
 from ..wheel_analysis import native_candidate
-from .bloaty import Config, KEYS, SECTION_KEY, SYMBOL_KEY
+from .bloaty import Config, KEYS, SOURCES, SECTION_KEY, SYMBOL_KEY
 
 WHEEL_KIND = "build-anatomy.wheel-bloaty"
 POLICY = "elf-shared-and-scripts/1"
@@ -37,8 +37,12 @@ def validate_result(record: dict) -> None:
     if options["source"] == "sections":
         if options["limit"] != 0 or any(r["kind"] != "section" for r in rows):
             raise ValueError("Sections must include all rows")
-    elif not 1 <= options["limit"] <= 100 or any(r["kind"] == "section" for r in rows):
-        raise ValueError("Invalid symbol result")
+    else:
+        kind = "symbol" if options["source"] == "symbols" else "compileunit"
+        if not 1 <= options["limit"] <= 100 or any(
+            r["kind"] not in {kind, "other", "synthetic"} for r in rows
+        ):
+            raise ValueError("Invalid detail result")
 
 
 def validate_extensions(extensions: dict) -> None:
@@ -47,9 +51,7 @@ def validate_extensions(extensions: dict) -> None:
         if key in extensions:
             record = extensions[key]["data"]
             validate_result(record)
-            if record["options"]["source"] != (
-                "sections" if key == SECTION_KEY else "symbols"
-            ):
+            if record["options"]["source"] != SOURCES[key]:
                 raise ValueError("Bloaty extension source does not match its key")
 
 

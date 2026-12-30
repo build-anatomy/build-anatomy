@@ -72,7 +72,9 @@ archives, not a hosted history service or a replacement for canonical records.
 
 [Bloaty capture](../guides/binary-sizes.md) adds versioned artifact extensions:
 `build-anatomy.bloaty.sections/1` and, when requested,
-`build-anatomy.bloaty.symbols/1`. Results include tool identity, normalized options,
+`build-anatomy.bloaty.symbols/1`. Build outputs also retain
+`build-anatomy.bloaty.compileunits/1` for source-file attribution or its unavailability.
+Results include tool identity, normalized options,
 input digest/length, ELF class/machine, status and integer file/VM rows.
 Enrichment changes archive checksums but preserves the run ID and core observation
 digest. Unknown extension versions remain opaque.

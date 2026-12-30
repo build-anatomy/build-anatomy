@@ -64,7 +64,11 @@ def validate_document(name: str, document: dict) -> None:
         raise ValueError(f"{name}: {field or '/'}: {exc.message}") from exc
     if name == "artifact" and any(
         key in document["extensions"]
-        for key in ("build-anatomy.bloaty.sections/1", "build-anatomy.bloaty.symbols/1")
+        for key in (
+            "build-anatomy.bloaty.sections/1",
+            "build-anatomy.bloaty.symbols/1",
+            "build-anatomy.bloaty.compileunits/1",
+        )
     ):
         from ..analyzers.evidence import validate_extensions
 

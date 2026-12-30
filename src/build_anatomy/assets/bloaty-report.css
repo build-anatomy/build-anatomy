@@ -100,3 +100,21 @@
 .bloaty-panel [hidden] {
   display: none !important;
 }
+
+/* Shared category colors connect the aggregate and per-binary file breakdowns. */
+.bloaty-kind-code { background: #377c9b; }
+.bloaty-kind-constants { background: #419a79; }
+.bloaty-kind-data { background: #c69239; }
+.bloaty-kind-debug { background: #7d83c7; }
+.bloaty-kind-other { background: #9daabc; }
+.bloaty-distribution { display: flex; height: .9rem; border-radius: .2rem; overflow: hidden; background: #e7ecf3; }
+.bloaty-distribution span { flex-shrink: 0; }
+.bloaty-overview { padding: .8rem; margin: .8rem 0; border: 1px solid var(--report-border); border-radius: .4rem; font-size: .65rem; }
+.bloaty-overview .bloaty-distribution { margin: .5rem 0; height: 1.4rem; }
+.bloaty-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.bloaty-swatch { display: inline-block; height: .55rem; width: .55rem; margin-right: .3rem; border-radius: .1rem; }
+.bloaty-composition-cell { min-width: 7rem; }
+.bloaty-panel [data-elf="sources"] p,
+.bloaty-panel [data-elf="symbols"] p { font-size: .7rem; color: #526179; }
+.md-typeset .bloaty-panel .bloaty-sections { margin-top: 1.2rem; }
+.bloaty-panel .bloaty-sections > summary { cursor: pointer; }

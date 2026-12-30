@@ -22,7 +22,8 @@
     };
     function largest(records) {
       return [...records].sort((a, b) => {
-        const size = (r) => B(r.sections.input_file_bytes);
+        const size = (r) =>
+          r.sections.rows.reduce((sum, row) => sum + B(row.vm_bytes), 0n);
         return size(a) > size(b)
           ? -1
           : size(a) < size(b)
@@ -33,10 +34,67 @@
     let selected =
       largest(data.records.filter((r) => r.sections.status === "ok")) ??
       data.records[0]?.id;
+    const sizeColumns = [
+      ["file_bytes", "File size (kB)"],
+      ["vm_bytes", "VM size (kB)"],
+    ];
+    function distribution(rows) {
+      const bar = element("div");
+      bar.className = "bloaty-distribution";
+      const total = rows.reduce((sum, row) => sum + B(row.file_bytes), 0n);
+      bar.setAttribute("role", "img");
+      bar.setAttribute(
+        "aria-label",
+        rows
+          .map((row) => `${row.label}: ${number(row.file_bytes)} kB`)
+          .join("; "),
+      );
+      bar.title = bar.getAttribute("aria-label");
+      for (const row of rows) {
+        if (!B(row.file_bytes) || !total) continue;
+        const part = element("span");
+        part.className = `bloaty-kind-${row.key}`;
+        part.style.width = `${Number((B(row.file_bytes) * 10000n) / total) / 100}%`;
+        bar.append(part);
+      }
+      return bar;
+    }
+    function overview() {
+      for (const group of data.groups) {
+        const total = group.composition.reduce(
+          (sum, row) => sum + B(row.file_bytes),
+          0n,
+        );
+        const panel = element("div"),
+          legend = element("div");
+        panel.className = "bloaty-overview";
+        legend.className = "bloaty-legend";
+        panel.append(
+          element("strong", `${group.name} · analyzed files`),
+          distribution(group.composition),
+        );
+        for (const row of group.composition) {
+          const item = element("span"),
+            swatch = element("span");
+          swatch.className = `bloaty-swatch bloaty-kind-${row.key}`;
+          item.append(
+            swatch,
+            document.createTextNode(
+              `${row.label}: ${(Number(B(row.file_bytes) / 10000n) / 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB (${total ? Number((B(row.file_bytes) * 1000n) / total) / 10 : 0}%)`,
+            ),
+          );
+          legend.append(item);
+        }
+        panel.append(legend);
+        $("overview").append(panel);
+      }
+    }
     function table(container, rows, columns, selectRow) {
       const pageSize = selectRow ? 12 : 20;
       let page = 0,
-        sort = selectRow ? "file_bytes" : columns[1]?.[0] || "label",
+        sort = columns.some(([key]) => key === "vm_bytes")
+          ? "vm_bytes"
+          : "label",
         descending = true;
       function draw() {
         const sorted = [...rows].sort((a, b) => {
@@ -66,6 +124,11 @@
           const th = element("th"),
             button = element("button", label);
           th.scope = "col";
+          if (key === "composition") {
+            th.textContent = label;
+            heading.append(th);
+            continue;
+          }
           if (key === sort)
             th.setAttribute(
               "aria-sort",
@@ -93,6 +156,10 @@
               button.title = row.label;
               button.onclick = () => selectRow(row.id);
               td.append(button);
+            } else if (key === "composition") {
+              td.className = "bloaty-composition-cell";
+              if (row.composition) td.append(distribution(row.composition));
+              else td.textContent = "Not measured";
             } else if (["label", "status", "stage"].includes(key))
               td.textContent = row[key];
             else {
@@ -140,6 +207,8 @@
       const record = data.records.find((r) => r.id === selected);
       $("sections").replaceChildren();
       $("symbols").replaceChildren();
+      $("sources").replaceChildren();
+      $("composition").replaceChildren();
       if (!record) {
         $("selected").textContent = "No selected binaries";
         $("path").textContent = "";
@@ -152,32 +221,87 @@
       $("note").textContent =
         (data.groups.length > 1 ? `${record.stage} · ` : "") +
         `${result.status}${result.reason ? ": " + result.reason : ""} · Bloaty ${result.tool.version || "unknown version"}`;
-      if (result.status === "ok")
+      if (result.status === "ok") {
+        table($("composition"), record.composition, [
+          ["label", "Contents"],
+          ...sizeColumns,
+        ]);
         table($("sections"), result.rows, [
           ["label", "Section"],
-          ["file_bytes", "File size (kB)"],
-          ["vm_bytes", "VM size (kB)"],
+          ...sizeColumns,
         ]);
+      }
       if (record.symbols) {
+        const symbols = record.symbols;
         $("symbols").append(
-          element("h4", "Tool-reported symbol groups"),
+          element("h4", "Functions and symbols"),
           element(
             "p",
-            "Bounded detail ranked by file size; [Other] and synthetic buckets are not individual symbols. These bytes overlap the section view. Missing names do not establish removal.",
+            `Top groups selected by ${symbols.options.sort === "vm" ? "VM size" : "file size (older capture)"}. Other and unnamed buckets retain bytes that cannot be attributed to the displayed names. These measurements overlap the section view.`,
           ),
         );
-        const target = element("div");
-        $("symbols").append(target);
-        if (record.symbols.status === "ok")
-          table(target, record.symbols.rows, [
+        if (symbols.status === "ok") {
+          if (!symbols.rows.some((row) => row.kind === "symbol"))
+            $("symbols").append(
+              element(
+                "p",
+                "No individual symbol names were reported. A stripped binary may retain only exported symbols or unnamed section buckets.",
+              ),
+            );
+          const target = element("div");
+          $("symbols").append(target);
+          table(target, symbols.rows, [
             ["label", "Symbol / bucket"],
-            ["file_bytes", "File size (kB)"],
-            ["vm_bytes", "VM size (kB)"],
+            ...sizeColumns,
           ]);
-        else
-          target.textContent = `${record.symbols.status}: ${record.symbols.reason}`;
+        } else
+          $("symbols").append(
+            element("p", `Symbol detail unavailable: ${symbols.reason}.`),
+          );
+      }
+      $("sources").append(element("h4", "Source files"));
+      const units = record.compileunits;
+      if (units?.status === "ok") {
+        $("sources").append(
+          element(
+            "p",
+            "Compilation units ranked by VM size, using embedded debug information. This attributes binary bytes, not compiler time; templates and inlined code may be attributed to their including translation unit. Other contains the units outside this shortlist.",
+          ),
+        );
+        if (!units.rows.some((row) => row.kind === "compileunit"))
+          $("sources").append(
+            element(
+              "p",
+              "The tool did not attribute bytes to named source files.",
+            ),
+          );
+        const target = element("div");
+        $("sources").append(target);
+        table(target, units.rows, [
+          ["label", "Source / bucket"],
+          ...sizeColumns,
+        ]);
+      } else {
+        const reasons = {
+          no_debug_info:
+            "No embedded debug information. Sections and any retained symbols remain useful; source-file attribution requires matching debug information.",
+          unsupported_debug_format:
+            "This Bloaty build cannot read the binary’s debug format. Sections and symbol-table analysis are still available.",
+          sections_unavailable:
+            "Source attribution was not attempted because section analysis is unavailable.",
+        };
+        $("sources").append(
+          element(
+            "p",
+            units
+              ? reasons[units.reason] ||
+                  `Source attribution unavailable: ${units.reason}.`
+              : "Source attribution was not captured in this run.",
+          ),
+        );
       }
     }
+
     function choose(id) {
       selected = id;
       details();
@@ -193,6 +317,7 @@
           id: r.id,
           label: r.path,
           stage: r.stage,
+          composition: r.sections.status === "ok" ? r.composition : null,
           status:
             r.sections.status +
             (r.sections.reason ? ": " + r.sections.reason : ""),
@@ -208,7 +333,8 @@
         [
           ["label", "Binary"],
           ...(data.groups.length > 1 ? [["stage", "Stage"]] : []),
-          ["file_bytes", "Input (kB)"],
+          ["composition", "File composition"],
+          ["file_bytes", "File (kB)"],
           ["vm_bytes", "VM (kB)"],
           ["status", "Status"],
         ],
@@ -218,6 +344,7 @@
     $("filter").oninput = inventory;
     const hashId = window.location.hash.match(/^#binary-(\d+)$/)?.[1];
     if (hashId && data.records.some((r) => r.id === hashId)) selected = hashId;
+    overview();
     inventory();
     details();
   }

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from build_anatomy.analyzers.bloaty import Config, SECTION_KEY
+from build_anatomy.analyzers.bloaty import Config, SECTION_KEY, COMPILEUNIT_KEY
 from build_anatomy.analyzers.evidence import (
     make_wheel_evidence,
     load_wheel_evidence,
@@ -45,6 +45,11 @@ def test_archive_enrichment_preserves_identity(tmp_path, monkeypatch):
     before_id, before_digest = run.id, observation_digest(run)
     original = save(run, tmp_path / "original")
     run.artifacts[0].extensions = extension(run.artifacts[0].file_bytes)
+    units = deepcopy(run.artifacts[0].extensions[SECTION_KEY])
+    units["data"]["options"].update(source="compileunits", limit=20, sort="vm")
+    for row in units["data"]["rows"]:
+        row.update(kind="compileunit", label="source/" + row["label"] + ".cc")
+    run.artifacts[0].extensions[COMPILEUNIT_KEY] = units
     enriched = save(run, tmp_path / "enriched")
     assert run.id == before_id and observation_digest(run) == before_digest
     monkeypatch.setenv("PATH", "")

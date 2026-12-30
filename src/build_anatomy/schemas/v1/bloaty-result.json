@@ -57,7 +57,8 @@
         "source": {
           "enum": [
             "sections",
-            "symbols"
+            "symbols",
+            "compileunits"
           ]
         },
         "limit": {
@@ -66,7 +67,10 @@
           "maximum": 100
         },
         "sort": {
-          "const": "file"
+          "enum": [
+            "file",
+            "vm"
+          ]
         },
         "demangle": {
           "const": "full"
@@ -154,7 +158,8 @@
               "section",
               "symbol",
               "synthetic",
-              "other"
+              "other",
+              "compileunit"
             ]
           }
         },

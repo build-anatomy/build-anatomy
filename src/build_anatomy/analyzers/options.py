@@ -14,8 +14,13 @@ class Request:
     config: Config = Config()
     symbols: int = 0
 
-    def runner(self) -> Runner:
-        return Runner(self.config, self.symbols)
+    def runner(self, *, build_paths=None) -> Runner:
+        runner = Runner(self.config, self.symbols)
+        if build_paths is not None:
+            runner.debug_roots = {"build": build_paths.build}
+            if build_paths.source:
+                runner.debug_roots["source"] = build_paths.source
+        return runner
 
 
 def request(enabled: bool, symbols: int | None, settings: dict) -> Request | None:
