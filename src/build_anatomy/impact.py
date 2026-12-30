@@ -40,7 +40,7 @@ def parse_changed_files(raw: bytes) -> list[dict]:
 
 
 def build_impact_index(
-    build_dir: Path, build, extensions: list[dict], metadata=None
+    build_dir: Path, build, extensions: list[dict], metadata=None, observations=None
 ) -> dict:
     """Archive compact reverse-dependency inputs for arbitrary future diffs.
 
@@ -54,6 +54,9 @@ def build_impact_index(
 
     metadata = metadata or read_metadata(build_dir)
     paths = HeaderPaths(build_dir, metadata)
+    from .impact_signatures import action_settings, input_key
+
+    settings = action_settings(build_dir, metadata, observations)
     captured = build.compiler_deps or {}
     discovered = {paths.absolute(p): v for p, v in captured.get("inputs", {}).items()}
     statements = build.build_statements
@@ -93,6 +96,7 @@ def build_impact_index(
         all_inputs = (
             stmt.inputs
             + stmt.implicit_deps
+            + stmt.discovered_deps
             + [p for o in stmt.outputs for p in discovered.get(paths.absolute(o), [])]
         )
         for name in all_inputs:
@@ -106,6 +110,34 @@ def build_impact_index(
                 outputs=[output(p) for p in stmt.outputs],
                 dependencies=sorted(deps),
                 rule=stmt.rule,
+                inputs=sorted({input_key(p, paths) for p in all_inputs}),
+                dependencies_complete=(
+                    not build.missing_dyndeps
+                    and (
+                        not (
+                            stmt.deps
+                            or stmt.depfile
+                            or any(
+                                Path(o).suffix in {".o", ".obj"} for o in stmt.outputs
+                            )
+                        )
+                        or all(
+                            captured.get("statuses", {}).get(o) == "VALID"
+                            for o in stmt.outputs
+                        )
+                    )
+                ),
+                explicit_inputs=[
+                    input_key(p, paths) for p in stmt.inputs + stmt.implicit_deps
+                ],
+                settings=next(
+                    (
+                        settings.get(output(p))
+                        for p in stmt.outputs
+                        if output(p) in settings
+                    ),
+                    None,
+                ),
             )
         )
     definitions = defaultdict(set)
@@ -143,7 +175,7 @@ def build_impact_index(
             f"{untracked} native commands have no compiler dependency tracking."
         )
     return dict(
-        schema_version=1,
+        schema_version=2,
         source_root_known=bool(paths.source),
         commands=commands,
         source_inputs={k: sorted(v) for k, v in sorted(inputs.items())},
@@ -178,7 +210,7 @@ def select_affected(index: dict | None, changes: list[dict], side: str) -> dict:
     """
     if (
         not index
-        or index.get("schema_version") != 1
+        or index.get("schema_version") not in (1, 2)
         or not index.get("source_root_known")
     ):
         return dict(
@@ -192,7 +224,9 @@ def select_affected(index: dict | None, changes: list[dict], side: str) -> dict:
     for i, command in enumerate(commands):
         for parent in command["dependencies"]:
             consumers[parent].add(i)
-    evidence = defaultdict(lambda: {"inputs": set(), "configuration": set()})
+    evidence = defaultdict(
+        lambda: {"inputs": set(), "configuration": set(), "direct_inputs": set()}
+    )
     files = []
     notes = list(index["notes"])
     for change in changes:
@@ -232,6 +266,8 @@ def select_affected(index: dict | None, changes: list[dict], side: str) -> dict:
         while todo:
             node = todo.popleft()
             evidence[node][reason].add(path)
+            if reason == "inputs" and node in seeds:
+                evidence[node]["direct_inputs"].add(path)
             for dependent in consumers[node] - visited:
                 visited.add(dependent)
                 todo.append(dependent)
@@ -278,4 +314,115 @@ def comparison_impact(metadata: dict, base: dict, head: dict) -> dict:
         if notes
         else "complete"
     )
-    return dict(status=status, notes=notes, sides=sides)
+    observed, limits = observed_changes(
+        base.get("impact_index"), head.get("impact_index")
+    )
+    notes.extend(limits)
+    for side, result in sides.items():
+        result["candidates"] = result["outputs"]
+        # Configuration reachability remains inspectable, but it does not make
+        # a target evidence-backed without an input or observed graph change.
+        confident = {
+            key: value | {"observed": []}
+            for key, value in result["outputs"].items()
+            if value["inputs"]
+        }
+        for key, reasons in observed[side].items():
+            confident.setdefault(
+                key, dict(inputs=[], configuration=[], direct_inputs=[], observed=[])
+            )["observed"] = reasons
+        result["outputs"] = confident
+    return dict(
+        status="partial" if notes and status != "unavailable" else status,
+        notes=list(dict.fromkeys(notes)),
+        sides=sides,
+    )
+
+
+def observed_changes(base, head):
+    """Compare stable output sets and propagate changed producers to consumers."""
+    result = {"base": {}, "head": {}}
+    if (
+        not base
+        or not head
+        or min(base.get("schema_version", 1), head.get("schema_version", 1)) < 2
+    ):
+        return result, ["Observed build changes unavailable in legacy impact evidence."]
+    notes = []
+    maps = []
+    for index in (base, head):
+        owners = defaultdict(list)
+        for command in index["commands"]:
+            for output in command["outputs"]:
+                owners[output].append(command)
+        maps.append(owners)
+    seeds = {"base": {}, "head": {}}
+    for output in sorted(set(maps[0]) | set(maps[1])):
+        old, new = (m.get(output, []) for m in maps)
+        if len(old) > 1 or len(new) > 1:
+            notes.append(
+                "Ambiguous output ownership; affected commands cannot be paired reliably."
+            )
+            continue
+        reasons = []
+        if not old or not new:
+            reasons = ["Added build output" if new else "Removed build output"]
+        else:
+            a, b = old[0], new[0]
+            if set(a["outputs"]) != set(b["outputs"]):
+                reasons.append("Command output membership changed")
+            # External include roots can differ between environments. Their
+            # relocation is not itself evidence of a repository input change.
+            for key, label in (
+                ("inputs", "Recorded dependencies changed"),
+                ("explicit_inputs", "Compile/link inputs changed"),
+            ):
+                if key == "inputs" and not (
+                    a.get("dependencies_complete") and b.get("dependencies_complete")
+                ):
+                    notes.append(
+                        "Incomplete discovered dependencies prevent comparing some header input sets."
+                    )
+                    continue
+                if [p for p in a[key] if not p.startswith("external:")] != [
+                    p for p in b[key] if not p.startswith("external:")
+                ]:
+                    reasons.append(label)
+            sa, sb = a.get("settings"), b.get("settings")
+            if sa is None or sb is None or sa["context"] != sb["context"]:
+                if a["rule"] != "phony" and b["rule"] != "phony":
+                    notes.append(
+                        "Some command arguments are unavailable, ambiguous, or use different external paths; flag changes for these commands are unknown."
+                    )
+            elif sa["arguments"] != sb["arguments"]:
+                reasons.append("Effective compiler/linker arguments changed")
+        for side, values in (("base", old), ("head", new)):
+            if values and reasons:
+                seeds[side][output] = reasons
+    for side, index in (("base", base), ("head", head)):
+        consumers = defaultdict(set)
+        for i, command in enumerate(index["commands"]):
+            for dependency in command["dependencies"]:
+                consumers[dependency].add(i)
+        for i, command in enumerate(index["commands"]):
+            reasons = sorted(
+                {r for o in command["outputs"] for r in seeds[side].get(o, [])}
+            )
+            if not reasons:
+                continue
+            todo, seen = deque([i]), set()
+            while todo:
+                node = todo.popleft()
+                if node in seen:
+                    continue
+                seen.add(node)
+                for output in index["commands"][node]["outputs"]:
+                    if index["commands"][node]["rule"] != "phony":
+                        result[side].setdefault(output, set()).update(
+                            reasons
+                            if node == i
+                            else ["Changed build producer feeds this target"]
+                        )
+                todo.extend(consumers[node] - seen)
+        result[side] = {k: sorted(v) for k, v in result[side].items()}
+    return result, list(dict.fromkeys(notes))

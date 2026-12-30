@@ -78,3 +78,27 @@ def test_display_only_and_manifest_validation(tmp_path):
     (tmp_path / "comparison-details.json").unlink()
     with pytest.raises(ValueError, match="Incomplete"):
         check_manifest(tmp_path, original["metadata"])
+
+
+def test_impact_evidence_roundtrip_and_private_arguments(tmp_path):
+    from tests.test_impact import fixture_index
+
+    value = document()
+    value["metrics"]["impact_index"] = fixture_index(tmp_path)
+    summary, details = split_document(value)
+    restored = join_documents(summary, details)["metrics"]["impact_index"]
+    assert restored == value["metrics"]["impact_index"]
+    assert str(tmp_path) not in json.dumps(details)
+    legacy = deepcopy(value)
+    legacy["metrics"]["impact_index"] = {"schema_version": 1, "commands": []}
+    assert (
+        join_documents(*split_document(legacy))["metrics"]["impact_index"][
+            "schema_version"
+        ]
+        == 1
+    )
+    value["metrics"]["impact_index"]["commands"][0]["settings"] = dict(
+        arguments="raw flags", context="private"
+    )
+    with pytest.raises(ValueError):
+        split_document(value)

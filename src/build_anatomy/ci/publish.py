@@ -99,6 +99,14 @@ def report_path(manifest: dict, run: dict) -> str:
         raise ValueError("Unknown report architecture")
     sha(manifest["head_sha"])
     sha(manifest["baseline_sha"])
+    if manifest.get("comparison_mode") in {"target-tip-merge", "cached-dev-merge"}:
+        sha(manifest["tested_merge_sha"])
+        sha(manifest["base_tip_sha"])
+        if (
+            not isinstance(manifest.get("target_ref"), str)
+            or not manifest["target_ref"]
+        ):
+            raise ValueError("Missing PR target branch")
     return f"prs/{repository}/{number}/{run_id}-{attempt}/{architecture}"
 
 

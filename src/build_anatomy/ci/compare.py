@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
 from html import escape
 import json
 from pathlib import Path
@@ -31,12 +30,21 @@ details > summary { cursor: pointer; }
 """
 
 
-def page(title: str, body: str, *, extra_css: str = "") -> str:
+def page(
+    title: str,
+    body: str,
+    *,
+    extra_css: str = "",
+    article_class: str = "",
+    show_title: bool = True,
+) -> str:
     return (
         f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{escape(title)}</title><style>{STYLE}{extra_css}</style></head>"
-        f"<body><article><h1>{escape(title)}</h1>{body}</article>"
+        f'<body><article class="{escape(article_class, quote=True)}">'
+        + (f"<h1>{escape(title)}</h1>" if show_title else "")
+        + f"{body}</article>"
         '<script src="assets/tablesort.js"></script>'
         '<script src="assets/report-tables.js"></script></body></html>'
     )
@@ -204,11 +212,16 @@ def target_table(
                     set(evidence.get(a, {}).get(kind, []))
                     | set(evidence.get(b, {}).get(kind, []))
                 )
-                for kind in ("inputs", "configuration")
+                for kind in ("inputs", "configuration", "observed", "direct_inputs")
             }
             why = '<details class="impact-evidence"><summary>Why selected</summary>'
             for kind, description in (
-                ("inputs", "Changed input dependencies"),
+                (
+                    "inputs",
+                    "Changed input dependencies (including transitive consumers)",
+                ),
+                ("direct_inputs", "Inputs recorded on this command"),
+                ("observed", "Observed build changes"),
                 ("configuration", "Possible build-configuration effects"),
             ):
                 if grouped[kind]:
@@ -244,156 +257,44 @@ def copy_assets(destination: Path) -> None:
 
 
 def write_comparison(destination: Path, metadata: dict, results: dict) -> None:
+    from importlib.resources import files
+    from .comparison_model import make_model
+    from .pr_page import render
+    from .wheel_comparison import render_wheels
+
     destination.mkdir(parents=True, exist_ok=True)
     copy_assets(destination)
+    model = make_model(metadata, results)
+    assets = files("build_anatomy").joinpath("assets")
     title = f"{metadata['repository']} #{metadata['pr']} · {metadata['architecture']}"
-    origin = results.get("base", {}).get("origin", {})
-    reused = origin.get("kind") == "published-dev"
-    labels = (f"{origin['branch']} (cached)", "Head") if reused else ("Base", "Head")
-    body = f'<p>{escape(metadata["title"])}</p><p><a href="{escape(metadata["pr_url"], quote=True)}">Pull request</a>'
-    if metadata.get("run_url"):
-        body += f' · <a href="{escape(metadata["run_url"], quote=True)}">Workflow and downloadable artifacts</a>'
-    body += "</p><p>PR build: CPython 3.13 · manylinux_2_28 · release (-O3, no debug) · default Ninja parallelism</p>"
-    body += "<ul>"
-    for label, result in results.items():
-        display_label = labels[0] if label == "base" else "Head"
-        body += f"<li>{escape(display_label)}: <code>{escape(result['sha'])}</code> — {escape(result['status'])}"
-        if label == "base" and reused:
-            body += f' · <a href="{escape(origin["report_url"], quote=True)}">Latest development report</a>'
-        elif result.get("report"):
-            body += (
-                f' · <a href="{label}/index.html">Full report and Perfetto trace</a>'
-            )
-        if result.get("error"):
-            body += f" · {escape(result['error'])}"
-        body += "</li>"
-    body += "</ul>"
-    if reused:
-        resolved_at = (
-            datetime.fromisoformat(origin["resolved_at"])
-            .astimezone(timezone.utc)
-            .strftime("%Y-%m-%d %H:%M UTC")
-        )
-        body += f'<p class="note warning">Baseline reuses the published <strong>{escape(origin["branch"])}</strong> build resolved at {resolved_at}; it is not the PR merge-base. '
-        body += "No baseline was rebuilt. This is an approximate comparison: separate runs can differ in Python/compiler versions, dependencies, runner hardware, and intervening branch changes (recorded environments below). The baseline snapshot is preserved in the JSON.</p>"
-    elif "base" in results:
-        body += '<p class="note">Base is the merge-base with the PR target branch. Both builds run sequentially on the same runner.</p>'
-    else:
-        message = metadata.get(
-            "baseline_note",
-            "No baseline measurements are available. Only head measurements are shown.",
-        )
-        body += f'<p class="note">{escape(message)}</p>'
-    body += '<p class="fine-print">'
-    body += "One measurement per revision: small differences may be noise. Positive changes mean an increase.</p>"
-    complete = all(r["status"] == "success" for r in results.values())
-    if not complete:
-        body += '<p class="note warning">A build or report failed. Partial reports are linked above; performance comparisons are omitted.</p>'
-    else:
-        base = results.get("base", {}).get("metrics", {})
-        head = results.get("head", {}).get("metrics", {})
-        # Published package wheels have not passed through auditwheel, unlike
-        # the PR wheel. Keep both sizes visible but do not imply a size change.
-        different_wheels = reused and (
-            results["base"]["metadata"].get("wheel_repaired", False)
-            != results["head"].get("wheel_repaired", True)
-        )
-        from ..impact_page import render_impact
-
-        focused, impact = render_impact(metadata, base, head, labels, reused)
-        body += focused
-        (destination / "impact.json").write_text(json.dumps(impact, indent=2) + "\n")
-        body += '<p><a href="impact.json">Changed-file impact evidence (JSON)</a></p>'
-        body += "<h2>Whole-build metrics</h2>" + metric_table(
-            base,
-            head,
-            [
-                ("duration", "Ninja elapsed time (s)", 1),
-                ("cpu_s", "Measured compiler CPU (s)", 1),
-                ("measured_targets", "Commands with resource measurements", 1),
-                (
-                    "peak_process_rss_bytes",
-                    "Largest per-command peak process RSS (MiB)",
-                    1024**2,
-                ),
-                ("wheel_size_bytes", "Wheel size (MB)", 1_000_000),
-            ],
-            labels=labels,
-            omit_changes=("wheel_size_bytes",) if different_wheels else (),
-        )
-        body += "<p>CPU includes measured compiler/linker invocations only. RSS is the largest process peak within a command, "
-        body += "not simultaneous memory use. Extension sizes are build-tree files.</p>"
-        if different_wheels:
-            body += '<p class="fine-print">The cached wheel size is before repair; the PR wheel size includes auditwheel repair and bundled libraries. Their percentage change is omitted.</p>'
-        has_focus = impact["status"] != "unavailable"
-        if has_focus:
-            body += '<details id="all-targets"><summary>All targets and extensions (including those without a recorded link to this PR)</summary>'
-        body += '<h2>Targets</h2><p class="fine-print">Showing targets taking at least 1 second in either build, ordered by largest duration across the two builds. All targets remain in the full reports and JSON.</p>'
-        if reused:
-            body += '<p class="fine-print">Targets and extension modules are matched by build-relative path, ignoring only the CPython version tag. Hover over a matched name to see both original paths.</p>'
-        body += target_table(
-            base.get("targets", []),
-            head.get("targets", []),
-            [
-                ("duration", "Duration (s)", 1),
-                ("cpu_s", "CPU (s)", 1),
-                ("peak_process_rss_bytes", "RSS (MiB)", 1024**2),
-            ],
-            "name",
-            labels=labels,
-            order_by="duration",
-            minimum=1,
-            match_python_versions=reused,
-        )
-        body += "<h2>Extension modules</h2><p>Cumulative time sums the module’s dependencies; shared dependencies appear in multiple modules. Do not sum this column across modules.</p>"
-        body += target_table(
-            base.get("extensions", []),
-            head.get("extensions", []),
-            [
-                ("cumulative_time", "Cumulative time (s)", 1),
-                ("file_size_mb", "File size (MiB)", 1),
-            ],
-            "path",
-            labels=labels,
-            order_by="cumulative_time",
-            match_python_versions=reused,
-        )
-        if has_focus:
-            body += "</details>"
-        from ..header_page import render_header_comparison
-
-        body += render_header_comparison(
-            base.get("header_exposure"),
-            head.get("header_exposure"),
-            match_python_versions=reused,
-        )
-    if "base" in results and results["base"].get("dependencies") != results["head"].get(
-        "dependencies"
-    ):
-        body += '<p class="note warning">Resolved dependency versions differ. Inspect the dependency lists before attributing changes solely to the PR.</p>'
-    body += '<h2>Build environment</h2><p><a href="comparison.json">Complete measurements and environment metadata (JSON)</a></p>'
-    body += f"<p>Container: <code>{escape(metadata['image'])}</code></p>"
-    if reused:
-        base_env = results["base"]["metadata"]["environment"]
-        head_env = results.get("head", {})
-        rows = []
-        for key, label in (
-            ("python", "Python"),
-            ("compilers", "Compilers"),
-            ("cpu_count", "CPU count"),
-            ("setup_args", "Meson options"),
-        ):
-            values = [
-                json.dumps(env.get(key, "Unknown"), ensure_ascii=False)
-                for env in (base_env, head_env)
-            ]
-            rows.append(
-                f"<tr><td>{label}</td>"
-                + "".join(f"<td>{escape(v)}</td>" for v in values)
-                + "</tr>"
-            )
-        body += table(list(labels), rows)
-    (destination / "index.html").write_text(page(title, body))
+    # The shared page/table helpers still serve release/dev comparisons. The
+    # PR renderer owns its header and styles without changing those callers.
+    html = page(
+        title,
+        render(
+            metadata,
+            results,
+            model,
+            render_wheels(destination, results, comparable=model["wheel_comparable"]),
+        ),
+        extra_css=assets.joinpath("report.css").read_text()
+        + assets.joinpath("pr-comparison.css").read_text(),
+        article_class="md-typeset pr-comparison",
+        show_title=False,
+    )
+    html = html.replace(
+        "</body>", '<script src="assets/pr-comparison.js"></script></body>'
+    )
+    (destination / "assets/logo.svg").write_bytes(
+        assets.joinpath("logo.svg").read_bytes()
+    )
+    (destination / "assets/pr-comparison.js").write_text(
+        assets.joinpath("pr-comparison.js").read_text()
+    )
+    (destination / "index.html").write_text(html)
+    (destination / "impact.json").write_text(
+        json.dumps(model["impact"], indent=2) + "\n"
+    )
     (destination / "report-manifest.json").write_text(
         json.dumps(metadata, indent=2) + "\n"
     )

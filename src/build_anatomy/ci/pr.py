@@ -10,6 +10,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 
 from .github import GitHub, repository_name, sha
@@ -36,10 +37,6 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
     repository = repository_name(repository)
     if number < 1:
         raise ValueError("PR number must be positive")
-    pr = GitHub(repository).repo_get(f"pulls/{number}")
-    if pr["base"]["repo"]["private"]:
-        raise ValueError("Only public repositories are supported")
-    head, tip = sha(pr["head"]["sha"]), sha(pr["base"]["sha"])
     destination.mkdir(parents=True)
     git("init", "--quiet", cwd=destination)
     git(
@@ -49,22 +46,60 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
         f"https://github.com/{repository}.git",
         cwd=destination,
     )
-    # Fetch the captured SHAs, not a moving PR ref. Full history is needed for
-    # merge-base; blobs can remain lazy until the independent checkouts need them.
-    git(
-        "fetch",
-        "--quiet",
-        "--filter=blob:none",
-        "--no-tags",
-        "origin",
-        head,
-        tip,
-        cwd=destination,
-    )
-    base = sha(git("merge-base", head, tip, cwd=destination))
+    reason = "Merge ref unavailable"
+    for attempt in range(3):
+        # GitHub computes mergeability asynchronously. Refresh *all* provenance
+        # on each attempt rather than combining a new merge with old parent SHAs.
+        pr = GitHub(repository).repo_get(f"pulls/{number}")
+        if pr["base"]["repo"]["private"]:
+            raise ValueError("Only public repositories are supported")
+        if pr.get("state") != "open":
+            raise ValueError("PR is not open; no merge comparison can be built")
+        if pr.get("mergeable") is False:
+            raise ValueError("PR has merge conflicts; no merge comparison can be built")
+        head, tip = sha(pr["head"]["sha"]), sha(pr["base"]["sha"])
+        target = pr["base"]["ref"]
+        try:
+            # Keep full blobs and parent objects locally: later checkouts must
+            # not depend on a moving ref or lazily fetch from a force-pushed PR.
+            git(
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                "--depth=2",
+                "origin",
+                f"+refs/pull/{number}/merge:refs/build-anatomy/merge",
+                cwd=destination,
+            )
+            merge = sha(git("rev-parse", "refs/build-anatomy/merge", cwd=destination))
+            # Read raw commit headers; rev-list hides parents at shallow roots.
+            parents = [
+                line[7:]
+                for line in git("cat-file", "-p", merge, cwd=destination)
+                .split("\n\n", 1)[0]
+                .splitlines()
+                if line.startswith("parent ")
+            ]
+            if parents == [tip, head] and pr.get("mergeable") is True:
+                for name, revision in (("base", tip), ("head", head), ("merge", merge)):
+                    git(
+                        "update-ref",
+                        f"refs/build-anatomy/{name}",
+                        revision,
+                        cwd=destination,
+                    )
+                break
+            reason = "Merge ref is pending or does not match the current target tip and PR head"
+        except subprocess.CalledProcessError:
+            reason = "GitHub merge ref is unavailable"
+        if attempt < 2:
+            time.sleep(1)
+    else:
+        raise ValueError(f"{reason} after 3 resolution attempts; no builds started")
+    base = tip
     from ..impact import parse_changed_files
 
-    # Capture the exact merge-base → head diff, not GitHub's moving PR state.
+    # The diff and both builds describe the same verified target-tip → merge pair.
     changed = subprocess.check_output(
         [
             "git",
@@ -74,7 +109,7 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
             "--find-renames",
             "--no-ext-diff",
             base,
-            head,
+            merge,
             "--",
         ],
         cwd=destination,
@@ -85,13 +120,18 @@ def resolve(repository: str, number: int, destination: Path) -> dict:
         "pr": number,
         "title": pr["title"],
         "pr_url": f"https://github.com/{repository}/pull/{number}",
+        "comparison_mode": "target-tip-merge",
+        "target_ref": target,
+        "tested_merge_sha": merge,
+        "diff_base_sha": tip,
+        "diff_head_sha": merge,
         "head_sha": head,
         "base_tip_sha": tip,
         "baseline_sha": base,
     }
 
 
-def checkout(repository: str, revision: str, destination: Path) -> None:
+def checkout(repository: str, revision: str, destination: Path, pinned: Path) -> None:
     # Independent .git directories avoid worktree references into an unmounted
     # host checkout, and isolate any writes made by either build backend.
     destination.mkdir(parents=True)
@@ -103,8 +143,17 @@ def checkout(repository: str, revision: str, destination: Path) -> None:
         f"https://github.com/{repository}.git",
         cwd=destination,
     )
-    git("fetch", "--quiet", "--depth=1", "origin", sha(revision), cwd=destination)
+    git(
+        "fetch",
+        "--quiet",
+        "--depth=1",
+        str(pinned.resolve()),
+        sha(revision),
+        cwd=destination,
+    )
     git("checkout", "--quiet", "--detach", "FETCH_HEAD", cwd=destination)
+    if git("rev-parse", "HEAD", cwd=destination) != revision:
+        raise ValueError("Checkout does not match the pinned revision")
     git(
         "-c",
         "protocol.file.allow=never",
@@ -162,16 +211,17 @@ def container_command(
 from .artifacts import collect_data  # noqa: E402,F401
 
 
-def analyze(output: Path, report_dir: Path, title: str, *, site_url=None) -> dict:
+def analyze(
+    output: Path, report_dir: Path, title: str, *, site_url=None, wheel=None
+) -> dict:
     from .analysis import analyze_run
 
-    wheels = list((output / "wheels").glob("*.whl"))
     return analyze_run(
         output,
         report_dir,
         title,
         site_url=site_url,
-        wheel=wheels[0] if wheels else None,
+        wheel=wheel,
     )
 
 
@@ -183,6 +233,7 @@ def run(
     output: Path,
     *,
     reports_url: str | None = None,
+    bloaty: bool = False,
 ) -> int:
     from .compare import write_comparison
 
@@ -208,7 +259,6 @@ def run(
         else ""
     )
     results = {}
-    metadata["merge_base_sha"] = metadata["baseline_sha"]
     if not compare:
         # Snapshot the published baseline before starting the long build. Keep
         # it in comparison.json so later site deployments cannot silently swap
@@ -220,6 +270,14 @@ def run(
                 reports_url or default_site_url(workflow_repo),
                 now=datetime.fromisoformat(metadata["generated_at"]),
             )
+            if results["base"]["origin"]["branch"] != metadata.get(
+                "target_ref", "main"
+            ):
+                del results["base"]
+                raise ValueError(
+                    "Published development baseline targets a different branch"
+                )
+            metadata["comparison_mode"] = "cached-dev-merge"
             metadata["baseline_sha"] = results["base"]["sha"]
             print(
                 f"base: reusing published development build at {metadata['baseline_sha']}",
@@ -231,7 +289,7 @@ def run(
             )
             print(metadata["baseline_note"], flush=True)
     revisions = ([("base", metadata["baseline_sha"])] if compare else []) + [
-        ("head", metadata["head_sha"])
+        ("head", metadata.get("tested_merge_sha", metadata["head_sha"]))
     ]
     subprocess.run(["docker", "pull", IMAGES[architecture]], check=True)
     for label, revision in revisions:
@@ -242,7 +300,7 @@ def run(
         work.mkdir()
         result = {"status": "failed", "sha": revision}
         try:
-            checkout(metadata["repository"], revision, source)
+            checkout(metadata["repository"], revision, source, output / "resolution")
             print(
                 f"{label}: building wheel; log also saved to {work / 'container.log'}",
                 flush=True,
@@ -253,22 +311,30 @@ def run(
             )
             if (work / "metadata.json").exists():
                 result.update(json.loads((work / "metadata.json").read_text()))
+                result["sha"] = revision
             if status:
                 result.update(
                     status="failed",
                     error=f"Container exited with status {status}; see container.log",
                 )
+            from .wheel_comparison import select_wheel, retain
+
+            wheel = select_wheel(work)
             if (work / "build/.ninja_log").exists():
                 print(f"{label}: generating report", flush=True)
                 result["metrics"] = analyze(
                     work,
                     output / f"report-{label}",
-                    f"{metadata['repository']} #{number}: {label}",
+                    f"{metadata['repository']} #{number}: {metadata.get('target_ref', 'main')}"
+                    + (" + PR" if label == "head" else ""),
+                    wheel=wheel,
                 )
                 shutil.copytree(
                     output / f"report-{label}/site", output / f"site/{label}"
                 )
                 result["report"] = True
+            if result.get("status") == "success":
+                retain(wheel, result, bloaty=bloaty)
             if (work / "dependencies.txt").exists():
                 result["dependencies"] = (
                     (work / "dependencies.txt").read_text().splitlines()
@@ -304,12 +370,17 @@ def main():
     parser.add_argument(
         "--no-baseline",
         action="store_true",
-        help="Reuse a recent published development build instead of rebuilding the merge-base",
+        help="Reuse a recent published development build instead of rebuilding the PR target tip (approximate comparison)",
     )
     parser.add_argument(
         "--reports-url",
         default=os.environ.get("REPORT_SITE_URL"),
         help="Published report site (defaults to this repository's GitHub Pages URL)",
+    )
+    parser.add_argument(
+        "--bloaty",
+        action="store_true",
+        help="Capture optional final-wheel ELF section evidence after building",
     )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -321,6 +392,7 @@ def main():
             not args.no_baseline,
             args.output,
             reports_url=args.reports_url,
+            bloaty=args.bloaty,
         )
     )
 

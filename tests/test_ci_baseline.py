@@ -67,11 +67,15 @@ def test_snapshot_and_disclaimer(document, tmp_path):
     }
     write_comparison(tmp_path, manifest(), {"base": cached, "head": head})
     html = (tmp_path / "index.html").read_text()
-    assert "main (cached)" in html and "not the PR merge-base" in html
-    assert "2026-12-26" in html and "approximate comparison" in html
+    assert "main (cached)" in html and "not rebuilt at the PR target tip" in html
+    assert "2026-12-26" in html and "Approximate comparison" in html
     assert 'href="base/index.html"' not in html
     assert "sequentially on the same runner" not in html
-    assert "<td>10.0</td><td>20.0</td><td>—</td>" in html
+    from build_anatomy.ci.comparison_model import make_model
+
+    card = make_model(manifest(), {"base": cached, "head": head})["cards"][-1]
+    assert card["base"] == 10_000_000 and card["head"] == 20_000_000
+    assert card["delta"] is None
     saved = json.loads((tmp_path / "comparison.json").read_text())
     assert (
         saved["results"]["base"]["metrics"]
@@ -121,7 +125,15 @@ def test_head_only_run_reuses_snapshot_without_building_base(
     cached = load()
     calls = []
     monkeypatch.setattr(pr.platform, "machine", lambda: "aarch64")
-    monkeypatch.setattr(pr, "resolve", lambda *a: manifest())
+    resolved = manifest() | dict(
+        comparison_mode="target-tip-merge",
+        target_ref="main",
+        base_tip_sha="b" * 40,
+        tested_merge_sha="d" * 40,
+        diff_base_sha="b" * 40,
+        diff_head_sha="d" * 40,
+    )
+    monkeypatch.setattr(pr, "resolve", lambda *a: resolved.copy())
     monkeypatch.setattr(pr, "checkout", lambda *a: None)
 
     def fetch(*args, **kwargs):
@@ -151,7 +163,8 @@ def test_head_only_run_reuses_snapshot_without_building_base(
     if available:
         assert saved["results"]["base"] == cached
         assert saved["metadata"]["baseline_sha"] == cached["sha"]
-        assert saved["metadata"]["merge_base_sha"] == manifest()["baseline_sha"]
+        assert saved["metadata"]["base_tip_sha"] == resolved["base_tip_sha"]
+        assert saved["results"]["head"]["sha"] == resolved["tested_merge_sha"]
     else:
         assert "Published report not found" in saved["metadata"]["baseline_note"]
 
@@ -162,7 +175,7 @@ def test_default_site_url():
     assert baseline.default_site_url(None) == ""
 
 
-def test_filter_and_sort_by_largest_duration(tmp_path):
+def test_all_targets_remain_available_sorted_by_absolute_duration_change(tmp_path):
     base = [
         {"name": "slow.o", "duration": 10},
         {"name": "tiny.o", "duration": 0.99},
@@ -180,8 +193,8 @@ def test_filter_and_sort_by_largest_duration(tmp_path):
     }
     write_comparison(tmp_path, manifest(), results)
     html = (tmp_path / "index.html").read_text()
-    assert "at least 1 second in either build" in html
-    assert "tiny.o" not in html
+    assert "all rows remain available" in html
+    assert "tiny.o" in html
     names = ["added.o", "slow.o", "removed.o", "boundary.o"]
     assert [html.index(name) for name in names] == sorted(
         html.index(name) for name in names

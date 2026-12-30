@@ -219,30 +219,12 @@ def test_full_target_paths_wrap_and_sort(browser, long_path_site, width):
 def test_pr_comparison_sorting_offline(browser, tmp_path):
     from build_anatomy.ci.compare import write_comparison
 
-    metadata = {
-        "repository": "numpy/numpy",
-        "pr": 123,
-        "architecture": "aarch64",
-        "title": "Release wheel comparison",
-        "pr_url": "https://github.com/numpy/numpy/pull/123",
-        "image": "manylinux@test",
-    }
-    results = {}
-    for label in ("base", "head"):
-        results[label] = {
-            "sha": "a" * 40,
-            "status": "success",
-            "metrics": {
-                "targets": [
-                    {"name": "a.o", "duration": 2, "cpu_s": 10},
-                    {"name": "b.o", "duration": 10, "cpu_s": 100},
-                    {"name": "c.o", "duration": 1},
-                    {"name": "tiny.o", "duration": 0.9},
-                ],
-            },
-        }
+    from tests.pr_comparison_fixture import comparison_fixture
+
+    metadata, results = comparison_fixture()
+    metadata["title"] = '<img src=x onerror="window.injected=true"> FFT update'
     write_comparison(tmp_path, metadata, results)
-    page = browser.new_page()
+    page = browser.new_page(viewport={"width": 1440, "height": 1000})
     try:
         page.route(
             "**/*",
@@ -253,14 +235,48 @@ def test_pr_comparison_sorting_offline(browser, tmp_path):
             ),
         )
         page.goto((tmp_path / "index.html").as_uri())
-        table = page.locator("article table").nth(1)
+        table = page.locator("#pr-targets")
         expect(table).to_have_attribute("data-sortable-ready", "true")
-        assert row_names(table) == ["b.o", "a.o", "c.o"]
-        header = table.get_by_role("columnheader", name="CPU (s): Head", exact=False)
-        header.click()
-        assert row_names(table) == ["a.o", "b.o", "c.o"]
-        header.click()
-        assert row_names(table) == ["b.o", "a.o", "c.o"]
+        expect(page.locator(".findings")).to_contain_text("+1.4 MiB")
+        expect(page.locator(".findings")).to_contain_text("+82.1 s")
+        assert page.locator(".findings").bounding_box()["y"] < 900
+        assert not page.evaluate("Boolean(window.injected)")
+        visible = table.locator("tbody tr:visible")
+        expect(visible).to_have_count(2)
+        expect(visible.first.locator("td").nth(2)).to_contain_text("2800 MiB")
+        expect(visible.first.locator("td").nth(2)).to_contain_text("+1244 MiB")
+        # All metrics fit at desktop width; narrow screens scroll the table only.
+        scroll = page.get_by_role("region", name="Target changes")
+        assert scroll.evaluate("el => el.scrollWidth <= el.clientWidth")
+        memory_header = table.get_by_role("columnheader", name="Peak RSS", exact=False)
+        memory_header.focus()
+        memory_header.press("Enter")
+        expect(memory_header).to_have_attribute("aria-sort", "ascending")
+        memory_header.press("Space")
+        expect(memory_header).to_have_attribute("aria-sort", "descending")
+        header = table.get_by_role("columnheader", name="Duration change", exact=False)
+        header.focus()
+        header.press("Enter")
+        expect(header).to_be_focused()
+        expect(header).to_have_attribute("aria-sort", "ascending")
+        header.press("Space")
+        expect(header).to_have_attribute("aria-sort", "descending")
+        page.get_by_label("View", exact=True).select_option("all")
+        expect(visible).to_have_count(10)
+        page.get_by_label("Search targets").fill("no match")
+        expect(visible).to_have_count(0)
+        expect(page.locator("#target-count")).to_contain_text("0 matching")
+        page.get_by_label("Search targets").fill("pyduccfft")
+        expect(visible).to_have_count(1)
+        summary = visible.locator("summary")
+        summary.focus()
+        summary.press("Enter")
+        expect(visible.locator("details")).to_have_attribute("open", "")
+        expect(summary).to_be_focused()
+        expect(visible).to_contain_text("subprojects/duccfft/fft.h")
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
         page.close()
 
@@ -762,7 +778,12 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
                         "duration": a_duration,
                         "cpu_s": a_cpu,
                     },
-                    {"name": "b.o", "outputs": ["b.o"], "duration": 2, "cpu_s": b_cpu},
+                    {
+                        "name": "b.o",
+                        "outputs": ["b.o"],
+                        "duration": b_cpu / 10,
+                        "cpu_s": b_cpu,
+                    },
                     {
                         "name": "unrelated.o",
                         "outputs": ["unrelated.o"],
@@ -785,21 +806,21 @@ def test_pr_impact_focus_change_sorting_and_evidence(browser, tmp_path):
     page = browser.new_page()
     try:
         page.goto((tmp_path / "site/index.html").as_uri())
-        table = page.locator("#affected-commands table")
-        expect(table.locator("tbody tr")).to_have_count(2)
-        expect(table.locator("tbody tr").first).to_contain_text("b.o")
-        change = table.get_by_role("columnheader", name="Duration (s): Change")
+        table = page.locator("#pr-targets")
+        rows = table.locator("tbody tr:visible")
+        expect(rows).to_have_count(2)
+        expect(rows.first).to_contain_text("a.o")
+        change = table.get_by_role("columnheader", name="Duration change (s)")
         change.click()
-        if change.get_attribute("aria-sort") != "descending":
-            change.click()
-        expect(table.locator("tbody tr").first).to_contain_text("a.o")
-        why = table.locator("tbody tr").first.locator("summary")
-        why.click()
-        expect(table.locator("tbody tr").first).to_contain_text("lib/common.h")
-        expect(page.locator("#all-targets table").first).not_to_be_visible()
-        page.locator("#all-targets > summary").click()
-        expect(page.locator("#all-targets table").first).to_be_visible()
-        expect(page.locator("#all-targets")).to_contain_text("unrelated.o")
+        expect(rows.first).to_contain_text("b.o")
+        change.click()
+        expect(rows.first).to_contain_text("a.o")
+        rows.first.locator("summary").click()
+        expect(rows.first).to_contain_text("lib/common.h")
+        expect(rows.last).to_contain_text("-3.0 s (-60.0%)")
+        page.get_by_label("View", exact=True).select_option("all")
+        expect(rows).to_have_count(3)
+        expect(rows.first).to_contain_text("unrelated.o")
     finally:
         page.close()
 

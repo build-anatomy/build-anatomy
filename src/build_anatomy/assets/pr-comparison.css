@@ -1,0 +1,42 @@
+body { max-width: 1160px; margin: 1.5rem auto; padding: 0 1rem; }
+article { padding: 0; overflow: hidden; }
+article > section, article > p { margin: 1.25rem 1.5rem; }
+.comparison-header { padding: 1.5rem; background: #eaf1fb; border-bottom: 1px solid #dce4ec; }
+.comparison-header h1 { font-size: 1.55rem; line-height: 1.35; overflow-wrap: anywhere; }
+.eyebrow { display: flex; align-items: center; gap: .65rem; text-transform: uppercase; letter-spacing: .1em; font-size: .75rem; font-weight: 700; }
+.comparison-header nav { display: flex; flex-wrap: wrap; gap: .75rem 2rem; font-size: .85rem; }
+h2 { font-size: 1.2rem; margin-top: 1.6rem; } h3 { font-size: .9rem; }
+.metric-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.md-typeset .metric-card { gap: .25rem; }
+.metric-card h3 { font-size: .8rem; min-height: 2rem; margin: 0 0 .4rem; }
+.metric-card > strong { font-size: 1.45rem; }.metric-card p { margin: .4rem 0; font-size: .85rem; }
+small, .fine-print { font-size: .8rem; line-height: 1.5; color: #465a73; }
+.findings-panel { padding: .2rem .8rem; border-radius: .4rem; }
+.findings { padding-left: 1.4rem; }.findings li { margin: .7rem 0; line-height: 1.6; }
+.comparison-controls { display: flex; gap: 1rem; flex-wrap: wrap; }
+.comparison-controls label { display: flex; flex-direction: column; gap: .35rem; font-size: .85rem; }
+input, select { font: inherit; max-width: 100%; padding: .45rem; border: 1px solid #8494a9; border-radius: 5px; }
+#target-count { font-size: .8rem; color: #465a73; }
+#pr-targets { table-layout: fixed; font-size: .85rem; }
+#pr-targets th:first-child { width: 40%; min-width: 0; }
+.md-typeset #pr-targets th { white-space: normal; }
+#pr-targets th:not(:first-child) { border-top: 3px solid rgb(var(--metric-color)); }
+#pr-targets td { vertical-align: top; }
+#pr-targets td:first-child { min-width: 0; text-align: left; }
+#pr-targets details { overflow-wrap: anywhere; }
+#pr-targets summary { font-weight: 600; }
+.target-name { overflow-wrap: anywhere; }.badge { font-size: .75rem; }
+#pr-targets dl { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; font-size: .8rem; }
+#pr-targets dd { margin: 0; text-align: right; }
+.metric-current { display: block; margin-bottom: .35rem; }
+.coverage-note { display: block; font-size: .75rem; }
+.delta-text { display: block; font-variant-numeric: tabular-nums; }
+.delta-track { display: block; position: relative; height: 7px; background: #e4e9f1; margin: .5rem 0; }
+.delta-track::after { content: ''; position: absolute; left: 50%; height: 100%; width: 1px; background: #536780; }
+.delta-track i { position: absolute; height: 100%; background: rgb(var(--metric-color)); }
+section > details { margin: .75rem 0; padding: .65rem; background: #f3f6fa; border-radius: 6px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+:focus-visible { outline: 3px solid #2459ce; outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) { .metric-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { body { padding: 0 .5rem; } article > section, article > p { margin: 1rem .75rem; } .comparison-header { padding: .8rem; } .comparison-header h1 { font-size: 1.2rem; } #pr-targets { min-width: 680px; } .metric-card { padding: .55rem; }.metric-card > strong { font-size: 1.1rem; } }

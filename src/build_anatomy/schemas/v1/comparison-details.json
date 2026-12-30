@@ -57,10 +57,7 @@
           ]
         },
         "impact_index": {
-          "type": [
-            "object",
-            "null"
-          ]
+          "$ref": "impact-index.json"
         },
         "native_targets": {
           "type": "array",
