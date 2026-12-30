@@ -51,3 +51,23 @@ def test_ambiguity_improvements_and_small_deltas():
     model = make_model(metadata, results)
     assert model["ambiguous"]
     assert all(r["kind"] != "Extension" for r in model["rows"])
+
+
+def test_cached_python_version_matching_preserves_paths_and_ambiguity():
+    metadata, results = comparison_fixture()
+    results["base"].update(
+        sha="d" * 40, origin=dict(kind="published-dev", branch="main")
+    )
+    old = results["base"]["metrics"]["extensions"][0]
+    old["path"] = old["path"].replace("cpython-313", "cpython-315")
+    model = make_model(metadata, results)
+    extensions = [r for r in model["rows"] if r["kind"] == "Extension"]
+    assert len(extensions) == 1 and extensions[0]["status"] == "matched"
+    assert len(extensions[0]["outputs"]) == 2
+    assert not extensions[0]["affected"]
+    results["base"]["metrics"]["extensions"].append(
+        deepcopy(results["head"]["metrics"]["extensions"][0])
+    )
+    model = make_model(metadata, results)
+    assert model["ambiguous"]
+    assert not any(r["kind"] == "Extension" for r in model["rows"])

@@ -83,7 +83,10 @@ rows, with **All targets**, search and sorting by absolute change available.
 Expand a target for both values, full paths and the evidence from each side.
 Positive and negative changes are printed explicitly as well as shown in bars.
 Output identities are used for matching; ambiguous pairs are reported rather
-than joined by basename. All measurements remain in the JSON and full reports.
+than joined by basename. Cached development comparisons ignore only the CPython
+version component when matching output paths, preserving both original paths in
+the details and rejecting ambiguous matches. This does not restore PR attribution
+for a different revision pair. All measurements remain in the JSON and full reports.
 
 ### Hosting and downloads
 

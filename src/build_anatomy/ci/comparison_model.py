@@ -1,5 +1,6 @@
 """Pure PR comparison values and rankings, independent of HTML and build tools."""
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -156,10 +157,19 @@ def make_model(metadata, results):
         cards.append(dict(key=key, title=title, scale=scale, unit=unit, **values))
     rows: list[dict[str, Any]] = []
     by_side = [records(metrics[side]) for side in ("base", "head")]
-    counts = [
-        Counter(tuple(sorted(r["outputs"])) for r in records_) for records_ in by_side
-    ]
-    maps = [{tuple(sorted(r["outputs"])): r for r in records_} for records_ in by_side]
+
+    def identity(record):
+        # Preserve cached-report matching across CPython versions, but never
+        # drop the platform, ABI flags, source name or owning target path.
+        return tuple(
+            sorted(
+                re.sub(r"\.cpython-\d+(?=-)", ".cpython", path) if reused else path
+                for path in record["outputs"]
+            )
+        )
+
+    counts = [Counter(identity(r) for r in records_) for records_ in by_side]
+    maps = [{identity(r): r for r in records_} for records_ in by_side]
     ambiguous = {key for c in counts for key, count in c.items() if count > 1}
     for outputs in sorted(set(maps[0]) | set(maps[1])):
         if outputs in ambiguous:
@@ -167,6 +177,9 @@ def make_model(metadata, results):
         a, b = [m.get(outputs) for m in maps]
         record = b or a
         assert record is not None
+        outputs = tuple(
+            sorted(set((a or {}).get("outputs", []) + (b or {}).get("outputs", [])))
+        )
         evidence = {
             side: {
                 o: impact.get("sides", {}).get(side, {}).get("outputs", {}).get(o, {})
