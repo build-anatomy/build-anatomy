@@ -171,6 +171,7 @@ def check_archives(output: Path, root: Path = ROOT) -> tuple[Path, Path]:
         require(
             not {
                 ".pixi",
+                ".cache",
                 "tmp",
                 "dist",
                 "build",

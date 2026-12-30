@@ -100,6 +100,7 @@ cmake = ">=3.24,<5"
 re2c = ">=4.4,<5"
 
 [feature.browser-tests.tasks]
+prepare-accessibility = "python -m tools.accessibility_assets"
 install-browser = "python -m playwright install chromium"
 test-browser = { cmd = "pytest tests/test_report_browser.py tests/test_wheel_browser.py", depends-on = ["build"] }
 
