@@ -66,3 +66,10 @@ help below for its defaults and complete options. Titles, site URLs and graph
 rendering can change during replay without changing the measurement identity.
 
 <!-- CLI_HELP -->
+
+## Optional ELF evidence
+
+`build`, `report` and `save` accept `--bloaty` and `--bloaty-symbols N`.
+Wheel inspection adds `--bloaty-in` and `--bloaty-out`; wheel comparison accepts
+`--baseline-bloaty`, `--candidate-bloaty` and a separate `--bloaty-out` delta export.
+See [binary sizes](../guides/binary-sizes.md) for live capture and offline replay.

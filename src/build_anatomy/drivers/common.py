@@ -81,6 +81,7 @@ def run_configured(
     title,
     profile,
     native_file=None,
+    bloaty=None,
 ):
     """Shared capture lifetime, failure handling and evidence/report output."""
     config = dict(
@@ -165,6 +166,7 @@ def run_configured(
                 output / "resources" if capture else None,
                 profile=profile,
                 settings=settings or {},
+                bloaty=bloaty,
                 ninja_jobs=jobs,
                 context=from_metadata(metadata),
             )
@@ -183,6 +185,8 @@ def run_configured(
         )
         metadata["timings_s"] = json.loads((output / "stage-timings.json").read_text())
         metadata["timings_s"]["report"] = time.monotonic() - report_started
+        if snapshot.bloaty_seconds is not None:
+            metadata["timings_s"]["bloaty"] = snapshot.bloaty_seconds
         metadata["status"] = "success"
         metadata["ended_ns"] = time.time_ns()
         result = dict(
@@ -197,6 +201,10 @@ def run_configured(
         (site / "report-manifest.json").write_text(
             json.dumps(metadata, indent=2) + "\n"
         )
+        if bloaty is not None:
+            from ..analyzers.presentation import check_capture
+
+            check_capture(snapshot.run)
         status = 0
     except Exception as exc:
         metadata.update(status="failed", error=str(exc))

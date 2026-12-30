@@ -36,3 +36,10 @@ Explicit groups are kept even below the minimum size. An optional `category` can
 per-header identities and PR dependency comparisons remain unchanged.
 
 See [header exposure](../analysis/headers-and-impact.md) for what these groups measure.
+
+## Optional binary analysis
+
+The `[bloaty]` section controls positive integer byte, candidate and time budgets.
+See [coverage and resource limits](../guides/binary-sizes.md#coverage-and-resource-limits)
+for defaults. Configuration alone never enables capture; use `--bloaty` or
+`--bloaty-symbols N`.

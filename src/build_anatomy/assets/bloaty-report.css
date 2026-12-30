@@ -1,0 +1,120 @@
+.bloaty-panel {
+  margin-top: 1rem;
+}
+.bloaty-panel p {
+  overflow-wrap: anywhere;
+}
+.bloaty-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin: 1rem 0;
+}
+.bloaty-coverage .report-card {
+  flex: 0 1 24rem;
+}
+.bloaty-coverage .report-card-label {
+  min-height: 0;
+}
+.bloaty-coverage .report-card-value {
+  font-size: 1rem;
+}
+.bloaty-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1rem 0;
+  font-size: .7rem;
+}
+.bloaty-controls label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.bloaty-panel input,
+.bloaty-panel button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--report-border);
+  border-radius: 4px;
+  padding: .3rem .5rem;
+  max-width: 100%;
+}
+.bloaty-panel button {
+  cursor: pointer;
+}
+.bloaty-panel button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.bloaty-scroll {
+  overflow: auto;
+  margin: .6rem 0;
+}
+/* Colors, striping and hover states come from the shared report table style. */
+.md-typeset .bloaty-panel table[data-report-table] {
+  display: table;
+  font-size: .65rem;
+}
+.md-typeset .bloaty-panel th,
+.md-typeset .bloaty-panel td {
+  padding: .5rem;
+  text-align: right;
+}
+.md-typeset .bloaty-panel th:first-child,
+.md-typeset .bloaty-panel td:first-child {
+  text-align: left;
+  min-width: 150px;
+  overflow-wrap: anywhere;
+}
+.bloaty-panel th button {
+  border: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0;
+}
+.bloaty-panel .bloaty-binary {
+  border: 0;
+  padding: 0;
+  color: var(--md-typeset-a-color);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bloaty-panel .bloaty-binary:hover { text-decoration: underline; }
+.bloaty-panel [data-elf="selected"] { scroll-margin-top: 5rem; }
+.md-typeset .bloaty-path { margin-bottom: .3rem; font-size: .7rem; }
+.md-typeset .bloaty-path code { white-space: normal; }
+.md-typeset .bloaty-note { margin-top: .3rem; font-size: .65rem; color: #526179; }
+.bloaty-panel :focus-visible {
+  outline: 2px solid var(--report-accent);
+  outline-offset: 2px;
+}
+.bloaty-pages {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: .65rem;
+}
+.bloaty-panel [hidden] {
+  display: none !important;
+}
+
+/* Shared category colors connect the aggregate and per-binary file breakdowns. */
+.bloaty-kind-code { background: #377c9b; }
+.bloaty-kind-constants { background: #419a79; }
+.bloaty-kind-data { background: #c69239; }
+.bloaty-kind-debug { background: #7d83c7; }
+.bloaty-kind-other { background: #9daabc; }
+.bloaty-distribution { display: flex; height: .9rem; border-radius: .2rem; overflow: hidden; background: #e7ecf3; }
+.bloaty-distribution span { flex-shrink: 0; }
+.bloaty-overview { padding: .8rem; margin: .8rem 0; border: 1px solid var(--report-border); border-radius: .4rem; font-size: .65rem; }
+.bloaty-overview .bloaty-distribution { margin: .5rem 0; height: 1.4rem; }
+.bloaty-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.bloaty-swatch { display: inline-block; height: .55rem; width: .55rem; margin-right: .3rem; border-radius: .1rem; }
+.bloaty-composition-cell { min-width: 7rem; }
+.bloaty-panel [data-elf="sources"] p,
+.bloaty-panel [data-elf="symbols"] p { font-size: .7rem; color: #526179; }
+.md-typeset .bloaty-panel .bloaty-sections { margin-top: 1.2rem; }
+.bloaty-panel .bloaty-sections > summary { cursor: pointer; }

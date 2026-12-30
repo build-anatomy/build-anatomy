@@ -14,6 +14,7 @@ def analyze_run(
     wheel: Path | None,
     site_url: str | None = None,
     profile: str = "meson-python",
+    bloaty=None,
 ) -> dict:
     from ..storage.archive import save
     from ..pipeline import read_run
@@ -29,10 +30,18 @@ def analyze_run(
                 resources if resources.exists() else None,
                 wheel,
                 profile=profile,
+                bloaty=bloaty,
             )
         )
         assert snapshot.run is not None
         save(snapshot.run, archive)
+        if snapshot.bloaty_seconds is not None:
+            timings_path = output / "stage-timings.json"
+            timings = (
+                json.loads(timings_path.read_text()) if timings_path.exists() else {}
+            )
+            timings["bloaty"] = snapshot.bloaty_seconds
+            timings_path.write_text(json.dumps(timings, indent=2) + "\n")
     report = analyze(snapshot, title=title)
     result = comparison_values(report)
     render(snapshot, report, report_dir, site_url=site_url)
@@ -43,4 +52,8 @@ def analyze_run(
     if snapshot.run is not None:
         metadata["measurement_id"] = snapshot.run.id
     write_public(report_dir / "site", dict(metadata=metadata, metrics=result))
+    if bloaty is not None:
+        from ..analyzers.presentation import check_capture
+
+        check_capture(snapshot.run)
     return result

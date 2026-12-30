@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/bloaty-result.json",
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": [
+        "ok",
+        "skipped",
+        "failed",
+        "unavailable"
+      ]
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "const": "bloaty"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "enum": [
+            "sections",
+            "symbols",
+            "compileunits"
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "sort": {
+          "enum": [
+            "file",
+            "vm"
+          ]
+        },
+        "demangle": {
+          "const": "full"
+        }
+      },
+      "required": [
+        "source",
+        "limit",
+        "sort",
+        "demangle"
+      ],
+      "additionalProperties": false
+    },
+    "input_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "input_file_bytes": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "elf": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "class": {
+              "enum": [
+                32,
+                64
+              ]
+            },
+            "machine": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          },
+          "required": [
+            "class",
+            "machine"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rows": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "file_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "vm_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "enum": [
+              "section",
+              "symbol",
+              "synthetic",
+              "other",
+              "compileunit"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "file_bytes",
+          "vm_bytes",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "status",
+    "reason",
+    "tool",
+    "options",
+    "input_sha256",
+    "input_file_bytes",
+    "elf",
+    "rows"
+  ],
+  "additionalProperties": false
+}

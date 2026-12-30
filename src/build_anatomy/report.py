@@ -65,6 +65,7 @@ class BuildReport:
 
     metadata: Any | None = None
     native_analysis: dict | None = None
+    binary_sizes: dict | None = None
     profile: str = "auto"
 
     # Meson build configuration
@@ -159,6 +160,7 @@ def selected_sections(report: BuildReport) -> list[type[ReportSection]]:
     enabled = {
         "extension_modules": bool(report.extension_modules),
         "package_size": report.wheel_contents is not None,
+        "binary_sizes": report.binary_sizes is not None,
         "build_targets": bool((report.native_analysis or {}).get("targets")),
     }
     sections = [s for s in _section_registry if enabled.get(s().filename, True)]
@@ -912,6 +914,10 @@ class PackageSizeSection:
 
         return render_package_size(
             report.wheel_contents, build_type=report.meson_buildtype
+        ) + (
+            "\n\n[Explore measured ELF sections](binary_sizes.md).\n"
+            if report.binary_sizes
+            else ""
         )
 
 
@@ -991,3 +997,22 @@ def generate_all_sections(report: BuildReport) -> dict[str, str]:
         content = section.generate_markdown(report)
         sections[section.filename] = content
     return sections
+
+
+@register_section
+class BinarySizeSection:
+    name = "ELF section analysis"
+    filename = "binary_sizes"
+
+    def generate_markdown(self, report: BuildReport) -> str:
+        from .analyzers.presentation import render_panel
+
+        stages = {
+            group["name"] for group in (report.binary_sizes or {}).get("groups", [])
+        }
+        note = (
+            "Build outputs and wheel contents are separate stages; their sizes must not be added.\n\n"
+            if {"Build outputs", "Wheel contents"} <= stages
+            else ""
+        )
+        return "# ELF section analysis\n\n" + note + render_panel(report.binary_sizes)

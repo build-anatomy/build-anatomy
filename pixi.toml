@@ -61,6 +61,15 @@ workflow-lint = { features = ["workflow-lint"], no-default-feature = true }
 browser-tests = { features = ["browser-tests"] }
 dist = { features = ["dist"], no-default-feature = true }
 parquet = { features = ["parquet"] }
+bloaty = { features = ["bloaty"] }
+bloaty-smoke = { features = ["bloaty", "build-deps", "native-deps", "wheel-smoke-deps"] }
+
+# External, opt-in analyzer; never a dependency of the PyPI distribution.
+[feature.bloaty.dependencies]
+bloaty = ">=1.1,<2"
+
+[feature.bloaty.tasks]
+bloaty-smoke = { cmd = "python -m pytest tests/test_bloaty_integration.py -q --run-bloaty", depends-on = ["build"] }
 
 # Exercise the supported Python floor against built distributions, not the
 # editable development install. This also keeps release tooling out of runtime.

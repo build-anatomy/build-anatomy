@@ -26,3 +26,8 @@ Managed builds also retain raw `data/build` snapshots and packaging evidence.
 Raw inputs have different [cleanup limitations](../guides/portable-archives.md)
 from normalized archives. Do not mix evidence from different builds or substitute
 missing measurements with similarly named files.
+
+Optional [ELF capture](../guides/binary-sizes.md) adds a `binary_sizes.html` report
+page and stores evidence inside the normalized archive. Standalone wheel commands
+write ELF sidecars or comparison documents only with an explicit `--bloaty-out`.
+Raw CSV, temporary extracted binaries and executable paths are not exported.

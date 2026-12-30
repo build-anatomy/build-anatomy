@@ -1,0 +1,22 @@
+symbols,vmsize,filesize
+[Unmapped],0,62520
+[ELF Headers],0,1664
+[section .dynamic],528,528
+[LOAD #0 [RX]],416,416
+[section .text],400,400
+[section .dynsym],312,312
+[section .dynstr],284,284
+[section .data],264,264
+[section .shstrtab],0,224
+[section .rela.dyn],216,216
+[section .eh_frame],212,212
+[8 Others],8344,144
+[section .rela.plt],120,120
+[section .plt],112,112
+[section .hash],72,72
+[section .eh_frame_hdr],68,68
+[section .got.plt],64,64
+[section .gnu.hash],56,56
+[section .got],56,56
+[section .comment],0,40
+[section .gnu.build.attributes],0,36

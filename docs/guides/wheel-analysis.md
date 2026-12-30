@@ -165,3 +165,10 @@ analyzer. Keep the original wheel separately if you will need those contents.
 
 Next: [CLI options](../reference/cli.md#wheel) or the
 [wheel-size page in build reports](../analysis/wheel-size.md).
+
+## Look inside a native build
+
+For ELF sections and optional symbol detail, use the
+[ELF section analysis page in a build report](binary-sizes.md). Standalone wheel
+HTML stays focused on package and file sizes. Wheel commands can also export
+portable Bloaty evidence as JSON for programmatic analysis.

@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty-comparison.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "producer_version",
+    "baseline",
+    "candidate",
+    "analysis"
+  ],
+  "properties": {
+    "kind": {
+      "const": "build-anatomy.wheel-bloaty-comparison"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "producer_version": {
+      "type": "string"
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wheel",
+        "evidence"
+      ],
+      "properties": {
+        "wheel": {
+          "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-snapshot.json"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty.json"
+            }
+          ]
+        }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wheel",
+        "evidence"
+      ],
+      "properties": {
+        "wheel": {
+          "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-snapshot.json"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty.json"
+            }
+          ]
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "baseline_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "candidate_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "match_rule": {
+                "enum": [
+                  "exact",
+                  "versioned-root",
+                  null
+                ]
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "removed",
+                  "one-sided",
+                  "unmeasured",
+                  "incompatible",
+                  "comparable"
+                ]
+              },
+              "rows": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "file_bytes": {
+                      "type": "integer"
+                    },
+                    "vm_bytes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "file_bytes",
+                    "vm_bytes"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "baseline_path",
+              "candidate_path",
+              "match_rule",
+              "status",
+              "rows"
+            ]
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "file_bytes": {
+                "type": "integer"
+              },
+              "vm_bytes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "label",
+              "file_bytes",
+              "vm_bytes"
+            ]
+          }
+        },
+        "aggregate_available": {
+          "type": "boolean"
+        },
+        "comparable_pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wheel_download_delta": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pairs",
+        "sections",
+        "aggregate_available",
+        "comparable_pairs",
+        "warnings",
+        "wheel_download_delta"
+      ]
+    }
+  }
+}

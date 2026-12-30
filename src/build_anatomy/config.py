@@ -9,10 +9,14 @@ from __future__ import annotations
 from pathlib import Path
 import tomllib
 
+from .analyzers.bloaty import validate_config as validate_bloaty_config
 from .header_components import validate_header_config
 
 DEFAULT_CONFIG = "build_anatomy.toml"
-_SECTION_VALIDATORS = {"headers": validate_header_config}
+_SECTION_VALIDATORS = {
+    "headers": validate_header_config,
+    "bloaty": validate_bloaty_config,
+}
 
 
 def load_config(path: Path | None = None) -> dict:

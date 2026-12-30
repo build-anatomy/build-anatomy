@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://build-anatomy.github.io/build-anatomy/schemas/v1/wheel-bloaty.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "build-anatomy.wheel-bloaty"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "producer_version": {
+      "type": "string"
+    },
+    "wheel": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "archive_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "filename",
+        "sha256",
+        "archive_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "selection": {
+          "const": "elf-shared-and-scripts/1"
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "max_binary_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_total_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_candidates": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total_timeout_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_tool_output_bytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "max_binary_bytes",
+            "max_total_bytes",
+            "max_candidates",
+            "timeout_seconds",
+            "total_timeout_seconds",
+            "max_tool_output_bytes"
+          ],
+          "additionalProperties": false
+        },
+        "symbols": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "selection",
+        "limits",
+        "symbols"
+      ],
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "candidate_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidate_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "analyzed_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "analyzed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unavailable_files": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "candidate_files",
+        "candidate_bytes",
+        "analyzed_files",
+        "analyzed_bytes",
+        "failed_files",
+        "skipped_files",
+        "unavailable_files"
+      ],
+      "additionalProperties": false
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "extensions": {
+            "type": "object",
+            "properties": {
+              "build-anatomy.bloaty.sections/1": {
+                "type": "object",
+                "properties": {
+                  "producer": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/bloaty-result.json"
+                  }
+                },
+                "required": [
+                  "producer",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "build-anatomy.bloaty.symbols/1": {
+                "type": "object",
+                "properties": {
+                  "producer": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "$ref": "https://build-anatomy.github.io/build-anatomy/schemas/v1/bloaty-result.json"
+                  }
+                },
+                "required": [
+                  "producer",
+                  "data"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "build-anatomy.bloaty.sections/1"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "path",
+          "file_bytes",
+          "extensions"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "producer_version",
+    "wheel",
+    "policy",
+    "coverage",
+    "members"
+  ],
+  "additionalProperties": false
+}

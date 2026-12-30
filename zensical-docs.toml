@@ -17,6 +17,7 @@ nav = [
   {"Build guides" = [
     {"Existing builds" = "guides/existing-builds.md"},
     {"Inspect and compare wheels" = "guides/wheel-analysis.md"},
+    {"ELF section analysis" = "guides/binary-sizes.md"},
     {"Meson" = "guides/meson.md"},
     {"CMake" = "guides/cmake.md"},
     {"meson-python" = "guides/meson-python.md"},

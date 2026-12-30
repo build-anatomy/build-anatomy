@@ -1063,3 +1063,84 @@ def test_svg_timeline_resizes_and_exposes_hover_titles(browser, report_url, widt
         ).to_have_js_property("href", f"{report_url}/timeline.svg")
     finally:
         page.close()
+
+
+def test_elf_page_survives_instant_navigation(browser, tmp_path):
+    from build_anatomy.model.artifacts import Artifact
+    from build_anatomy.analyzers.presentation import build_view
+    from tests.test_bloaty_evidence import extension
+    from types import SimpleNamespace
+
+    hostile = "pkg/<img src=x onerror=alert(1)>.so"
+    evidence = extension(8192)
+    from copy import deepcopy
+    from build_anatomy.analyzers.bloaty import SECTION_KEY, COMPILEUNIT_KEY
+
+    units = deepcopy(evidence[SECTION_KEY])
+    units["data"]["options"].update(source="compileunits", limit=20, sort="vm")
+    units["data"]["rows"] = [
+        dict(
+            label="source/<img src=x onerror=alert(3)>.cc",
+            kind="compileunit",
+            file_bytes=8192,
+            vm_bytes=8192,
+        )
+    ]
+    evidence[COMPILEUNIT_KEY] = units
+    evidence[SECTION_KEY]["data"]["rows"][0]["label"] = (
+        "</script><img src=x onerror=alert(2)>"
+    )
+    model = build_view(
+        SimpleNamespace(
+            artifacts=[
+                Artifact(
+                    "one",
+                    hostile,
+                    targets=["module"],
+                    file_bytes=8192,
+                    extensions=evidence,
+                )
+            ]
+        )
+    )
+    root = tmp_path / "report"
+    handler = partial(SimpleHTTPRequestHandler, directory=root / "site")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    url = f"http://127.0.0.1:{server.server_port}"
+    generate_site(BuildReport(binary_sizes=model, site_url=url + "/"), root)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    page = browser.new_page()
+    errors, dialogs = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+    try:
+        page.goto(url + "/index.html")
+        for _ in range(2):
+            page.get_by_role(
+                "link", name="ELF section analysis", exact=True
+            ).first.click()
+            expect(page.locator('[data-elf="sections"]')).to_contain_text(
+                "</script><img"
+            )
+            expect(page.locator('[data-elf="sources"]')).to_contain_text("source/<img")
+            expect(page.locator('[data-elf="composition"]')).to_contain_text(
+                "Writable data"
+            )
+            page.get_by_text("All ELF sections", exact=True).click()
+            page.locator('[data-elf="sections"]').get_by_role(
+                "button", name="VM size (kB)", exact=True
+            ).click()
+            expect(page.locator('[data-elf="sections"]')).to_contain_text(".bss")
+            page.get_by_role("link", name="Summary", exact=True).first.click()
+        page.goto(url + "/binary_sizes.html#binary-0")
+        expect(page.locator('[data-elf="path"]')).to_have_text(hostile)
+        assert page.locator("#bloaty-analysis img").count() == 0
+        page.set_viewport_size({"width": 390, "height": 950})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert errors == [] and dialogs == []
+    finally:
+        page.close()
+        server.shutdown()
+        server.server_close()
+        thread.join()

@@ -391,6 +391,7 @@ def run_local(
     capture=False,
     compilers=None,
     settings=None,
+    bloaty=None,
     site_url=None,
     include_graph=None,
     isolation=True,
@@ -429,6 +430,7 @@ def run_local(
                 Path(evidence["wheel"]),
                 profile=profile,
                 settings=settings or {},
+                bloaty=bloaty,
                 ninja_jobs=jobs,
             )
         )
@@ -444,6 +446,8 @@ def run_local(
         timing_path = output / "stage-timings.json"
         timings = json.loads(timing_path.read_text())
         timings["report"] = time.monotonic() - started
+        if snapshot.bloaty_seconds is not None:
+            timings["bloaty"] = snapshot.bloaty_seconds
         timing_path.write_text(json.dumps(timings, indent=2) + "\n")
         metadata.update(
             {
@@ -472,6 +476,10 @@ def run_local(
             output / "report/site",
             dict(metadata=metadata, metrics=comparison_values(report)),
         )
+        if bloaty is not None:
+            from ..analyzers.presentation import check_capture
+
+            check_capture(snapshot.run)
         return 0
     except Exception as exc:
         metadata["error"] = str(exc)

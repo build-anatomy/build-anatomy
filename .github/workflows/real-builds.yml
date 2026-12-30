@@ -25,8 +25,8 @@ jobs:
       matrix:
         include:
           - {project: freetype, profile: meson, environment: native-build, report-environment: native-build, environments: native-build}
-          - {project: ninja, profile: cmake, environment: native-build, report-environment: native-build, environments: native-build}
-          - {project: pywavelets, profile: meson-python, environment: build-deps, report-environment: default, environments: 'default build-deps'}
+          - {project: ninja, profile: cmake, environment: native-build, report-environment: bloaty, environments: 'bloaty native-build'}
+          - {project: pywavelets, profile: meson-python, environment: build-deps, report-environment: bloaty, environments: 'bloaty build-deps'}
           - {project: pyzmq, profile: scikit-build-core, environment: cmake-wheel, report-environment: default, environments: 'default cmake-wheel'}
     steps:
       # Default checkout tests the PR merge commit, including for forks.
@@ -44,16 +44,26 @@ jobs:
         env:
           REPORT_ENV: ${{ matrix.report-environment }}
         run: pixi run -e "$REPORT_ENV" build
+      - name: Check real ELF adapter and wheel replay
+        if: matrix.project == 'ninja'
+        run: |
+          pixi run -e native-build env PATH="$PWD/.pixi/envs/native-build/bin:$PWD/.pixi/envs/bloaty/bin:$PATH" \
+            "$PWD/.pixi/envs/bloaty/bin/python" -m pytest tests/test_bloaty_integration.py \
+            --run-bloaty -k 'real_adapter or real_wheel' -q
       - name: Build, capture and validate the pinned release
         env:
           PROJECT: ${{ matrix.project }}
           BUILD_ENV: ${{ matrix.environment }}
           REPORT_ENV: ${{ matrix.report-environment }}
         run: |
+          analyzer=()
+          if [[ "$PROJECT" == ninja || "$PROJECT" == pywavelets ]]; then
+            analyzer=(--bloaty)
+          fi
           pixi run -e "$BUILD_ENV" "$PWD/.pixi/envs/$REPORT_ENV/bin/python" \
             tools/real_builds.py --project "$PROJECT" --output "$RUNNER_TEMP/smoke" \
             --python "$PWD/.pixi/envs/$BUILD_ENV/bin/python" \
-            --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++
+            --cc aarch64-conda-linux-gnu-cc --cxx aarch64-conda-linux-gnu-c++ "${analyzer[@]}"
       - name: Upload small failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v7.0.2

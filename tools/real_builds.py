@@ -212,13 +212,23 @@ def verify_portable(snapshot, output: Path) -> dict:
                 "diagnostics",
                 "wheel_contents",
                 "largest_output",
+                "binary_sizes",
             ):
                 assert getattr(actual, key) == getattr(expected, key), key
             assert replay.run.id == snapshot.run.id
     return dict(status="passed", archive_bytes=size, actions=len(snapshot.run.actions))
 
 
-def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
+def run(
+    project: str, output: Path, *, python: str, compilers: dict, bloaty: bool = False
+) -> int:
+    from build_anatomy.analyzers.options import Request
+
+    analyzer = Request() if bloaty else None
+    if bloaty:
+        # BUILD_ENV owns the compiler PATH; the report interpreter has the
+        # optional analyzer. Append it without shadowing compiler/backend tools.
+        os.environ["PATH"] += os.pathsep + str(Path(sys.executable).parent)
     pin = pins()[project]
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -238,6 +248,7 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
                 build,
                 output / "run",
                 capture=True,
+                bloaty=analyzer,
                 compilers=compilers,
                 setup_args=pin["setup_args"],
                 title=f"{project} {pin['version']} · integration test",
@@ -293,8 +304,11 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
                     output / "resources",
                     Path(evidence["wheel"]),
                     profile=profile,
+                    bloaty=analyzer,
                 )
             )
+            if snapshot.bloaty_seconds is not None:
+                timings["bloaty"] = snapshot.bloaty_seconds
             report = analyze(
                 snapshot, title=f"{project} {pin['version']} · integration test"
             )
@@ -319,8 +333,27 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
         # Read back the serialized result, not only the in-memory report object.
         check_metrics(read_public(site)["metrics"], profile, project)
         if native:
-            snapshot = read_inputs(
-                BuildInputs(build, output / "run/resources", profile=profile)
+            from build_anatomy.pipeline import read_run
+
+            snapshot = read_run(output / "run/normalized-run")
+        if bloaty:
+            from build_anatomy.analyzers.bloaty import SECTION_KEY
+
+            expected_stage = "build-output" if native else "wheel-member"
+            successes = [
+                a
+                for a in snapshot.run.artifacts
+                if a.stage == expected_stage
+                and a.extensions.get(SECTION_KEY, {}).get("data", {}).get("status")
+                == "ok"
+            ]
+            if not successes or not (site / "binary_sizes.html").is_file():
+                raise ValueError("Missing successful Bloaty analysis or report page")
+            if project == "ninja" and not any("ninja" in a.path for a in successes):
+                raise ValueError("Ninja executable was not analyzed")
+            summary["bloaty"] = dict(
+                successful_artifacts=len(successes),
+                html_bytes=(site / "binary_sizes.html").stat().st_size,
             )
         summary["portable_replay"] = verify_portable(snapshot, output)
         summary["status"] = "success"
@@ -346,6 +379,7 @@ def run(project: str, output: Path, *, python: str, compilers: dict) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bloaty", action="store_true")
     parser.add_argument("--project", required=True, choices=pins())
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--python", default=sys.executable)
@@ -368,6 +402,7 @@ def main() -> None:
             args.project,
             args.output,
             python=args.python,
+            bloaty=args.bloaty,
             compilers={"CC": args.cc, "CXX": args.cxx},
         )
     )
