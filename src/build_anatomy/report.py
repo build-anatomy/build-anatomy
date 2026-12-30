@@ -509,7 +509,10 @@ function openInPerfetto() {{
         if timeline_path and timeline_path.exists():
             lines.extend(
                 [
-                    ' <object type="image/svg+xml" data="timeline.svg" style="width:100%" aria-label="Build timeline"></object>',
+                    ' <object type="image/svg+xml" data="timeline.svg" style="width:100%" '
+                    'aria-label="Build commands plotted against elapsed time in seconds, '
+                    "with one row per execution lane. Bar widths show command durations; "
+                    'bars that overlap horizontally ran concurrently."></object>',
                     "[Download timeline SVG](timeline.svg)",
                     "",
                 ]
@@ -734,7 +737,11 @@ class DependencySection:
                 [
                     "## Dependency Graph",
                     "",
-                    f"![Dependency Graph]({report.graph_svg_path.name})",
+                    "![Build dependency graph with files and build targets represented "
+                    "as boxes. Arrows run from prerequisites on the left to dependent "
+                    "targets on the right. Where timing data is available, box labels "
+                    "include the recorded command duration in seconds.]"
+                    f"({report.graph_svg_path.name})",
                     "",
                 ]
             )
@@ -889,7 +896,11 @@ def generate_extension_module_page(
             [
                 "## Dependency Graph",
                 "",
-                f"![Dependency graph for {name}]({graph_filename})",
+                f"![Build dependency graph for {name}, showing the files and "
+                "intermediate targets needed to build this extension. Arrows run "
+                "from prerequisites on the left toward the extension on the right. "
+                "Where timing data is available, box labels include the recorded "
+                f"command duration in seconds.]({graph_filename})",
                 "",
             ]
         )

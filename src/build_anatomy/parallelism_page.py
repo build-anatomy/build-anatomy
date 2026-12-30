@@ -22,7 +22,12 @@ def activity_chart(data: dict) -> str:
 
     parts = [
         '<div class="parallelism-chart">',
-        f'<svg viewBox="0 0 {width} 270" role="img" aria-label="Active Ninja jobs over time, with a selected dependency-model critical path at its observed execution times">',
+        f'<svg viewBox="0 0 {width} 270" role="img" '
+        'aria-label="Concurrent Ninja jobs plotted against elapsed build time in '
+        "seconds. The highlighted series and bars below the chart mark a selected "
+        "dependency-model critical path at its observed execution times. "
+        "Use the Inspect time slider to read concurrency and active path commands "
+        'without relying on color or a pointer.">',
     ]
     tail = x(data["tail_start_s"])
     parts.append(
